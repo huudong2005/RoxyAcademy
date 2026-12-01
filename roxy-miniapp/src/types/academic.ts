@@ -399,6 +399,7 @@ export function formatDateTimeLocalVn(dateStr?: string | null): string {
     return formatDateDdMmYyyy(trimmed);
   }
   return parsed.toLocaleString('vi-VN', {
+    timeZone: 'Asia/Ho_Chi_Minh',
     day: '2-digit',
     month: '2-digit',
     year: 'numeric',
@@ -613,6 +614,23 @@ export function parseUtcDate(dateStr?: string | null): Date | null {
   return parsed;
 }
 
+const VN_DATE_FORMATTER = new Intl.DateTimeFormat('vi-VN', {
+  timeZone: 'Asia/Ho_Chi_Minh',
+  day: '2-digit',
+  month: '2-digit',
+  year: 'numeric',
+});
+
+/**
+ * Định dạng DateTime UTC (ISO có hoặc không có hậu tố múi giờ) sang ngày VN (dd/MM/yyyy).
+ * Dùng cho các trường DateTime (createdAt, Homework.dueDate, submittedAt...), KHÔNG dùng cho DateOnly.
+ */
+export function formatUtcDateDdMmYyyyVn(dateStr?: string | null): string {
+  const parsed = parseUtcDate(dateStr);
+  if (!parsed) return '—';
+  return VN_DATE_FORMATTER.format(parsed);
+}
+
 /**
  * Định dạng thời gian tương đối tiếng Việt từ chuỗi UTC:
  * "Vừa xong", "X phút trước", "X giờ trước", "X ngày trước", hoặc ngày VN (dd/MM/yyyy) nếu >= 7 ngày.
@@ -641,11 +659,7 @@ export function formatRelativeTimeVi(dateStr?: string | null): string {
     return `${diffDays} ngày trước`;
   }
 
-  return parsed.toLocaleDateString('vi-VN', {
-    day: '2-digit',
-    month: '2-digit',
-    year: 'numeric',
-  });
+  return VN_DATE_FORMATTER.format(parsed);
 }
 
 export function getNotificationTypeMeta(type?: string | null): {

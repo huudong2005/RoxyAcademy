@@ -37,6 +37,8 @@ import { useAuth } from '@/context/authContext';
 import {
   EXAM_TYPE_OPTIONS,
   formatDateDdMmYyyy,
+  formatDateTimeLocalVn,
+  formatUtcDateDdMmYyyyVn,
   getExamTypeLabel,
   getHomeworkSubmissionStatusMeta,
   isHomeworkOverdue,
@@ -640,7 +642,7 @@ export default function HomeworksPage() {
                               }
                             >
                               {hw.dueDate
-                                ? formatDateDdMmYyyy(hw.dueDate)
+                                ? formatUtcDateDdMmYyyyVn(hw.dueDate)
                                 : 'Không giới hạn'}
                             </strong>
                           </span>
@@ -798,7 +800,7 @@ export default function HomeworksPage() {
                           <span className="text-[11px] font-medium text-ink-muted tabular-nums">
                             {g.examDate
                               ? formatDateDdMmYyyy(g.examDate)
-                              : formatDateDdMmYyyy(g.createdAt)}
+                              : formatUtcDateDdMmYyyyVn(g.createdAt)}
                           </span>
                         </div>
                         <p className="text-sm font-bold text-ink leading-snug">
@@ -896,7 +898,7 @@ export default function HomeworksPage() {
                   }`}
                 >
                   {selectedHw.dueDate
-                    ? formatDateDdMmYyyy(selectedHw.dueDate)
+                    ? formatUtcDateDdMmYyyyVn(selectedHw.dueDate)
                     : 'Không giới hạn'}
                   {selectedIsOverdue ? ' (Quá hạn)' : ''}
                 </span>
@@ -915,7 +917,7 @@ export default function HomeworksPage() {
                 <div className="flex items-center justify-between gap-2">
                   <span className="text-ink-secondary">Thời gian nộp</span>
                   <span className="font-semibold text-ink tabular-nums">
-                    {formatDateDdMmYyyy(selectedHw.submission.submittedAt)}
+                    {formatDateTimeLocalVn(selectedHw.submission.submittedAt)}
                   </span>
                 </div>
               )}

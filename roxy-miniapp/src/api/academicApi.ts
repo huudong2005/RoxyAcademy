@@ -1,30 +1,35 @@
 import axiosClient from '@/api/axiosClient';
-import type {
-  ActionMessageResponse,
-  AttendanceDto,
-  BranchDto,
-  ChangePasswordPayload,
-  CreateLeaveRequestPayload,
-  GradeDto,
-  HomeworkDto,
-  HomeworkSubmissionDto,
-  HomeworkWithSubmission,
-  LeaveActionResponse,
-  LeaveRequestDto,
-  NewsfeedDto,
-  NotificationDto,
-  PaymentDto,
-  ScheduleDto,
-  ScheduleWithAttendance,
-  StudentClassDto,
-  SubmitHomeworkPayload,
-  SubmitHomeworkResponse,
-  SubmitPaymentPayload,
-  SubmitPaymentResponse,
-  TuitionDto,
-  UpdateMePayload,
+import {
+  parseUtcDate,
+  type ActionMessageResponse,
+  type AttendanceDto,
+  type BranchDto,
+  type ChangePasswordPayload,
+  type CreateLeaveRequestPayload,
+  type GradeDto,
+  type HomeworkDto,
+  type HomeworkSubmissionDto,
+  type HomeworkWithSubmission,
+  type LeaveActionResponse,
+  type LeaveRequestDto,
+  type NewsfeedDto,
+  type NotificationDto,
+  type PaymentDto,
+  type ScheduleDto,
+  type ScheduleWithAttendance,
+  type StudentClassDto,
+  type SubmitHomeworkPayload,
+  type SubmitHomeworkResponse,
+  type SubmitPaymentPayload,
+  type SubmitPaymentResponse,
+  type TuitionDto,
+  type UpdateMePayload,
 } from '@/types/academic';
 import type { UserInfo } from '@/types/auth';
+
+function compareUtcDateDesc(a?: string | null, b?: string | null): number {
+  return (parseUtcDate(b)?.getTime() ?? 0) - (parseUtcDate(a)?.getTime() ?? 0);
+}
 
 function unwrapArray<T>(data: any): T[] {
   if (Array.isArray(data)) return data;
@@ -311,7 +316,7 @@ export async function fetchStudentGrades(
         if (!dateB) return -1;
         return dateB.localeCompare(dateA);
       }
-      return (b.createdAt || '').localeCompare(a.createdAt || '');
+      return compareUtcDateDesc(a.createdAt, b.createdAt);
     });
 }
 
@@ -352,9 +357,7 @@ export async function fetchTuitionPayments(
     params: { tuitionId },
   });
   const list = unwrapArray<PaymentDto>(res.data);
-  return list.sort((a, b) =>
-    (b.createdAt || '').localeCompare(a.createdAt || '')
-  );
+  return list.sort((a, b) => compareUtcDateDesc(a.createdAt, b.createdAt));
 }
 
 /**
@@ -416,7 +419,7 @@ export async function fetchStudentLeaveRequests(
   const list = unwrapArray<LeaveRequestDto>(res.data);
   return list
     .filter((lr) => lr && Number(lr.studentId) === Number(studentId))
-    .sort((a, b) => (b.createdAt || '').localeCompare(a.createdAt || ''));
+    .sort((a, b) => compareUtcDateDesc(a.createdAt, b.createdAt));
 }
 
 /**
@@ -459,7 +462,7 @@ export async function fetchNewsfeeds(): Promise<NewsfeedDto[]> {
     if (a.isPinned !== b.isPinned) {
       return a.isPinned ? -1 : 1;
     }
-    return (b.createdAt || '').localeCompare(a.createdAt || '');
+    return compareUtcDateDesc(a.createdAt, b.createdAt);
   });
 }
 
@@ -473,9 +476,7 @@ export async function fetchMyNotifications(
     params: unreadOnly ? { unreadOnly: true } : undefined,
   });
   const list = unwrapArray<NotificationDto>(res.data);
-  return list.sort((a, b) =>
-    (b.createdAt || '').localeCompare(a.createdAt || '')
-  );
+  return list.sort((a, b) => compareUtcDateDesc(a.createdAt, b.createdAt));
 }
 
 /**

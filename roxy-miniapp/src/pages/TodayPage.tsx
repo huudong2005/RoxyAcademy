@@ -23,6 +23,7 @@ import {
   addDays,
   formatDateDdMmYyyy,
   formatTimeRange,
+  formatUtcDateDdMmYyyyVn,
   formatVnd,
   getAttendanceBadgeMeta,
   getScheduleStatusMeta,
@@ -349,7 +350,7 @@ export default function TodayPage() {
                     Hạn nộp
                   </p>
                   <p className="mt-0.5 text-xs font-semibold text-teal tabular-nums">
-                    {formatDateDdMmYyyy(hw.dueDate)}
+                    {formatUtcDateDdMmYyyyVn(hw.dueDate)}
                   </p>
                 </div>
               </div>

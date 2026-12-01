@@ -1533,3 +1533,32 @@ Chạy `RoxyAcademy.Api.dll` (`--environment Development`) kết nối DB thật
 
 ## 4. Kết luận
 - **Lint, Build & Logic P1:** **PASS** — sẵn sàng commit `"Sửa múi giờ web admin (P1)"` và triển khai riêng thư mục `roxy-admin/dist/`.
+
+
+---
+
+# BÁO CÁO KIỂM THỬ QA — SỬA MÚI GIỜ MINI APP (P2)
+**Ngày kiểm tra:** 01/12/2026  
+**Người thực hiện:** QA Agent & Commander  
+**Commit nền:** `6589afa`  
+**Phạm vi:** `roxy-miniapp/src/types/academic.ts`, `roxy-miniapp/src/pages/HomeworksPage.tsx`, `roxy-miniapp/src/pages/TodayPage.tsx`, `roxy-miniapp/src/api/academicApi.ts`.
+
+## 1. Kết quả TypeScript & Build (`roxy-miniapp/`)
+| Hạng mục | Lệnh thực thi | Kết quả | Chi tiết quan sát thực tế |
+| :--- | :--- | :---: | :--- |
+| **TypeScript Check** | `npx tsc --noEmit` | **PASS** | Exit code `0`, 0 errors. |
+| **Vite Build** | `npm run build` (`vite build . --outDir www --emptyOutDir`) | **PASS** | `✓ 594 modules transformed`, `✓ built in 4.38s` (0 errors). *(Lưu ý: bản production thật cần truyền `VITE_API_BASE_URL=https://api.roxy.edu.vn/api` trước khi build).* |
+
+## 2. Kết quả kiểm thử Logic (Node.js `UTC+07:00` & `TZ=UTC`) & Đối chiếu mã nguồn
+| Kịch bản kiểm tra | Kết quả | Chi tiết quan sát thực tế |
+| :--- | :---: | :--- |
+| **`HomeworksPage.tsx:920` (`submittedAt`)** | **PASS** | Đổi sang `formatDateTimeLocalVn` (`timeZone: 'Asia/Ho_Chi_Minh'`). Test ở cả `UTC+07:00` và `TZ=UTC`: `"2026-11-30T17:30:00Z"` và `"2026-11-30T17:30:00"` đều trả `"00:30 01/12/2026"` (đủ giờ:phút, không lùi ngày). |
+| **`HomeworksPage.tsx:801-803` (`g.createdAt` khi thiếu `examDate`)** | **PASS** | Dùng `formatUtcDateDdMmYyyyVn(g.createdAt)` (giữ `formatDateDdMmYyyy` cho `g.examDate`). Test ở cả `UTC+07:00` và `TZ=UTC`: `"2026-11-30T18:30:00Z"` -> `"01/12/2026"`, `"2026-11-30"` -> `"30/11/2026"`. |
+| **`HomeworksPage.tsx:645, 901` & `TodayPage.tsx:353` (`hw.dueDate`)** | **PASS** | Dùng `formatUtcDateDdMmYyyyVn(hw.dueDate)`. Test ở cả `UTC+07:00` và `TZ=UTC`: `"2026-12-01T17:00:00Z"` -> `"02/12/2026"`. Ở `UTC+07:00`, `isHomeworkOverdue("2026-12-01T17:00:00Z", "Pending", "2026-12-02")` trả `false` (đồng bộ). |
+| **`academicApi.ts:319, 360, 422, 465, 479` (sort `createdAt`)** | **PASS** | Thay `localeCompare` bằng `compareUtcDateDesc` (`parseUtcDate(...).getTime()`). Test mảng trộn có/không `'Z'` và khác độ dài phần thập phân giây trả đúng thứ tự giảm dần. |
+
+## 3. Giới hạn kiểm thử trình duyệt (`npx zmp start` / Mock Login)
+- **Trạng thái:** **CHƯA CHẠY TRỰC TIẾP TRÊN TRÌNH DUYỆT / SIMULATOR** — chưa thực thi `npx zmp start` + Mock Login trong phiên CLI này; cần kiểm tra trực quan thêm khi chạy `npx zmp start` hoặc trên Zalo Mini App Simulator trước khi phát hành.
+
+## 4. Kết luận
+- **TypeScript, Build & Logic P2:** **PASS** — sẵn sàng commit `"Sửa múi giờ Mini App (P2)"`.
