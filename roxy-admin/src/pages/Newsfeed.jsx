@@ -1,6 +1,6 @@
 import { useState, useEffect, useMemo, useCallback } from 'react';
 import axiosClient from '../api/axiosClient';
-import { formatDateTime, NEWSFEED_AUDIENCE_META } from '../utils/formatters';
+import { formatDateTime, NEWSFEED_AUDIENCE_META, parseUtcDate } from '../utils/formatters';
 import { getStoredUser } from '../utils/authStorage';
 import {
   NewsfeedDetailModal,
@@ -150,7 +150,7 @@ export default function Newsfeed() {
         if (Boolean(a.isPinned) !== Boolean(b.isPinned)) {
           return a.isPinned ? -1 : 1;
         }
-        return new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime();
+        return (parseUtcDate(b.createdAt)?.getTime() ?? 0) - (parseUtcDate(a.createdAt)?.getTime() ?? 0);
       });
   }, [posts, audienceFilter, searchTerm]);
 

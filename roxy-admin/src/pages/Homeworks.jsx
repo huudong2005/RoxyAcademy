@@ -1,6 +1,6 @@
 import { useState, useEffect, useMemo, useCallback } from 'react';
 import axiosClient from '../api/axiosClient';
-import { formatDate, formatDateTime } from '../utils/formatters';
+import { formatDate, formatDateTime, parseUtcDate } from '../utils/formatters';
 import ConfirmModal from '../components/ConfirmModal';
 import { getStoredUser } from '../utils/authStorage';
 import {
@@ -180,10 +180,11 @@ export default function Homeworks() {
 
       // Lọc hạn nộp
       if (dueStatusFilter !== 'all') {
-        if (!hw.dueDate) {
+        const parsedDue = parseUtcDate(hw.dueDate);
+        if (!parsedDue) {
           if (dueStatusFilter === 'overdue') return false;
         } else {
-          const dueTime = new Date(hw.dueDate).getTime();
+          const dueTime = parsedDue.getTime();
           const diffHours = (dueTime - now) / (1000 * 3600);
 
           if (dueStatusFilter === 'active' && dueTime < now) return false;
@@ -207,10 +208,11 @@ export default function Homeworks() {
   // HELPER FORMAT & KIỂM TRA HẠN NỘP
   // ==========================================
   const getDueStatus = (dueDateStr) => {
-    if (!dueDateStr) {
+    const parsedDue = parseUtcDate(dueDateStr);
+    if (!parsedDue) {
       return { status: 'none', label: 'Không giới hạn', badgeClass: 'bg-slate-100 text-slate-600 border-slate-200', textNote: '' };
     }
-    const dueTime = new Date(dueDateStr).getTime();
+    const dueTime = parsedDue.getTime();
     const now = new Date().getTime();
     const diffMs = dueTime - now;
     const diffDays = Math.round(diffMs / (1000 * 3600 * 24));
@@ -302,16 +304,20 @@ export default function Homeworks() {
 
     let formattedDueDate = '';
     if (hw.dueDate) {
-      try {
-        const d = new Date(hw.dueDate);
-        const y = d.getFullYear();
-        const m = String(d.getMonth() + 1).padStart(2, '0');
-        const day = String(d.getDate()).padStart(2, '0');
-        const h = String(d.getHours()).padStart(2, '0');
-        const min = String(d.getMinutes()).padStart(2, '0');
-        formattedDueDate = `${y}-${m}-${day}T${h}:${min}`;
-      } catch {
-        formattedDueDate = '';
+      const d = parseUtcDate(hw.dueDate);
+      if (d) {
+        const parts = new Intl.DateTimeFormat('en-GB', {
+          timeZone: 'Asia/Ho_Chi_Minh',
+          year: 'numeric',
+          month: '2-digit',
+          day: '2-digit',
+          hour: '2-digit',
+          minute: '2-digit',
+          hour12: false,
+        }).formatToParts(d);
+        const map = Object.fromEntries(parts.map((p) => [p.type, p.value]));
+        const hour = map.hour === '24' ? '00' : map.hour;
+        formattedDueDate = `${map.year}-${map.month}-${map.day}T${hour}:${map.minute}`;
       }
     }
 
@@ -391,7 +397,7 @@ export default function Homeworks() {
         title: formData.title.trim(),
         description: formData.description?.trim() || null,
         attachmentUrl: formData.attachmentUrl?.trim() || null,
-        dueDate: formData.dueDate ? new Date(formData.dueDate).toISOString() : null,
+        dueDate: formData.dueDate ? new Date(`${formData.dueDate}+07:00`).toISOString() : null,
       };
 
       if (editingHomework) {

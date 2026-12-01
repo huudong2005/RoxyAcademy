@@ -3,6 +3,7 @@ import { useSearchParams } from 'react-router-dom';
 import axiosClient from '../api/axiosClient';
 import ImageUpload from '../components/ImageUpload';
 import { getStoredUser } from '../utils/authStorage';
+import { formatDate } from '../utils/formatters';
 import {
   PrimaryButton,
   SecondaryButton,
@@ -732,19 +733,6 @@ export default function Students() {
     };
   };
 
-  // Helper định dạng ngày DD/MM/YYYY
-  const formatDate = (dateStr) => {
-    if (!dateStr) return '—';
-    try {
-      const clean = dateStr.split('T')[0];
-      const [y, m, d] = clean.split('-');
-      if (y && m && d) return `${d}/${m}/${y}`;
-      return dateStr;
-    } catch {
-      return dateStr;
-    }
-  };
-
   // Helper hiển thị badge trạng thái
   const renderStatusBadge = (status) => {
     switch (status) {
@@ -839,18 +827,6 @@ export default function Students() {
     const num = Number(amount);
     if (!num || num <= 0) return 'Liên hệ trung tâm';
     return new Intl.NumberFormat('vi-VN', { style: 'currency', currency: 'VND' }).format(num);
-  };
-
-  // Helper định dạng ngày giờ đăng ký
-  const formatDateTime = (dateStr) => {
-    if (!dateStr) return '—';
-    const d = new Date(dateStr);
-    if (isNaN(d.getTime())) return formatDate(dateStr);
-    return d.toLocaleDateString('vi-VN', {
-      day: '2-digit',
-      month: '2-digit',
-      year: 'numeric',
-    });
   };
 
   // Helper badge trạng thái đơn đăng ký lớp
@@ -1436,7 +1412,7 @@ export default function Students() {
                     <div className="grid grid-cols-2 gap-2 text-[11px] text-ink-secondary pt-1">
                       <div>
                         <span className="block text-ink-muted">Ngày đăng ký</span>
-                        <span className="font-medium text-ink">{formatDateTime(reg.registeredAt)}</span>
+                        <span className="font-medium text-ink">{formatDate(reg.registeredAt)}</span>
                       </div>
                       <div>
                         <span className="block text-ink-muted">Người duyệt</span>
@@ -1475,7 +1451,7 @@ export default function Students() {
                           {reg.className}
                         </td>
                         <td className="px-4 py-3 text-ink-secondary whitespace-nowrap">
-                          {formatDateTime(reg.registeredAt)}
+                          {formatDate(reg.registeredAt)}
                         </td>
                         <td className="px-4 py-3 whitespace-nowrap">
                           {renderRegistrationStatusBadge(reg.status)}

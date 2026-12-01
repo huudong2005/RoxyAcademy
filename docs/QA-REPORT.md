@@ -1504,3 +1504,32 @@ Chạy `RoxyAcademy.Api.dll` (`--environment Development`) kết nối DB thật
 
 ## 4. Kết luận
 - **Trạng thái nghiệm thu:** **PASS** — sẵn sàng commit với thông điệp `"Chuẩn hóa JSON DateTime UTC có hậu tố Z"`.
+
+
+---
+
+# BÁO CÁO KIỂM THỬ QA — SỬA MÚI GIỜ WEB ADMIN (P1)
+**Ngày kiểm tra:** 01/12/2026  
+**Người thực hiện:** QA Agent & Commander  
+**Commit nền:** `2d8d805`  
+**Phạm vi:** `roxy-admin/src/utils/formatters.js`, `roxy-admin/src/pages/Homeworks.jsx`, `roxy-admin/src/pages/Attendance.jsx`, `roxy-admin/src/pages/Students.jsx`, `roxy-admin/src/pages/ClassList.jsx`, `roxy-admin/src/pages/LeaveRequests.jsx`, `roxy-admin/src/pages/Newsfeed.jsx`.
+
+## 1. Kết quả Lint & Build (`roxy-admin/`)
+| Hạng mục | Lệnh thực thi | Kết quả | Chi tiết quan sát thực tế |
+| :--- | :--- | :---: | :--- |
+| **ESLint** | `npm run lint` (`eslint .`) | **PASS** | Exit code `0`, 0 errors. |
+| **Production Build** | `npm run build` (`vite build`) | **PASS** | `✓ 116 modules transformed`, `✓ built in 338ms`, xuất ra `roxy-admin/dist/` (0 errors). |
+
+## 2. Kết quả kiểm thử Logic (Node.js `UTC+07:00` & `TZ=UTC`) & Đối chiếu mã nguồn
+| Kịch bản kiểm tra | Kết quả | Chi tiết quan sát thực tế |
+| :--- | :---: | :--- |
+| **Helper `parseUtcDate`, `formatDateTime`, `formatDate`, `getLocalTodayISO`** (`utils/formatters.js`) | **PASS** | - `formatDateTime('2026-11-20T10:02:00')` & `formatDateTime('2026-11-20T10:02:00Z')` đều trả `"17:02, 20/11/2026"` ở cả `UTC+07:00` và `TZ=UTC` (đúng mốc `17:02` cho giao dịch `TESTREG_2011`).<br>- `getLocalTodayISO()` giả lập `01:30` VN (`2026-11-30T18:30:00Z`) dưới `TZ=UTC` trả đúng `"2026-12-01"`. |
+| **Quá hạn / sắp hết hạn bài tập** (`Homeworks.jsx`: `filteredHomeworks`, `getDueStatus`) | **PASS** | Đều dùng `parseUtcDate(hw.dueDate)` trước `.getTime()`. Test lúc `11:00` VN (`04:00Z`): hạn `17:00` VN (`10:00Z`, có/không `'Z'`) -> `warning` (còn 6h); hạn `10:00` VN (`03:00Z`) -> `overdue`. |
+| **Modal sửa bài tập `handleOpenEditModal` & `handleFormSubmit`** (`Homeworks.jsx:305-322, 400`) | **PASS** | Parse `hw.dueDate` qua `parseUtcDate`, format `Asia/Ho_Chi_Minh` (`YYYY-MM-DDTHH:mm`) vào input `datetime-local`, khi Lưu gửi `new Date(\`${formData.dueDate}+07:00\`).toISOString()`. Test ở `TZ=UTC`: `'2026-12-01T10:00:00Z'` -> `'2026-12-01T17:00'` -> `'2026-12-01T10:00:00.000Z'` (khớp tuyệt đối). |
+| **Giờ điểm danh, ngày đăng ký, ngày hôm nay, sort Newsfeed** | **PASS** | - `Attendance.jsx:880` dùng `formatDateTime` chung.<br>- `Students.jsx` bỏ helper nội bộ, dùng `formatDate` chung cho `reg.registeredAt` (`L1415, L1454`).<br>- `ClassList.jsx:582` & `LeaveRequests.jsx:356` dùng `getLocalTodayISO()`.<br>- `Newsfeed.jsx:153` sort theo `parseUtcDate(createdAt)?.getTime() ?? 0`. |
+
+## 3. Giới hạn kiểm thử trình duyệt (Browser Check `1440px`)
+- **Trạng thái:** **CHƯA CHẠY TRỰC TIẾP TRÊN TRÌNH DUYỆT** — repo chưa cài gói `playwright` (`Cannot find package 'playwright'`). Cần kiểm tra trực quan giao diện `1440px` với bản build mới trên staging/production (đặc biệt giao dịch `TESTREG_2011` ở Payments và thao tác Lưu modal sửa bài tập).
+
+## 4. Kết luận
+- **Lint, Build & Logic P1:** **PASS** — sẵn sàng commit `"Sửa múi giờ web admin (P1)"` và triển khai riêng thư mục `roxy-admin/dist/`.

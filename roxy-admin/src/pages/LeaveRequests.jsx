@@ -1,7 +1,7 @@
 import { useState, useEffect, useMemo, useCallback, useRef } from 'react';
 import { useSearchParams } from 'react-router-dom';
 import axiosClient from '../api/axiosClient';
-import { formatDate, formatDateTime } from '../utils/formatters';
+import { formatDate, formatDateTime, getLocalTodayISO } from '../utils/formatters';
 import ConfirmModal from '../components/ConfirmModal';
 import { fetchAllStudents } from '../utils/fetchAllStudents';
 import { getStoredUser } from '../utils/authStorage';
@@ -353,7 +353,7 @@ export default function LeaveRequests() {
   // Mở modal tạo đơn và thiết lập giá trị ban đầu theo vai trò
   const handleOpenCreateModal = () => {
     setCreateError('');
-    const today = new Date().toISOString().split('T')[0];
+    const today = getLocalTodayISO();
 
     let initialStudentId = '';
     let initialTeacherId = '';

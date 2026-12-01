@@ -3,6 +3,7 @@ import { useSearchParams, useNavigate } from 'react-router-dom';
 import axiosClient from '../api/axiosClient';
 import ConfirmModal from '../components/ConfirmModal';
 import { getStoredUser } from '../utils/authStorage';
+import { formatDateTime } from '../utils/formatters';
 import {
   PageHeader,
   Card,
@@ -367,19 +368,6 @@ export default function Attendance() {
     const birthYear = Number(parts[0]);
     const age = new Date().getFullYear() - birthYear;
     return `${parts[2]}/${parts[1]}/${parts[0]} (${age > 0 ? `${age} tuổi` : ''})`;
-  };
-
-  // Format ngày giờ audit trail
-  const formatDateTime = (dtStr) => {
-    if (!dtStr) return '';
-    const d = new Date(dtStr);
-    return d.toLocaleString('vi-VN', {
-      hour: '2-digit',
-      minute: '2-digit',
-      day: '2-digit',
-      month: '2-digit',
-      year: 'numeric',
-    });
   };
 
   // Avatar chữ cái

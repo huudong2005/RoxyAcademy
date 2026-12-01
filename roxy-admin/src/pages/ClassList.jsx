@@ -1,7 +1,7 @@
 import { useState, useEffect, useMemo, useCallback } from 'react';
 import { useSearchParams } from 'react-router-dom';
 import axiosClient from '../api/axiosClient';
-import { formatDateTime } from '../utils/formatters';
+import { formatDateTime, getLocalTodayISO } from '../utils/formatters';
 import ConfirmModal from '../components/ConfirmModal';
 import { getStoredUser } from '../utils/authStorage';
 import {
@@ -579,7 +579,7 @@ export default function ClassList() {
   const handleOpenCreateProgress = () => {
     setEditingProgress(null);
     setProgressFormError('');
-    const today = new Date().toISOString().split('T')[0];
+    const today = getLocalTodayISO();
     setProgressFormData({
       scheduleId: '',
       lessonDate: today,

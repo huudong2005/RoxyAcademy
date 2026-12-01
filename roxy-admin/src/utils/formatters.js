@@ -10,36 +10,91 @@ export function formatCurrency(amount) {
 }
 
 /**
- * Định dạng ngày ISO YYYY-MM-DD hoặc Date object sang DD/MM/YYYY
+ * Parse chuỗi ngày giờ từ API (UTC ISO) thành Date object.
+ * Nếu là chuỗi ISO có 'T' nhưng thiếu 'Z' hoặc offset (±HH:MM / ±HHMM), tự động gắn 'Z'.
+ * Trả về null nếu input rỗng hoặc không hợp lệ.
+ */
+export function parseUtcDate(dateString) {
+  if (!dateString) return null;
+  if (dateString instanceof Date) {
+    return Number.isNaN(dateString.getTime()) ? null : dateString;
+  }
+  try {
+    let normalized = dateString;
+    if (typeof dateString === 'string') {
+      const trimmed = dateString.trim();
+      if (!trimmed) return null;
+      const hasTimezone = /(?:Z|[+-]\d{2}:?\d{2})$/i.test(trimmed);
+      normalized = trimmed.includes('T') && !hasTimezone ? `${trimmed}Z` : trimmed;
+    }
+    const d = new Date(normalized);
+    return Number.isNaN(d.getTime()) ? null : d;
+  } catch {
+    return null;
+  }
+}
+
+/**
+ * Lấy ngày hôm nay theo múi giờ Việt Nam (Asia/Ho_Chi_Minh) dạng YYYY-MM-DD
+ */
+export function getLocalTodayISO() {
+  const parts = new Intl.DateTimeFormat('en-CA', {
+    timeZone: 'Asia/Ho_Chi_Minh',
+    year: 'numeric',
+    month: '2-digit',
+    day: '2-digit',
+  }).formatToParts(new Date());
+  const map = Object.fromEntries(parts.map((p) => [p.type, p.value]));
+  return `${map.year}-${map.month}-${map.day}`;
+}
+
+/**
+ * Định dạng ngày ISO YYYY-MM-DD hoặc DateTime UTC sang DD/MM/YYYY (theo giờ VN)
  */
 export function formatDate(dateString) {
   if (!dateString) return '—';
   try {
-    const d = new Date(dateString);
-    if (isNaN(d.getTime())) return String(dateString);
-    const day = String(d.getDate()).padStart(2, '0');
-    const month = String(d.getMonth() + 1).padStart(2, '0');
-    const year = d.getFullYear();
-    return `${day}/${month}/${year}`;
+    if (typeof dateString === 'string') {
+      const dateOnlyMatch = dateString.trim().match(/^(\d{4})-(\d{2})-(\d{2})$/);
+      if (dateOnlyMatch) {
+        return `${dateOnlyMatch[3]}/${dateOnlyMatch[2]}/${dateOnlyMatch[1]}`;
+      }
+    }
+    const d = parseUtcDate(dateString);
+    if (!d) return String(dateString);
+    const parts = new Intl.DateTimeFormat('en-GB', {
+      timeZone: 'Asia/Ho_Chi_Minh',
+      day: '2-digit',
+      month: '2-digit',
+      year: 'numeric',
+    }).formatToParts(d);
+    const map = Object.fromEntries(parts.map((p) => [p.type, p.value]));
+    return `${map.day}/${map.month}/${map.year}`;
   } catch {
     return String(dateString);
   }
 }
 
 /**
- * Định dạng ngày giờ ISO sang HH:mm, DD/MM/YYYY
+ * Định dạng ngày giờ UTC ISO sang HH:mm, DD/MM/YYYY (theo giờ VN Asia/Ho_Chi_Minh)
  */
 export function formatDateTime(dateString) {
   if (!dateString) return '—';
   try {
-    const d = new Date(dateString);
-    if (isNaN(d.getTime())) return String(dateString);
-    const hours = String(d.getHours()).padStart(2, '0');
-    const minutes = String(d.getMinutes()).padStart(2, '0');
-    const day = String(d.getDate()).padStart(2, '0');
-    const month = String(d.getMonth() + 1).padStart(2, '0');
-    const year = d.getFullYear();
-    return `${hours}:${minutes}, ${day}/${month}/${year}`;
+    const d = parseUtcDate(dateString);
+    if (!d) return String(dateString);
+    const parts = new Intl.DateTimeFormat('en-GB', {
+      timeZone: 'Asia/Ho_Chi_Minh',
+      hour: '2-digit',
+      minute: '2-digit',
+      day: '2-digit',
+      month: '2-digit',
+      year: 'numeric',
+      hour12: false,
+    }).formatToParts(d);
+    const map = Object.fromEntries(parts.map((p) => [p.type, p.value]));
+    const hour = map.hour === '24' ? '00' : map.hour;
+    return `${hour}:${map.minute}, ${map.day}/${map.month}/${map.year}`;
   } catch {
     return String(dateString);
   }
