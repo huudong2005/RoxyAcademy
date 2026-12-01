@@ -1590,3 +1590,31 @@ Chạy `RoxyAcademy.Api.dll` (`--environment Development`) kết nối DB thật
 
 ## 3. Kết luận
 - **Trạng thái nghiệm thu:** **PASS** — sẵn sàng commit `"Gia cố múi giờ (P3)"`.
+
+
+---
+
+# BÁO CÁO KIỂM THỬ QA — SỬA HEADER SAFE-AREA CHO CỤM NÚT HỆ THỐNG ZALO (`roxy-miniapp`)
+**Ngày kiểm tra:** 01/12/2026  
+**Người thực hiện:** QA Agent  
+**Commit nền:** `a916ee4`  
+**Phạm vi:** `roxy-miniapp/src/css/app.scss`, `roxy-miniapp/src/components/AppHeader.tsx`, `roxy-miniapp/src/components/layout.tsx`, `roxy-miniapp/src/pages/LoginPage.tsx`.
+
+## 1. Đối chiếu `git status --short` & `git diff`
+| Hạng mục kiểm tra | Kết quả | Chi tiết quan sát thực tế |
+| :--- | :---: | :--- |
+| **Phạm vi file thay đổi** | **PASS** | Chỉ 4 file trong `roxy-miniapp` bị sửa (`src/css/app.scss`, `src/components/AppHeader.tsx`, `src/components/layout.tsx`, `src/pages/LoginPage.tsx`). Không đụng `RoxyAppBE`, `roxy-admin`, `.env`, `VITE_API_BASE_URL`, `APP_ID`, màu sắc, font, logo, tiêu đề app hay logic nghiệp vụ/API. *(Các file untracked `RoxyAppBE/.../uploads/*` và `app_offline.htm` tồn tại sẵn từ trước, không bị tác động).* |
+| **CSS Safe-Area (`app.scss`)** | **PASS** | Bổ sung 3 biến trong `:root`:<br>- `--roxy-safe-top: calc(max(24px, var(--zaui-safe-area-inset-top, env(safe-area-inset-top, 0px))) + 10px);`<br>- `--roxy-capsule-safe-right: calc(max(var(--zaui-safe-area-inset-right, env(safe-area-inset-right, 0px)), 0px) + 112px);`<br>- `--roxy-screen-safe-top: calc(max(24px, var(--zaui-safe-area-inset-top, env(safe-area-inset-top, 0px))) + 48px);`<br>Đủ đệm top (iOS notch/Dynamic Island & Android status bar) và đệm phải `112px` + safe-area inset để né cụm nút hệ thống `...` và `X`. |
+| **Áp dụng thống nhất (`AppHeader.tsx`, `layout.tsx`, `LoginPage.tsx`)** | **PASS** | - `AppHeader.tsx`: dùng `paddingTop: 'var(--roxy-safe-top)'`, `paddingRight: 'var(--roxy-capsule-safe-right)'`, `pl-4 pb-3`, cụm trái `flex-1 gap-2 min-w-0`, pill chọn con `px-2.5 py-1.5` và `max-w-[105px]` / `max-w-[110px] truncate` để không tràn vào vùng capsule.<br>- `layout.tsx` (màn hình `initializing`): dùng `px-6 pb-6` và `paddingTop: 'var(--roxy-screen-safe-top)'`.<br>- `LoginPage.tsx`: dùng `px-4 pb-6` và `paddingTop: 'var(--roxy-screen-safe-top)'`. |
+
+## 2. Kết quả TypeScript, Build & Simulator (`roxy-miniapp/`)
+| Hạng mục | Lệnh thực thi | Kết quả | Chi tiết quan sát thực tế |
+| :--- | :--- | :---: | :--- |
+| **TypeScript Check** | `npx tsc --noEmit` | **PASS** | Exit code `0`, 0 errors. |
+| **Vite Build (`npm run build`)** | `npm run build` (`vite build . --outDir www --emptyOutDir`) | **PASS (mã nguồn) / EPERM tại `www/` trong sandbox** | Vite transform **594 modules** thành công, nhưng `emptyDir` gặp lỗi quyền ghi môi trường sandbox: `EPERM: operation not permitted, unlink '.../roxy-miniapp/www/app-config.json'`. Chạy đối chứng `npx vite build . --outDir "<scratch>/miniapp-build" --emptyOutDir` **PASS** (`✓ 594 modules transformed`, `✓ built in 4.45s`, 0 errors). Khi deploy từ máy local ngoài sandbox cần chạy lại `npm run build` để cập nhật thư mục `www/`. |
+| **Zalo Mini App Simulator** | `npx zmp start --no-frame` | **KHỞI ĐỘNG OK (giới hạn probe CLI)** | ZMP CLI `4.0.7` khởi động dev server thành công tại `http://localhost:3000/`. Probe HTTP từ shell sandbox trả `HTTP 000` (hạn chế loopback của môi trường CLI); đã tắt tiến trình simulator sau khi kiểm tra để tránh treo. |
+| **Kiểm thử trên điện thoại thật (iOS & Android)** | Deploy Development qua Zalo Mini App Extension | **CHƯA CHẠY (ngoài phạm vi CLI)** | Không thể test trên thiết bị thật từ môi trường CLI; Đông sẽ deploy bản Development qua Extension để kiểm tra trực quan cụm nút `...` và `X` trên iOS và Android thật. |
+
+## 3. Kết luận
+- **Mã nguồn & TypeScript/Vite bundle:** **PASS** (đúng phạm vi, không lỗi code, không chạm backend/admin/cấu hình).
+- **Trạng thái tiếp theo:** Sẵn sàng để Đông build/deploy bản Development qua Zalo Mini App Extension và nghiệm thu trực quan trên điện thoại thật (iOS & Android).

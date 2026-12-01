@@ -269,7 +269,10 @@ export default function LoginPage({ onLoginSuccess }: LoginPageProps) {
   };
 
   return (
-    <div className="flex min-h-dvh flex-col items-center justify-center bg-mint-canvas p-4">
+    <div
+      className="flex min-h-dvh flex-col items-center justify-center bg-mint-canvas px-4 pb-6"
+      style={{ paddingTop: 'var(--roxy-screen-safe-top)' }}
+    >
       <Card large className="w-full max-w-md p-6 sm:p-8">
         {/* Header Thương hiệu Roxy Academy */}
         <div className="text-center">

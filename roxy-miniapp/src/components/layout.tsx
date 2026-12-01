@@ -34,7 +34,10 @@ function AuthenticatedShell() {
 
   if (initializing) {
     return (
-      <div className="flex min-h-dvh flex-col items-center justify-center bg-mint-canvas p-6 text-center">
+      <div
+        className="flex min-h-dvh flex-col items-center justify-center bg-mint-canvas px-6 pb-6 text-center"
+        style={{ paddingTop: 'var(--roxy-screen-safe-top)' }}
+      >
         <img
           src={logo}
           alt="Roxy Academy"

@@ -31,14 +31,15 @@ export default function AppHeader() {
 
   return (
     <header
-      className="sticky top-0 z-30 border-b border-line bg-surface/95 backdrop-blur px-4 pb-3"
+      className="sticky top-0 z-30 border-b border-line bg-surface/95 backdrop-blur pl-4 pb-3"
       style={{
-        paddingTop: 'max(0.75rem, var(--zaui-safe-area-inset-top, 0px))',
+        paddingTop: 'var(--roxy-safe-top)',
+        paddingRight: 'var(--roxy-capsule-safe-right)',
       }}
     >
-      <div className="flex items-center justify-between gap-3">
+      <div className="flex items-center justify-between gap-2">
         {/* Cụm Logo + Tên phụ huynh / người dùng */}
-        <div className="flex items-center gap-2.5 min-w-0">
+        <div className="flex flex-1 items-center gap-2 min-w-0">
           <img
             src={logo}
             alt="Roxy Academy"
@@ -57,8 +58,8 @@ export default function AppHeader() {
         {/* Cụm hiển thị / chọn con đang xem */}
         <div className="relative shrink-0" ref={dropdownRef}>
           {studentsLoading ? (
-            <div className="inline-flex items-center gap-1.5 rounded-pill border border-line bg-surface-subtle px-3 py-1.5 text-xs font-medium text-ink-muted">
-              <span>Đang tải hồ sơ...</span>
+            <div className="inline-flex items-center gap-1.5 rounded-pill border border-line bg-surface-subtle px-2.5 py-1.5 text-xs font-medium text-ink-muted">
+              <span className="max-w-[110px] truncate">Đang tải hồ sơ...</span>
             </div>
           ) : activeStudent ? (
             <button
@@ -70,14 +71,14 @@ export default function AppHeader() {
               }}
               aria-haspopup={hasMultipleStudents ? 'listbox' : undefined}
               aria-expanded={hasMultipleStudents ? dropdownOpen : undefined}
-              className={`inline-flex items-center gap-1.5 rounded-pill border border-gold/40 bg-gold-soft px-3 py-1.5 text-xs font-semibold text-teal shadow-xs transition-transform duration-150 ${
+              className={`inline-flex items-center gap-1.5 rounded-pill border border-gold/40 bg-gold-soft px-2.5 py-1.5 text-xs font-semibold text-teal shadow-xs transition-transform duration-150 ${
                 hasMultipleStudents
                   ? 'active:scale-[0.98] cursor-pointer hover:border-gold'
                   : 'cursor-default'
               }`}
             >
               <UserOutlineIcon className="h-3.5 w-3.5 text-teal shrink-0" />
-              <span className="max-w-[125px] truncate">
+              <span className="max-w-[105px] truncate">
                 {activeStudent.fullName}
               </span>
               {hasMultipleStudents && (
@@ -89,9 +90,9 @@ export default function AppHeader() {
               )}
             </button>
           ) : (
-            <div className="inline-flex items-center gap-1.5 rounded-pill border border-line bg-surface-subtle px-3 py-1.5 text-xs font-medium text-ink-muted">
+            <div className="inline-flex items-center gap-1.5 rounded-pill border border-line bg-surface-subtle px-2.5 py-1.5 text-xs font-medium text-ink-muted">
               <UserOutlineIcon className="h-3.5 w-3.5 text-ink-muted shrink-0" />
-              <span>Chưa liên kết học viên</span>
+              <span className="max-w-[110px] truncate">Chưa liên kết học viên</span>
             </div>
           )}
 
