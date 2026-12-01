@@ -33,7 +33,7 @@ public record MonthlyBillingSummaryDto(
     int Month,
     int Year,
     DateOnly DueDate,
-    DateTime ExecutedAtVn,
+    DateTimeOffset ExecutedAtVn,
     int CreatedCount,
     decimal TotalCreatedAmount,
     List<CreatedMonthlyTuitionItemDto> CreatedItems,

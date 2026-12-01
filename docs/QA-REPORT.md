@@ -1465,3 +1465,42 @@ Toàn bộ **8/8 hạng mục** của **Giai đoạn 1N-2 (8 bẫy đồng bộ)
 
 ## 3. Kết luận
 - **Trạng thái nghiệm thu cuối cùng:** **PASS 100%** — đủ điều kiện commit.
+
+
+---
+
+# BÁO CÁO KIỂM THỬ QA — CHUẨN HÓA JSON OUTPUT DATETIME UTC CÓ HẬU TỐ 'Z'
+**Ngày kiểm tra:** 01/12/2026  
+**Người thực hiện:** QA Agent & Commander (API `http://127.0.0.1:5123` + MSSQL `Server=MSI;Database=RoxyAcademy`)  
+**Commit nền:** `5740584`  
+**Phạm vi:** `RoxyAppBE/RoxyAcademy.Api/Converters/UtcDateTimeJsonConverter.cs`, `RoxyAppBE/RoxyAcademy.Api/Program.cs`, `RoxyAppBE/RoxyAcademy.Api/Dtos/BillingDtos.cs`, `RoxyAppBE/RoxyAcademy.Api/Services/MonthlyBillingService.cs`.
+
+## 1. Kết quả Build & Kiểm tra mã nguồn tĩnh
+| Hạng mục | Lệnh / Đối chiếu | Kết quả | Chi tiết quan sát thực tế |
+| :--- | :--- | :---: | :--- |
+| **Backend Build** | `dotnet build RoxyAppBE/RoxyAcademy.Api/RoxyAcademy.Api.csproj --no-restore` | **PASS** | `Build succeeded. 0 Warning(s), 0 Error(s)` (`net9.0`). |
+| **Cấu hình `AddJsonOptions`** | `Program.cs` (L51-56) | **PASS** | Đã đăng ký `UtcDateTimeJsonConverter` và `NullableUtcDateTimeJsonConverter` vào `options.JsonSerializerOptions.Converters`. |
+| **Kiểm tra ghi đè format** | Quét `Controllers/*.cs`, `Dtos/*.cs` | **PASS** | Không có `JsonConverter` hay `.ToString("yyyy...")` nào ghi đè `DateTime`/`DateTime?` (chỉ có 2 chỗ `ToString("yyyy-MM-dd")` trên `DateOnly` ở `DashboardController.cs:176` và `LeaveRequestsController.cs:561`). `NotificationsController.cs:39-40` giữ nguyên `SpecifyKind(..., DateTimeKind.Utc)`. |
+
+## 2. Kết quả kiểm thử HTTP API thật (`http://127.0.0.1:5123` + MSSQL `RoxyAcademy`)
+Chạy `RoxyAcademy.Api.dll` (`--environment Development`) kết nối DB thật `Server=MSI;Database=RoxyAcademy`, xác thực bằng JWT `SuperAdmin`:
+
+| Endpoint / Kịch bản | HTTP Status | Kết quả | Giá trị JSON thực tế quan sát được |
+| :--- | :---: | :---: | :--- |
+| `GET /api/Payments` | `200` | **PASS** | `paidAt = "2026-11-25T03:55:00Z"`, `confirmedAt = "2026-11-25T04:14:02Z"`, `createdAt = "2026-11-25T03:55:00Z"` (tất cả có `'Z'`). |
+| `GET /api/Notifications` | `200` | **PASS** | `readAt = "2026-11-25T04:32:16Z"`, `createdAt = "2026-11-25T04:23:04Z"` (tất cả có `'Z'`). |
+| `GET /api/Homeworks` | `200` | **PASS** | `dueDate = "2026-11-21T14:00:00Z"`, `createdAt = "2026-11-18T08:23:38Z"` (tất cả có `'Z'`). |
+| `GET /api/Tuitions` | `200` | **PASS** | `dueDate = "2026-11-27"` (`DateOnly` giữ nguyên `YYYY-MM-DD`, không `'Z'`), `createdAt = "2026-11-20T01:27:12Z"` (có `'Z'`). |
+| Round-trip `POST /api/Courses` -> `GET /api/Courses/3` -> `DELETE /api/Courses/3` | `201` -> `200` -> `204` | **PASS** | `POST`: `createdAt = "2026-12-01T02:28:17.7407062Z"`<br>`GET`: `createdAt = "2026-12-01T02:28:18Z"` (cùng mốc giờ UTC có `'Z'`, sai khác 0.26s do SQL `datetime2(0)` làm tròn giây khi lưu, đã dọn bản ghi test bằng `DELETE` HTTP `204`). |
+
+## 3. Kết quả kiểm thử Runtime Serializer / DTO (`RoxyAcademy.Api.dll`, .NET 9)
+| Hạng mục kiểm tra | Kết quả | Output thực tế quan sát được |
+| :--- | :---: | :--- |
+| `DateTime` (`Utc`, `Unspecified`, `Local`) | **PASS** | Tất cả serialize ra `"2026-12-01T02:30:00Z"`. |
+| `DateTime?` (`null` và `Unspecified`) | **PASS** | `null` -> `null`; non-null -> `"2026-12-01T02:30:00Z"`. |
+| `DateOnly` & `TimeOnly` | **PASS** | `"2026-12-31"` và `"18:30:00"` (không `'Z'`). |
+| `MonthlyBillingSummaryDto.ExecutedAtVn` | **PASS** | `executedAtVn = "2026-12-01T09:22:46.5570479+07:00"` (đúng giờ VN `+07:00`, không `'Z'`, không lệch thêm 7 giờ); `dueDate = "2026-12-31"`. |
+| Round-trip Deserialize -> Serialize (`Z` & `+07:00`) | **PASS** | `"2026-12-20T14:30:00Z"` -> `Kind=Utc` -> `"2026-12-20T14:30:00Z"`; `"2026-12-20T21:30:00+07:00"` -> `Kind=Utc` -> `"2026-12-20T14:30:00Z"`. |
+
+## 4. Kết luận
+- **Trạng thái nghiệm thu:** **PASS** — sẵn sàng commit với thông điệp `"Chuẩn hóa JSON DateTime UTC có hậu tố Z"`.

@@ -193,11 +193,13 @@ public class MonthlyBillingService(
             skippedDuplicateCount,
             uncreatedItems.Count);
 
+        var executedAtVn = new DateTimeOffset(DateTime.SpecifyKind(vnNow, DateTimeKind.Unspecified), TimeSpan.FromHours(7));
+
         return new MonthlyBillingSummaryDto(
             targetMonth,
             targetYear,
             dueDate,
-            vnNow,
+            executedAtVn,
             createdItems.Count,
             totalCreatedAmount,
             createdItems,
