@@ -1,5 +1,6 @@
 import React, { useState } from 'react';
 import {
+  authorize,
   getAccessToken,
   getPhoneNumber,
   openPermissionSetting,
@@ -111,6 +112,31 @@ export default function LoginPage({ onLoginSuccess }: LoginPageProps) {
     let resolvedAccessToken = '';
     let resolvedPhoneCode = '';
     let userRejectedPermission = false;
+
+    try {
+      const authData = await authorize({
+        scopes: ['scope.userInfo', 'scope.userPhonenumber'],
+      });
+      if (
+        !authData ||
+        authData['scope.userInfo'] !== true ||
+        authData['scope.userPhonenumber'] !== true
+      ) {
+        setPermissionDenied(true);
+        setPermissionMessage(
+          'Bạn cần cấp quyền thông tin cá nhân và số điện thoại Zalo để hệ thống nhận diện tài khoản phụ huynh.'
+        );
+        setLoading(false);
+        return;
+      }
+    } catch {
+      setPermissionDenied(true);
+      setPermissionMessage(
+        'Bạn đã từ chối cấp quyền hoặc chưa thể xác thực quyền trên Zalo. Vui lòng bật lại quyền số điện thoại để hệ thống nhận diện tài khoản phụ huynh.'
+      );
+      setLoading(false);
+      return;
+    }
 
     try {
       const tokenRes: unknown = await getAccessToken({});
