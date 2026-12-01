@@ -1986,15 +1986,7 @@ function EditTuitionModal({ tuition, onClose, onSuccess }) {
   const [discount, setDiscount] = useState(String(tuition.discount || 0));
   const [dueDate, setDueDate] = useState(() => {
     if (!tuition.dueDate) return '';
-    try {
-      const d = new Date(tuition.dueDate);
-      const y = d.getFullYear();
-      const m = String(d.getMonth() + 1).padStart(2, '0');
-      const day = String(d.getDate()).padStart(2, '0');
-      return `${y}-${m}-${day}`;
-    } catch {
-      return String(tuition.dueDate).split('T')[0];
-    }
+    return String(tuition.dueDate).split('T')[0];
   });
   const [isCancelled, setIsCancelled] = useState(Boolean(tuition.isCancelled));
   const [note, setNote] = useState(tuition.note || '');

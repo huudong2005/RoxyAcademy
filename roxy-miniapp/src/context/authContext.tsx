@@ -6,6 +6,7 @@ import React, {
   useState,
 } from 'react';
 import axiosClient, { setOnUnauthorizedHandler } from '@/api/axiosClient';
+import { parseUtcDate } from '@/types/academic';
 import type { StudentSummary, UserInfo } from '@/types/auth';
 import {
   clearAuthSession,
@@ -132,10 +133,9 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       setInitializing(true);
       try {
         const session = await loadAuthSession();
+        const parsedExpiry = parseUtcDate(session.expiresAt);
         const hasValidExpiry =
-          session.expiresAt &&
-          !Number.isNaN(new Date(session.expiresAt).getTime()) &&
-          new Date(session.expiresAt) > new Date();
+          parsedExpiry !== null && parsedExpiry.getTime() > Date.now();
 
         if (session.accessToken && hasValidExpiry) {
           if (session.user && !ignore) {

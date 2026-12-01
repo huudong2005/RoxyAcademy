@@ -1562,3 +1562,31 @@ Chạy `RoxyAcademy.Api.dll` (`--environment Development`) kết nối DB thật
 
 ## 4. Kết luận
 - **TypeScript, Build & Logic P2:** **PASS** — sẵn sàng commit `"Sửa múi giờ Mini App (P2)"`.
+
+
+---
+
+# BÁO CÁO KIỂM THỬ QA — GIA CỐ MÚI GIỜ (P3)
+**Ngày kiểm tra:** 01/12/2026  
+**Người thực hiện:** QA Agent & Commander  
+**Commit nền:** `242c14e`  
+**Phạm vi:** `roxy-miniapp/src/types/academic.ts` (đối chiếu), `roxy-miniapp/src/context/authContext.tsx`, `roxy-admin/src/pages/Tuitions.jsx`.
+
+## 1. Kết quả Build, Typecheck & Lint
+| Thành phần | Lệnh thực thi | Kết quả | Chi tiết quan sát thực tế |
+| :--- | :--- | :---: | :--- |
+| **Mini App TypeScript** | `npx tsc --noEmit` (`roxy-miniapp/`) | **PASS** | Exit code `0`, 0 errors. |
+| **Mini App Build** | `npm run build` (`roxy-miniapp/`) | **PASS** | `✓ 594 modules transformed`, `✓ built in 3.61s`. |
+| **Web Admin Lint** | `npm run lint` (`roxy-admin/`) | **PASS** | Exit code `0`, 0 errors. |
+| **Web Admin Build** | `npm run build` (`roxy-admin/`) | **PASS** | `✓ 116 modules transformed`, `✓ built in 337ms` (đã cập nhật `roxy-admin/dist/`). |
+
+## 2. Kết quả kiểm thử Logic (`TZ=Asia/Ho_Chi_Minh` & `TZ=America/New_York`)
+| Hạng mục kiểm tra | Kết quả | Chi tiết quan sát thực tế |
+| :--- | :---: | :--- |
+| **`roxy-miniapp/src/types/academic.ts`** (đối chiếu) | **PASS** | `formatDateTimeLocalVn` (L402) đã có `timeZone: 'Asia/Ho_Chi_Minh'`; `formatRelativeTimeVi` (L662) đã dùng `VN_DATE_FORMATTER` (`timeZone: 'Asia/Ho_Chi_Minh'`). Không cần sửa lại. |
+| **`roxy-miniapp/src/context/authContext.tsx` (L136–138)** | **PASS** | Dùng `parseUtcDate(session.expiresAt)` và `parsedExpiry !== null && parsedExpiry.getTime() > Date.now()`. Test ở cả `Asia/Ho_Chi_Minh` và `America/New_York`: chuỗi UTC có `'Z'`, thiếu `'Z'`, `null`, `''` đều đánh giá chính xác. |
+| **`roxy-admin/src/pages/Tuitions.jsx` (L1987–1990)** | **PASS** | `EditTuitionModal` dùng `String(tuition.dueDate).split('T')[0]`. Test ở cả `Asia/Ho_Chi_Minh` và `America/New_York`: `"2026-12-01"`, `"2026-12-01T00:00:00"`, `"2026-12-01T00:00:00Z"` đều trả `"2026-12-01"`. |
+| **Kiểm tra hiển thị giữ nguyên cho người dùng VN** | **PASS** | `formatDateTimeLocalVn('2026-12-01T03:05:00')` -> `'10:05 01/12/2026'`; `formatRelativeTimeVi('2026-11-20T18:00:00')` -> `'21/11/2026'`; `formatDate('2026-11-30T18:00:00')` -> `'01/12/2026'`; `formatDateTime('2026-12-01T03:05:00')` -> `'10:05, 01/12/2026'` (đồng nhất ở cả 2 múi giờ). |
+
+## 3. Kết luận
+- **Trạng thái nghiệm thu:** **PASS** — sẵn sàng commit `"Gia cố múi giờ (P3)"`.
