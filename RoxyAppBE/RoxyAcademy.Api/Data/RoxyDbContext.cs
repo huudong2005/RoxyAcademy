@@ -32,6 +32,8 @@ public partial class RoxyDbContext : DbContext
 
     public virtual DbSet<Message> Messages { get; set; }
 
+    public virtual DbSet<MonthlyEvaluation> MonthlyEvaluations { get; set; }
+
     public virtual DbSet<Newsfeed> Newsfeeds { get; set; }
 
     public virtual DbSet<Notification> Notifications { get; set; }
@@ -371,6 +373,35 @@ public partial class RoxyDbContext : DbContext
             entity.HasOne(d => d.Student).WithMany(p => p.Messages)
                 .HasForeignKey(d => d.StudentId)
                 .HasConstraintName("FK_Messages_Students");
+        });
+
+        modelBuilder.Entity<MonthlyEvaluation>(entity =>
+        {
+            entity.HasIndex(e => new { e.StudentClassId, e.Year, e.Month }, "UQ_MonthlyEvaluations_StudentClass_Year_Month")
+                .IsUnique();
+
+            entity.HasIndex(e => e.TeacherId, "IX_MonthlyEvaluations_TeacherId");
+
+            entity.Property(e => e.Achievements).HasMaxLength(2000);
+            entity.Property(e => e.Improvements).HasMaxLength(2000);
+            entity.Property(e => e.Status)
+                .HasMaxLength(20)
+                .IsUnicode(false)
+                .HasDefaultValue("Draft");
+            entity.Property(e => e.CreatedAt)
+                .HasDefaultValueSql("(sysutcdatetime())");
+            entity.Property(e => e.UpdatedAt)
+                .HasDefaultValueSql("(sysutcdatetime())");
+
+            entity.HasOne(d => d.StudentClass).WithMany(p => p.MonthlyEvaluations)
+                .HasForeignKey(d => d.StudentClassId)
+                .OnDelete(DeleteBehavior.ClientSetNull)
+                .HasConstraintName("FK_MonthlyEvaluations_StudentClasses");
+
+            entity.HasOne(d => d.Teacher).WithMany(p => p.MonthlyEvaluations)
+                .HasForeignKey(d => d.TeacherId)
+                .OnDelete(DeleteBehavior.ClientSetNull)
+                .HasConstraintName("FK_MonthlyEvaluations_Teachers");
         });
 
         modelBuilder.Entity<Newsfeed>(entity =>

@@ -435,7 +435,7 @@ CREATE TABLE Notifications (
     ReadAt     DATETIME2(0)   NULL,
     CreatedAt  DATETIME2(0)   NOT NULL CONSTRAINT DF_Notif_CreatedAt DEFAULT SYSUTCDATETIME(),
     CONSTRAINT FK_Notif_Users FOREIGN KEY (UserId) REFERENCES Users(Id) ON DELETE CASCADE,  -- CASCADE #2
-    CONSTRAINT CK_Notif_Type CHECK (Type IN ('Newsfeed','Attendance','Tuition','Payment','Leave','Grade','Homework','Message','Schedule','System'))
+    CONSTRAINT CK_Notif_Type CHECK (Type IN ('Newsfeed','Attendance','Tuition','Payment','Leave','Grade','Homework','Message','Schedule','Evaluation','System'))
 );
 CREATE INDEX IX_Notif_User_Read ON Notifications(UserId, IsRead, CreatedAt DESC);
 GO
@@ -461,4 +461,25 @@ CREATE TABLE Messages (
 );
 CREATE INDEX IX_Messages_Receiver ON Messages(ReceiverId, IsRead, CreatedAt DESC);
 CREATE INDEX IX_Messages_Class ON Messages(ClassId, CreatedAt DESC);
+GO
+
+-- Đánh giá tình hình học tập hàng tháng cho từng học viên theo lớp
+CREATE TABLE MonthlyEvaluations (
+    Id              INT IDENTITY(1,1) CONSTRAINT PK_MonthlyEvaluations PRIMARY KEY,
+    StudentClassId  INT            NOT NULL,
+    TeacherId       INT            NOT NULL,
+    Year            INT            NOT NULL,
+    Month           INT            NOT NULL,
+    Achievements    NVARCHAR(2000) NULL,
+    Improvements    NVARCHAR(2000) NULL,
+    Status          VARCHAR(20)    NOT NULL CONSTRAINT DF_MonthlyEvaluations_Status DEFAULT 'Draft',
+    CreatedAt       DATETIME2      NOT NULL CONSTRAINT DF_MonthlyEvaluations_CreatedAt DEFAULT SYSUTCDATETIME(),
+    UpdatedAt       DATETIME2      NOT NULL CONSTRAINT DF_MonthlyEvaluations_UpdatedAt DEFAULT SYSUTCDATETIME(),
+    CONSTRAINT FK_MonthlyEvaluations_StudentClasses FOREIGN KEY (StudentClassId) REFERENCES StudentClasses(Id),
+    CONSTRAINT FK_MonthlyEvaluations_Teachers       FOREIGN KEY (TeacherId)      REFERENCES Users(Id),
+    CONSTRAINT UQ_MonthlyEvaluations_StudentClass_Year_Month UNIQUE (StudentClassId, Year, Month),
+    CONSTRAINT CK_MonthlyEvaluations_Month  CHECK (Month BETWEEN 1 AND 12),
+    CONSTRAINT CK_MonthlyEvaluations_Status CHECK (Status IN ('Draft','Submitted'))
+);
+CREATE INDEX IX_MonthlyEvaluations_TeacherId ON MonthlyEvaluations(TeacherId);
 GO

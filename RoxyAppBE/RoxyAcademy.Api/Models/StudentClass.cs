@@ -33,6 +33,8 @@ public partial class StudentClass
 
     public virtual ICollection<LeaveRequest> LeaveRequests { get; set; } = new List<LeaveRequest>();
 
+    public virtual ICollection<MonthlyEvaluation> MonthlyEvaluations { get; set; } = new List<MonthlyEvaluation>();
+
     public virtual Student Student { get; set; } = null!;
 
     public virtual ICollection<Tuition> Tuitions { get; set; } = new List<Tuition>();

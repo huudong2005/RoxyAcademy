@@ -55,6 +55,8 @@ public partial class User
 
     public virtual ICollection<Message> MessageSenders { get; set; } = new List<Message>();
 
+    public virtual ICollection<MonthlyEvaluation> MonthlyEvaluations { get; set; } = new List<MonthlyEvaluation>();
+
     public virtual ICollection<Newsfeed> Newsfeeds { get; set; } = new List<Newsfeed>();
 
     public virtual ICollection<Notification> Notifications { get; set; } = new List<Notification>();
