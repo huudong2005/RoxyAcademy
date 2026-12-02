@@ -173,6 +173,12 @@ export default function AdminLayout() {
         <span className="text-base">💯</span>
         <span>Điểm kiểm tra</span>
       </NavLink>
+      {(isStaff || isTeacher) && (
+        <NavLink to="/evaluations" className={navItemClass} onClick={onItemClick}>
+          <span className="text-base">🌟</span>
+          <span>Đánh giá tháng</span>
+        </NavLink>
+      )}
       <NavLink to="/leave-requests" className={navItemClass} onClick={onItemClick}>
         <span className="text-base">📝</span>
         <span>Xin nghỉ phép</span>
@@ -398,6 +404,8 @@ export default function AdminLayout() {
                   ? 'Quản lý Bài tập về nhà'
                   : location.pathname.startsWith('/grades')
                   ? 'Quản lý Điểm kiểm tra'
+                  : location.pathname.startsWith('/evaluations')
+                  ? 'Đánh giá hàng tháng'
                   : location.pathname.startsWith('/leave-requests')
                   ? 'Quản lý Đơn xin nghỉ phép'
                   : location.pathname.startsWith('/tuitions')

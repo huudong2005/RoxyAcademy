@@ -10,6 +10,7 @@ import Tuitions from './pages/Tuitions';
 import Payments from './pages/Payments';
 import Homeworks from './pages/Homeworks';
 import Grades from './pages/Grades';
+import Evaluations from './pages/Evaluations';
 import LeaveRequests from './pages/LeaveRequests';
 import Branches from './pages/Branches';
 import BranchDetail from './pages/BranchDetail';
@@ -22,6 +23,7 @@ import AuthProvider from './context/AuthProvider';
 
 const ALL_ROLES = ['SuperAdmin', 'BranchManager', 'Teacher', 'Parent', 'Student'];
 const STAFF_ROLES = ['SuperAdmin', 'BranchManager'];
+const EVAL_ROLES = ['SuperAdmin', 'BranchManager', 'Teacher'];
 const TUITION_ROLES = ['SuperAdmin', 'BranchManager', 'Parent', 'Student'];
 const PAYMENT_ROLES = ['SuperAdmin', 'BranchManager', 'Parent'];
 const SUPERADMIN_ONLY = ['SuperAdmin'];
@@ -52,6 +54,10 @@ export default function App() {
               <Route element={<ProtectedRoute allowedRoles={STAFF_ROLES} />}>
                 <Route path="/courses" element={<Courses />} />
                 <Route path="/teachers" element={<Teachers />} />
+              </Route>
+
+              <Route element={<ProtectedRoute allowedRoles={EVAL_ROLES} />}>
+                <Route path="/evaluations" element={<Evaluations />} />
               </Route>
 
               <Route element={<ProtectedRoute allowedRoles={TUITION_ROLES} />}>
