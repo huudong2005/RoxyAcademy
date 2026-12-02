@@ -35,7 +35,7 @@ public class AuthController(
         // Một thông báo chung cho mọi trường hợp sai, không tiết lộ số điện thoại có tồn tại hay không
         var fail = Unauthorized(new { message = "Sai số điện thoại hoặc mật khẩu." });
 
-        if (user is null || !user.IsActive || string.IsNullOrEmpty(user.PasswordHash))
+        if (user is null || !user.IsActive || user.Role == "Student" || string.IsNullOrEmpty(user.PasswordHash))
             return fail;
 
         var result = hasher.VerifyHashedPassword(user, user.PasswordHash, req.Password);
@@ -194,10 +194,10 @@ public class AuthController(
             return Unauthorized(new { message = "Sai số điện thoại hoặc mật khẩu." });
         }
 
-        // 6. Chỉ cho phép role Parent và Student đăng nhập qua Zalo Mini App
-        if (user.Role != "Parent" && user.Role != "Student")
+        // 6. Chỉ cho phép role Parent đăng nhập qua Zalo Mini App
+        if (user.Role != "Parent")
         {
-            return StatusCode(StatusCodes.Status403Forbidden, new { message = "Chỉ tài khoản Phụ huynh và Học viên mới được đăng nhập qua Zalo Mini App." });
+            return StatusCode(StatusCodes.Status403Forbidden, new { message = "Chỉ tài khoản Phụ huynh mới được đăng nhập qua Zalo Mini App." });
         }
 
         // 7. Kiểm tra và liên kết ZaloId

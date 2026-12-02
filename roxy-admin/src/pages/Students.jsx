@@ -116,8 +116,6 @@ export default function Students() {
   const [inlineParentError, setInlineParentError] = useState('');
   const [inlineParentSuccess, setInlineParentSuccess] = useState('');
 
-  // Modal Tạo tài khoản Học viên / Đặt lại mật khẩu Học viên
-  const [accountModal, setAccountModal] = useState(null); // { mode: 'create'|'reset', student, phoneNumber, password, newPassword, submitting, error }
   const [deleteConfirmModal, setDeleteConfirmModal] = useState(null); // { student, submitting, error }
   const [actionFeedback, setActionFeedback] = useState('');
 
@@ -527,101 +525,6 @@ export default function Students() {
       setInlineParentError(detail);
     } finally {
       setInlineParentSubmitting(false);
-    }
-  };
-
-  // Mở modal Tạo tài khoản / Đặt lại mật khẩu Học viên
-  const handleOpenCreateAccountModal = (stu) => {
-    setAccountModal({
-      mode: 'create',
-      student: stu,
-      phoneNumber: '',
-      password: '',
-      newPassword: '',
-      submitting: false,
-      error: '',
-    });
-  };
-
-  const handleOpenResetAccountModal = (stu) => {
-    setAccountModal({
-      mode: 'reset',
-      student: stu,
-      phoneNumber: '',
-      password: '',
-      newPassword: '',
-      submitting: false,
-      error: '',
-    });
-  };
-
-  const handleStudentAccountSubmit = async (e) => {
-    e.preventDefault();
-    if (!accountModal) return;
-    const { mode, student, phoneNumber, password, newPassword } = accountModal;
-
-    if (mode === 'create') {
-      const phone = phoneNumber.trim();
-      if (!/^0\d{9}$/.test(phone)) {
-        setAccountModal((prev) => ({
-          ...prev,
-          error: 'Số điện thoại phải gồm 10 chữ số và bắt đầu bằng 0.',
-        }));
-        return;
-      }
-      if (password && password.length < 8) {
-        setAccountModal((prev) => ({
-          ...prev,
-          error: 'Mật khẩu phải từ 8 ký tự (hoặc để trống để đặt lại sau).',
-        }));
-        return;
-      }
-
-      setAccountModal((prev) => ({ ...prev, submitting: true, error: '' }));
-      try {
-        const res = await axiosClient.post(`/Students/${student.id}/account`, {
-          phoneNumber: phone,
-          password: password ? password : null,
-        });
-        const updatedStu = res.data;
-        if (selectedStudent?.id === student.id) {
-          setSelectedStudent(updatedStu);
-        }
-        setAccountModal(null);
-        setActionFeedback(`Đã tạo tài khoản đăng nhập cho học viên ${student.fullName}.`);
-        setReloadKey((k) => k + 1);
-      } catch (err) {
-        const data = err.response?.data;
-        const detail =
-          data?.message ||
-          (data?.errors ? Object.values(data.errors).flat().join(' ') : '') ||
-          'Không thể tạo tài khoản học viên.';
-        setAccountModal((prev) => ({ ...prev, submitting: false, error: detail }));
-      }
-    } else {
-      if (!newPassword || newPassword.length < 8) {
-        setAccountModal((prev) => ({
-          ...prev,
-          error: 'Mật khẩu mới phải từ 8 ký tự trở lên.',
-        }));
-        return;
-      }
-
-      setAccountModal((prev) => ({ ...prev, submitting: true, error: '' }));
-      try {
-        await axiosClient.post(`/Students/${student.id}/account/reset-password`, {
-          newPassword,
-        });
-        setAccountModal(null);
-        setActionFeedback(`Đã đặt lại mật khẩu cho học viên ${student.fullName}.`);
-      } catch (err) {
-        const data = err.response?.data;
-        const detail =
-          data?.message ||
-          (data?.errors ? Object.values(data.errors).flat().join(' ') : '') ||
-          'Không thể đặt lại mật khẩu học viên.';
-        setAccountModal((prev) => ({ ...prev, submitting: false, error: detail }));
-      }
     }
   };
 
@@ -1105,14 +1008,13 @@ export default function Students() {
                 <th scope="col" className="px-2 py-2.5">Cơ sở</th>
                 <th scope="col" className="px-2 py-2.5">Trường / Khối lớp</th>
                 <th scope="col" className="px-2 py-2.5">Trạng thái</th>
-                <th scope="col" className="px-2 py-2.5">Tài khoản</th>
                 <th scope="col" className="px-2 py-2.5 text-center whitespace-nowrap sticky right-0 z-20 bg-surface-subtle shadow-[-4px_0_8px_-4px_rgba(30,46,43,0.08)]">Thao tác</th>
               </tr>
             </thead>
             <tbody className="divide-y divide-line/60 bg-surface">
               {loading ? (
                 <tr>
-                  <td colSpan="8" className="px-6 py-12 text-center text-ink-muted">
+                  <td colSpan="7" className="px-6 py-12 text-center text-ink-muted">
                     <div className="flex items-center justify-center gap-2">
                       <svg className="h-5 w-5 animate-spin text-teal" fill="none" viewBox="0 0 24 24">
                         <circle className="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" strokeWidth="4" />
@@ -1124,7 +1026,7 @@ export default function Students() {
                 </tr>
               ) : students.length === 0 ? (
                 <tr>
-                  <td colSpan="8" className="px-6 py-12 text-center text-ink-muted">
+                  <td colSpan="7" className="px-6 py-12 text-center text-ink-muted">
                     <div className="flex flex-col items-center justify-center gap-2">
                       <span className="text-3xl">🎓</span>
                       <p className="text-sm font-medium text-ink-secondary">Không tìm thấy học viên nào</p>
@@ -1188,44 +1090,7 @@ export default function Students() {
                       {renderStatusBadge(stu.status)}
                     </td>
 
-                    {/* Cột 7: Tài khoản Học viên */}
-                    <td className="px-2 py-2.5 min-w-[110px]">
-                      {stu.userId ? (
-                        <div className="flex flex-wrap items-center gap-1">
-                          <Badge variant="emerald" className="normal-case tracking-normal">
-                            Đã có TK
-                          </Badge>
-                          {isStaff && (
-                            <button
-                              type="button"
-                              onClick={() => handleOpenResetAccountModal(stu)}
-                              className="px-2 py-0.5 rounded-full text-[11px] font-semibold text-teal bg-surface border border-line hover:bg-mint-canvas active:scale-[0.97] transition-transform duration-150 cursor-pointer"
-                              title="Đặt lại mật khẩu tài khoản học viên"
-                            >
-                              Đặt lại MK
-                            </button>
-                          )}
-                        </div>
-                      ) : (
-                        <div className="flex flex-wrap items-center gap-1">
-                          <Badge variant="neutral" className="normal-case tracking-normal">
-                            Chưa có
-                          </Badge>
-                          {isStaff && stu.status !== 'Dropped' && (
-                            <button
-                              type="button"
-                              onClick={() => handleOpenCreateAccountModal(stu)}
-                              className="px-2 py-0.5 rounded-full text-[11px] font-semibold text-teal bg-gold-soft border border-gold/40 hover:bg-gold/30 active:scale-[0.97] transition-transform duration-150 cursor-pointer"
-                              title="Tạo tài khoản đăng nhập cho học viên"
-                            >
-                              Tạo tài khoản
-                            </button>
-                          )}
-                        </div>
-                      )}
-                    </td>
-
-                    {/* Cột 8: Thao tác */}
+                    {/* Cột 7: Thao tác */}
                     <td className="px-2 py-2.5 whitespace-nowrap text-center sticky right-0 z-10 bg-surface shadow-[-4px_0_8px_-4px_rgba(30,46,43,0.08)]">
                       <div className="inline-flex items-center justify-center gap-1.5">
                         {/* Nút Xem chi tiết (Tất cả vai trò đều bấm được) */}
@@ -1553,33 +1418,6 @@ export default function Students() {
                   {selectedStudent.school || 'Chưa cập nhật trường'}{' '}
                   {selectedStudent.grade ? `— Khối ${selectedStudent.grade}` : ''}
                 </span>
-              </div>
-              <div className="col-span-2 rounded-2xl bg-surface-subtle border border-line/60 p-3 flex items-center justify-between gap-3">
-                <div>
-                  <span className="text-ink-muted block">Tài khoản đăng nhập học viên</span>
-                  <span className={`font-semibold ${selectedStudent.userId ? 'text-emerald-700' : 'text-ink-secondary'}`}>
-                    {selectedStudent.userId ? 'Đã có tài khoản đăng nhập' : 'Chưa có tài khoản'}
-                  </span>
-                </div>
-                {isStaff && (
-                  selectedStudent.userId ? (
-                    <SecondaryButton
-                      type="button"
-                      onClick={() => handleOpenResetAccountModal(selectedStudent)}
-                      className="px-3.5 py-1.5 text-xs"
-                    >
-                      Đặt lại mật khẩu
-                    </SecondaryButton>
-                  ) : selectedStudent.status !== 'Dropped' ? (
-                    <PrimaryButton
-                      type="button"
-                      onClick={() => handleOpenCreateAccountModal(selectedStudent)}
-                      className="px-3.5 py-1.5 text-xs"
-                    >
-                      Tạo tài khoản
-                    </PrimaryButton>
-                  ) : null
-                )}
               </div>
             </div>
 
@@ -1960,126 +1798,7 @@ export default function Students() {
         </div>
       )}
 
-      {/* 7. Modal Tạo tài khoản Học viên / Đặt lại mật khẩu Học viên */}
-      {accountModal && (
-        <div className="fixed inset-0 z-60 flex items-center justify-center p-4">
-          <div
-            className="fixed inset-0 bg-teal-deep/40 backdrop-blur-[2px] modal-backdrop"
-            onClick={() => !accountModal.submitting && setAccountModal(null)}
-            aria-hidden="true"
-          />
-
-          <div className="relative w-full max-w-md rounded-card-lg border border-line/60 bg-surface p-6 shadow-modal modal-panel z-10">
-            <div className="flex items-start justify-between border-b border-line pb-3.5">
-              <div>
-                <h3 className="text-base font-bold text-ink">
-                  {accountModal.mode === 'create'
-                    ? 'Tạo tài khoản cho học viên'
-                    : 'Đặt lại mật khẩu học viên'}
-                </h3>
-                <p className="text-xs text-ink-secondary mt-0.5">
-                  Học viên: <span className="font-semibold text-ink">{accountModal.student.fullName}</span>
-                </p>
-              </div>
-              <button
-                type="button"
-                disabled={accountModal.submitting}
-                onClick={() => setAccountModal(null)}
-                className="rounded-full p-1.5 text-ink-muted hover:bg-surface-subtle hover:text-ink cursor-pointer"
-              >
-                ✕
-              </button>
-            </div>
-
-            <form onSubmit={handleStudentAccountSubmit} className="mt-4 space-y-3.5 text-xs">
-              {accountModal.error && (
-                <div className="rounded-xl bg-rose-50 border border-rose-200 px-3 py-2 text-rose-700">
-                  ⚠️ {accountModal.error}
-                </div>
-              )}
-
-              {accountModal.mode === 'create' ? (
-                <>
-                  <div>
-                    <label className="block font-semibold text-ink-secondary mb-1">
-                      Số điện thoại đăng nhập <span className="text-rose-500">*</span>
-                    </label>
-                    <input
-                      type="tel"
-                      required
-                      placeholder="VD: 0912345678"
-                      value={accountModal.phoneNumber}
-                      onChange={(e) =>
-                        setAccountModal((prev) => ({ ...prev, phoneNumber: e.target.value }))
-                      }
-                      className="w-full rounded-full border border-line bg-surface px-4 py-2.5 text-sm text-ink placeholder:text-ink-muted focus:border-gold focus:ring-2 focus:ring-gold/25 focus:outline-none"
-                    />
-                    <p className="mt-1 text-[11px] text-ink-muted">
-                      Mỗi tài khoản sử dụng một số điện thoại riêng (10 chữ số, bắt đầu bằng 0).
-                    </p>
-                  </div>
-
-                  <div>
-                    <label className="block font-semibold text-ink-secondary mb-1">
-                      Mật khẩu (tùy chọn)
-                    </label>
-                    <input
-                      type="password"
-                      placeholder="Để trống nếu chưa đặt, tối thiểu 8 ký tự"
-                      value={accountModal.password}
-                      onChange={(e) =>
-                        setAccountModal((prev) => ({ ...prev, password: e.target.value }))
-                      }
-                      className="w-full rounded-full border border-line bg-surface px-4 py-2.5 text-sm text-ink placeholder:text-ink-muted focus:border-gold focus:ring-2 focus:ring-gold/25 focus:outline-none"
-                    />
-                  </div>
-                </>
-              ) : (
-                <div>
-                  <label className="block font-semibold text-ink-secondary mb-1">
-                    Mật khẩu mới <span className="text-rose-500">*</span>
-                  </label>
-                  <input
-                    type="password"
-                    required
-                    minLength={8}
-                    placeholder="Nhập mật khẩu mới (tối thiểu 8 ký tự)"
-                    value={accountModal.newPassword}
-                    onChange={(e) =>
-                      setAccountModal((prev) => ({ ...prev, newPassword: e.target.value }))
-                    }
-                    className="w-full rounded-full border border-line bg-surface px-4 py-2.5 text-sm text-ink placeholder:text-ink-muted focus:border-gold focus:ring-2 focus:ring-gold/25 focus:outline-none"
-                  />
-                </div>
-              )}
-
-              <div className="flex justify-end gap-2 pt-3 border-t border-line">
-                <SecondaryButton
-                  type="button"
-                  disabled={accountModal.submitting}
-                  onClick={() => setAccountModal(null)}
-                  className="px-4 py-2 text-xs"
-                >
-                  Hủy
-                </SecondaryButton>
-                <PrimaryButton
-                  type="submit"
-                  disabled={accountModal.submitting}
-                  className="px-4 py-2 text-xs"
-                >
-                  {accountModal.submitting
-                    ? 'Đang xử lý...'
-                    : accountModal.mode === 'create'
-                    ? 'Tạo tài khoản'
-                    : 'Đặt lại mật khẩu'}
-                </PrimaryButton>
-              </div>
-            </form>
-          </div>
-        </div>
-      )}
-
-      {/* 8. Modal "Đăng ký lớp cho con" — CHỈ HIỂN THỊ CHO Parent */}
+      {/* 7. Modal "Đăng ký lớp cho con" — CHỈ HIỂN THỊ CHO Parent */}
       {isParent && registerModalOpen && (
         <div className="fixed inset-0 z-50 flex items-center justify-center p-4">
           <div

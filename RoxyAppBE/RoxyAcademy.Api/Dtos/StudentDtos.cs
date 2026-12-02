@@ -64,16 +64,6 @@ public class UpdateStudentRequest
     public int? BranchId { get; set; }                        // Chỉ SuperAdmin; null = giữ nguyên
 }
 
-public class CreateStudentAccountRequest
-{
-    [Required(ErrorMessage = "Số điện thoại là bắt buộc"),
-     RegularExpression(@"^0\d{9}$", ErrorMessage = "Số điện thoại phải gồm 10 chữ số và bắt đầu bằng 0")]
-    public string PhoneNumber { get; set; } = "";
-
-    [StringLength(100, MinimumLength = 8, ErrorMessage = "Mật khẩu phải từ 8 ký tự")]
-    public string? Password { get; set; }
-}
-
 public class StudentQuery
 {
     public int? BranchId { get; set; }
