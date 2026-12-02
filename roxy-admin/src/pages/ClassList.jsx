@@ -15,6 +15,16 @@ import {
   PageHeader,
 } from '../components/ui';
 
+const SCHEDULE_DAY_OPTIONS = [
+  { value: 1, label: 'T2' },
+  { value: 2, label: 'T3' },
+  { value: 3, label: 'T4' },
+  { value: 4, label: 'T5' },
+  { value: 5, label: 'T6' },
+  { value: 6, label: 'T7' },
+  { value: 7, label: 'CN' },
+];
+
 export default function ClassList() {
   // Lấy quyền từ user đang đăng nhập
   const [currentUser] = useState(() => getStoredUser());
@@ -32,6 +42,7 @@ export default function ClassList() {
   const [courses, setCourses] = useState([]);
   const [branches, setBranches] = useState([]);
   const [teachers, setTeachers] = useState([]);
+  const [shiftConfig, setShiftConfig] = useState({ weekday: [], weekend: [] });
 
   // Bộ lọc
   const [searchParams] = useSearchParams();
@@ -58,6 +69,7 @@ export default function ClassList() {
   // State Modal Thêm / Sửa
   const [isModalOpen, setIsModalOpen] = useState(false);
   const [editingClass, setEditingClass] = useState(null); // null = Thêm mới, object = Sửa
+  const [initialScheduleSnapshot, setInitialScheduleSnapshot] = useState(null);
   const [submitting, setSubmitting] = useState(false);
   const [submitError, setSubmitError] = useState('');
 
@@ -73,6 +85,9 @@ export default function ClassList() {
     maxStudents: 15,
     startDate: '',
     endDate: '',
+    scheduleDays: [],
+    scheduleShift: '',
+    room: '',
     tuitionFee: '',
     note: '',
     status: 'Upcoming',
@@ -118,14 +133,21 @@ export default function ClassList() {
 
     const fetchMetadata = async () => {
       try {
-        const [courseRes, branchRes] = await Promise.allSettled([
+        const [courseRes, branchRes, shiftRes] = await Promise.allSettled([
           axiosClient.get('/Courses'),
           axiosClient.get('/Branches'),
+          axiosClient.get('/Schedules/shifts'),
         ]);
 
         if (!ignore) {
           if (courseRes.status === 'fulfilled') setCourses(courseRes.value.data || []);
           if (branchRes.status === 'fulfilled') setBranches(branchRes.value.data || []);
+          if (shiftRes.status === 'fulfilled' && shiftRes.value.data) {
+            setShiftConfig({
+              weekday: Array.isArray(shiftRes.value.data.weekday) ? shiftRes.value.data.weekday : [],
+              weekend: Array.isArray(shiftRes.value.data.weekend) ? shiftRes.value.data.weekend : [],
+            });
+          }
         }
 
         // Lấy danh sách Giáo viên
@@ -209,6 +231,7 @@ export default function ClassList() {
   // Mở modal Thêm mới
   const handleOpenCreateModal = () => {
     setEditingClass(null);
+    setInitialScheduleSnapshot(null);
     setSubmitError('');
     const activeCourses = courses.filter((c) => c.isActive !== false);
     const activeBranches = branches.filter((b) => b.isActive !== false);
@@ -221,6 +244,9 @@ export default function ClassList() {
       maxStudents: 15,
       startDate: '',
       endDate: '',
+      scheduleDays: [],
+      scheduleShift: '',
+      room: '',
       tuitionFee: '',
       note: '',
       status: 'Upcoming',
@@ -233,6 +259,26 @@ export default function ClassList() {
   const handleOpenEditModal = (cls) => {
     setEditingClass(cls);
     setSubmitError('');
+    const parsedDays = cls.scheduleDays
+      ? cls.scheduleDays
+          .split(',')
+          .map((d) => Number(d.trim()))
+          .filter((d) => Number.isInteger(d) && d >= 1 && d <= 7)
+          .sort((a, b) => a - b)
+      : [];
+    const initialShift = cls.scheduleShift || '';
+    const initialRoom = cls.room || '';
+    const initialStartDate = cls.startDate ? cls.startDate.split('T')[0] : '';
+    const initialEndDate = cls.endDate ? cls.endDate.split('T')[0] : '';
+
+    setInitialScheduleSnapshot({
+      scheduleDays: parsedDays,
+      scheduleShift: initialShift,
+      room: initialRoom,
+      startDate: initialStartDate,
+      endDate: initialEndDate,
+    });
+
     setFormData({
       className: cls.className || '',
       courseId: cls.courseId || '',
@@ -240,8 +286,11 @@ export default function ClassList() {
       branchId: cls.branchId || '',
       classType: cls.classType || 'Group',
       maxStudents: cls.maxStudents || 15,
-      startDate: cls.startDate ? cls.startDate.split('T')[0] : '',
-      endDate: cls.endDate ? cls.endDate.split('T')[0] : '',
+      startDate: initialStartDate,
+      endDate: initialEndDate,
+      scheduleDays: parsedDays,
+      scheduleShift: initialShift,
+      room: initialRoom,
       tuitionFee: cls.tuitionFee != null ? cls.tuitionFee : '',
       note: cls.note || '',
       status: cls.status || 'Upcoming',
@@ -249,6 +298,73 @@ export default function ClassList() {
     });
     setIsModalOpen(true);
   };
+
+  // Xử lý chọn/bỏ chọn thứ trong tuần cho lịch học tự động
+  const handleToggleScheduleDay = (dayValue) => {
+    setFormData((prev) => {
+      const exists = prev.scheduleDays.includes(dayValue);
+      const nextDays = exists
+        ? prev.scheduleDays.filter((d) => d !== dayValue)
+        : [...prev.scheduleDays, dayValue].sort((a, b) => a - b);
+
+      const nextHasWeekday = nextDays.some((d) => d >= 1 && d <= 5);
+      const validShifts = nextDays.length === 0
+        ? []
+        : nextHasWeekday
+          ? shiftConfig.weekday
+          : shiftConfig.weekend;
+      const isCurrentShiftValid = validShifts.some((s) => s.code === prev.scheduleShift);
+
+      return {
+        ...prev,
+        scheduleDays: nextDays,
+        scheduleShift: isCurrentShiftValid ? prev.scheduleShift : '',
+      };
+    });
+  };
+
+  const hasWeekdaySelected = formData.scheduleDays.some((d) => d >= 1 && d <= 5);
+  const hasWeekendSelected = formData.scheduleDays.some((d) => d === 6 || d === 7);
+
+  const availableShifts = useMemo(() => {
+    if (formData.scheduleDays.length === 0) return [];
+    if (hasWeekdaySelected) {
+      return shiftConfig.weekday.filter((s) => s.code === 'Ca1' || s.code === 'Ca2');
+    }
+    return shiftConfig.weekend;
+  }, [formData.scheduleDays.length, hasWeekdaySelected, shiftConfig]);
+
+  const selectedShiftTimeText = useMemo(() => {
+    if (!formData.scheduleShift || formData.scheduleDays.length === 0) return '';
+    const formatShiftTime = (t) => (t ? String(t).slice(0, 5) : '');
+    const parts = [];
+    if (hasWeekdaySelected) {
+      const wd = shiftConfig.weekday.find((s) => s.code === formData.scheduleShift);
+      if (wd) {
+        parts.push(`T2–T6: ${formatShiftTime(wd.start)}–${formatShiftTime(wd.end)}`);
+      }
+    }
+    if (hasWeekendSelected) {
+      const we = shiftConfig.weekend.find((s) => s.code === formData.scheduleShift);
+      if (we) {
+        parts.push(`T7–CN: ${formatShiftTime(we.start)}–${formatShiftTime(we.end)}`);
+      }
+    }
+    return parts.join('; ');
+  }, [formData.scheduleShift, formData.scheduleDays.length, hasWeekdaySelected, hasWeekendSelected, shiftConfig]);
+
+  const isScheduleTemplateChanged = useMemo(() => {
+    if (!editingClass || !initialScheduleSnapshot) return false;
+    const currentDays = [...formData.scheduleDays].sort((a, b) => a - b).join(',');
+    const initialDays = initialScheduleSnapshot.scheduleDays.join(',');
+    return (
+      currentDays !== initialDays ||
+      (formData.scheduleShift || '') !== (initialScheduleSnapshot.scheduleShift || '') ||
+      (formData.room || '').trim() !== (initialScheduleSnapshot.room || '').trim() ||
+      (formData.startDate || '') !== (initialScheduleSnapshot.startDate || '') ||
+      (formData.endDate || '') !== (initialScheduleSnapshot.endDate || '')
+    );
+  }, [editingClass, initialScheduleSnapshot, formData.scheduleDays, formData.scheduleShift, formData.room, formData.startDate, formData.endDate]);
 
   // Xử lý thay đổi input
   const handleChange = (e) => {
@@ -304,9 +420,25 @@ export default function ClassList() {
       }
     }
 
+    if (formData.scheduleDays.length > 0) {
+      if (!formData.scheduleShift) {
+        setSubmitError('Vui lòng chọn ca học cho lịch học tự động.');
+        return;
+      }
+      if (!formData.startDate || !formData.endDate) {
+        setSubmitError('Vui lòng nhập đầy đủ ngày khai giảng và ngày kết thúc khi xếp lịch tự động.');
+        return;
+      }
+      if (formData.endDate < formData.startDate) {
+        setSubmitError('Ngày kết thúc không được trước ngày khai giảng.');
+        return;
+      }
+    }
+
     setSubmitting(true);
 
     try {
+      const sortedScheduleDays = [...formData.scheduleDays].sort((a, b) => a - b);
       const payload = {
         className: formData.className.trim(),
         courseId: Number(formData.courseId),
@@ -316,6 +448,10 @@ export default function ClassList() {
         maxStudents: formData.maxStudents ? Number(formData.maxStudents) : null,
         startDate: formData.startDate || null,
         endDate: formData.endDate || null,
+        scheduleDays: sortedScheduleDays.length ? sortedScheduleDays.join(',') : null,
+        scheduleShift:
+          sortedScheduleDays.length && formData.scheduleShift ? formData.scheduleShift : null,
+        room: formData.room.trim() || null,
         tuitionFee: formData.tuitionFee !== '' ? Number(formData.tuitionFee) : null,
         note: formData.note.trim() || null,
       };
@@ -1019,7 +1155,7 @@ export default function ClassList() {
             </div>
 
             {submitError && (
-              <div className="mb-4 rounded-xl bg-rose-50 border border-rose-200 p-3 text-xs text-rose-700">
+              <div className="mb-4 rounded-xl bg-rose-50 border border-rose-200 p-3 text-xs text-rose-700 whitespace-pre-line">
                 {submitError}
               </div>
             )}
@@ -1216,6 +1352,101 @@ export default function ClassList() {
                     className="w-full rounded-full border border-line bg-surface px-4 py-2.5 text-sm text-ink focus:border-gold focus:ring-2 focus:ring-gold/25 focus:outline-none"
                   />
                 </div>
+              </div>
+
+              {/* Lịch học tự động */}
+              <div className="border-t border-line pt-3.5 space-y-3">
+                <div className="flex items-center justify-between">
+                  <span className="text-xs font-bold text-ink">Lịch học tự động</span>
+                  <span className="text-[11px] text-ink-muted">
+                    Tùy chọn — tự động sinh các buổi học theo ngày khai giảng &amp; kết thúc
+                  </span>
+                </div>
+
+                {/* Chọn các thứ trong tuần */}
+                <div>
+                  <label className="block text-xs font-semibold text-ink-secondary mb-1.5">
+                    Ngày học trong tuần
+                  </label>
+                  <div className="flex flex-wrap gap-1.5">
+                    {SCHEDULE_DAY_OPTIONS.map((day) => {
+                      const isSelected = formData.scheduleDays.includes(day.value);
+                      return (
+                        <button
+                          key={day.value}
+                          type="button"
+                          onClick={() => handleToggleScheduleDay(day.value)}
+                          className={`rounded-full px-3 py-1.5 text-xs font-semibold border transition-colors cursor-pointer ${
+                            isSelected
+                              ? 'bg-teal text-white border-teal'
+                              : 'bg-surface text-ink-secondary border-line hover:border-teal/50 hover:text-ink'
+                          }`}
+                        >
+                          {day.label}
+                        </button>
+                      );
+                    })}
+                  </div>
+                </div>
+
+                <div className="grid grid-cols-1 md:grid-cols-2 gap-3.5">
+                  {/* Ca học */}
+                  <div>
+                    <label className="block text-xs font-semibold text-ink-secondary mb-1">
+                      Ca học
+                      {formData.scheduleDays.length > 0 && (
+                        <span className="text-rose-500"> *</span>
+                      )}
+                    </label>
+                    <CustomSelect
+                      disabled={formData.scheduleDays.length === 0}
+                      value={formData.scheduleShift}
+                      onChange={(v) =>
+                        setFormData((prev) => ({ ...prev, scheduleShift: v }))
+                      }
+                      options={[
+                        {
+                          value: '',
+                          label:
+                            formData.scheduleDays.length === 0
+                              ? '-- Chọn thứ học trước --'
+                              : '-- Chọn ca học --',
+                        },
+                        ...availableShifts.map((s) => ({
+                          value: s.code,
+                          label: s.code,
+                        })),
+                      ]}
+                    />
+                    {selectedShiftTimeText && (
+                      <p className="mt-1.5 text-[11px] font-medium text-teal">
+                        {selectedShiftTimeText}
+                      </p>
+                    )}
+                  </div>
+
+                  {/* Phòng học */}
+                  <div>
+                    <label className="block text-xs font-semibold text-ink-secondary mb-1">
+                      Phòng học
+                    </label>
+                    <input
+                      type="text"
+                      name="room"
+                      maxLength={50}
+                      placeholder="VD: Phòng 101, Phòng Vẽ B..."
+                      value={formData.room}
+                      onChange={handleChange}
+                      className="w-full rounded-full border border-line bg-surface px-4 py-2.5 text-sm text-ink placeholder:text-ink-muted focus:border-gold focus:ring-2 focus:ring-gold/25 focus:outline-none"
+                    />
+                  </div>
+                </div>
+
+                {editingClass && isScheduleTemplateChanged && (
+                  <p className="text-[11px] text-amber-800 bg-amber-50 border border-amber-200 rounded-xl px-3 py-2 leading-relaxed">
+                    Lưu sẽ sinh lại các buổi học trong tương lai theo mẫu mới; các buổi đã qua và buổi đã sửa tay được giữ nguyên.
+                  </p>
+                )}
               </div>
 
               {/* Các trường mở rộng khi Chỉnh sửa lớp */}

@@ -84,9 +84,9 @@ export default function Schedules() {
   const [error, setError] = useState('');
   const [reloadKey, setReloadKey] = useState(0);
 
-  // Modal Tạo / Sửa buổi học
+  // Modal Sửa buổi học
   const [modalOpen, setModalOpen] = useState(false);
-  const [editingSchedule, setEditingSchedule] = useState(null); // null = Tạo, object = Sửa
+  const [editingSchedule, setEditingSchedule] = useState(null);
   const [modalSubmitting, setModalSubmitting] = useState(false);
   const [modalError, setModalError] = useState('');
 
@@ -243,43 +243,6 @@ export default function Schedules() {
     return timeStr.slice(0, 5);
   };
 
-  // Danh sách lớp khả dụng trong modal Tạo lịch (Teacher chỉ thấy lớp mình phụ trách)
-  const availableModalClasses = useMemo(() => {
-    if (isTeacher) {
-      return classes.filter((c) => c.teacherId === currentUser.id);
-    }
-    return classes;
-  }, [isTeacher, classes, currentUser.id]);
-
-  // Mở modal Tạo mới
-  const handleOpenCreateModal = (defaultDate) => {
-    setEditingSchedule(null);
-    setModalError('');
-
-    let defaultClassId = '';
-    if (isTeacher) {
-      const teacherClasses = classes.filter((c) => c.teacherId === currentUser.id);
-      if (teacherClasses.length === 1) {
-        defaultClassId = teacherClasses[0].id;
-      }
-    } else {
-      const validClass = classes.find((c) => c.teacherId);
-      defaultClassId = validClass ? validClass.id : '';
-    }
-
-    setFormData({
-      classId: defaultClassId,
-      studyDate: defaultDate || selectedMobileDate || todayISO,
-      startTime: '08:00',
-      endTime: '09:30',
-      room: '',
-      substituteTeacherId: '',
-      status: 'Scheduled',
-      note: '',
-    });
-    setModalOpen(true);
-  };
-
   // Mở modal Sửa
   const handleOpenEditModal = (schedule) => {
     setEditingSchedule(schedule);
@@ -326,25 +289,12 @@ export default function Schedules() {
     });
   };
 
-  // Submit modal
+  // Submit modal (chỉ chỉnh sửa buổi học)
   const handleModalSubmit = async (e) => {
     e.preventDefault();
     setModalError('');
 
-    // Kiểm tra lớp có hợp lệ không (chỉ khi tạo mới)
-    if (!editingSchedule) {
-      if (!formData.classId) {
-        setModalError('Vui lòng chọn lớp học.');
-        return;
-      }
-      const selectedClass = classes.find((c) => c.id === Number(formData.classId));
-      if (!selectedClass || !selectedClass.teacherId) {
-        setModalError(
-          'Lớp học này chưa được phân công giáo viên phụ trách. Vui lòng vào trang "Lớp học" để phân công trước khi xếp lịch.'
-        );
-        return;
-      }
-    }
+    if (!editingSchedule) return;
 
     if (!formData.studyDate) {
       setModalError('Vui lòng chọn ngày học.');
@@ -371,35 +321,19 @@ export default function Schedules() {
       const normEnd =
         formData.endTime.length === 5 ? `${formData.endTime}:00` : formData.endTime;
 
-      if (editingSchedule) {
-        // Cập nhật buổi học (PUT /api/Schedules/{id})
-        const updatePayload = {
-          studyDate: formData.studyDate,
-          startTime: normStart,
-          endTime: normEnd,
-          room: formData.room?.trim() || null,
-          substituteTeacherId: formData.substituteTeacherId
-            ? Number(formData.substituteTeacherId)
-            : null,
-          status: formData.status,
-          note: formData.note?.trim() || null,
-        };
-        await axiosClient.put(`/Schedules/${editingSchedule.id}`, updatePayload);
-      } else {
-        // Tạo buổi học mới (POST /api/Schedules)
-        const createPayload = {
-          classId: Number(formData.classId),
-          studyDate: formData.studyDate,
-          startTime: normStart,
-          endTime: normEnd,
-          room: formData.room?.trim() || null,
-          substituteTeacherId: formData.substituteTeacherId
-            ? Number(formData.substituteTeacherId)
-            : null,
-          note: formData.note?.trim() || null,
-        };
-        await axiosClient.post('/Schedules', createPayload);
-      }
+      // Cập nhật buổi học (PUT /api/Schedules/{id})
+      const updatePayload = {
+        studyDate: formData.studyDate,
+        startTime: normStart,
+        endTime: normEnd,
+        room: formData.room?.trim() || null,
+        substituteTeacherId: formData.substituteTeacherId
+          ? Number(formData.substituteTeacherId)
+          : null,
+        status: formData.status,
+        note: formData.note?.trim() || null,
+      };
+      await axiosClient.put(`/Schedules/${editingSchedule.id}`, updatePayload);
 
       setModalOpen(false);
       setReloadKey((k) => k + 1);
@@ -560,16 +494,6 @@ export default function Schedules() {
         eyebrow="Thời khóa biểu"
         title="Lịch học"
         description="Quản lý lịch giảng dạy theo tuần, theo chi nhánh và phân công giáo viên"
-        actions={
-          canCreateEdit && (
-            <PrimaryButton type="button" onClick={() => handleOpenCreateModal()}>
-              <svg className="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2.5}>
-                <path strokeLinecap="round" strokeLinejoin="round" d="M12 4.5v15m7.5-7.5h-15" />
-              </svg>
-              <span>Tạo buổi học</span>
-            </PrimaryButton>
-          )
-        }
       />
 
       {/* THANH CÔNG CỤ: CHUYỂN TUẦN + BỘ LỌC */}
@@ -726,15 +650,6 @@ export default function Schedules() {
                     {daySchedules.length === 0 ? (
                       <div className="flex-1 min-h-[140px] rounded-lg border border-dashed border-line bg-surface-subtle/50 flex flex-col items-center justify-center p-2 text-center text-xs text-ink-muted">
                         <span>Trống lịch</span>
-                        {canCreateEdit && (
-                          <button
-                            type="button"
-                            onClick={() => handleOpenCreateModal(dateKey)}
-                            className="mt-1 text-[11px] font-semibold text-teal hover:text-gold-active hover:underline cursor-pointer"
-                          >
-                            + Xếp lịch
-                          </button>
-                        )}
                       </div>
                     ) : (
                       daySchedules.map((s) => renderScheduleCard(s))
@@ -799,15 +714,6 @@ export default function Schedules() {
                     )}, ${selectedMobileDate.split('-').reverse().join('/')}`
                   : selectedMobileDate}
               </h3>
-              {canCreateEdit && (
-                <button
-                  type="button"
-                  onClick={() => handleOpenCreateModal(selectedMobileDate)}
-                  className="text-xs font-semibold text-teal hover:text-gold-active cursor-pointer"
-                >
-                  + Thêm buổi
-                </button>
-              )}
             </div>
 
             {/* Danh sách thẻ buổi học của ngày đang chọn */}
@@ -815,15 +721,6 @@ export default function Schedules() {
               {(schedulesByDate[selectedMobileDate] || []).length === 0 ? (
                 <Card className="border-dashed p-8 text-center text-xs text-ink-muted space-y-2">
                   <p>Không có buổi học nào được lên lịch trong ngày này.</p>
-                  {canCreateEdit && (
-                    <button
-                      type="button"
-                      onClick={() => handleOpenCreateModal(selectedMobileDate)}
-                      className="inline-flex items-center gap-1 text-xs font-semibold text-teal hover:text-gold-active hover:underline cursor-pointer"
-                    >
-                      + Tạo buổi học cho ngày này
-                    </button>
-                  )}
                 </Card>
               ) : (
                 schedulesByDate[selectedMobileDate].map((s) => renderScheduleCard(s))
@@ -833,9 +730,9 @@ export default function Schedules() {
         </>
       )}
 
-      {/* MODAL TẠO / SỬA BUỔI HỌC (SCHEDULE MODAL) */}
-      {modalOpen && (() => {
-        const isAttendanceLocked = Boolean(editingSchedule?.hasAttendance);
+      {/* MODAL SỬA BUỔI HỌC (SCHEDULE MODAL) */}
+      {modalOpen && editingSchedule && (() => {
+        const isAttendanceLocked = Boolean(editingSchedule.hasAttendance);
         return (
         <div className="fixed inset-0 z-50 flex items-center justify-center p-4">
           {/* Backdrop Scrim */}
@@ -848,7 +745,7 @@ export default function Schedules() {
             {/* Header Modal */}
             <div className="flex items-center justify-between border-b border-line/60 pb-3 mb-4">
               <h3 className="text-base md:text-lg font-bold text-ink">
-                {editingSchedule ? 'Chỉnh sửa buổi học' : 'Tạo buổi học mới'}
+                Chỉnh sửa buổi học
               </h3>
               <IconButton
                 variant="neutral"
@@ -877,51 +774,14 @@ export default function Schedules() {
                 </div>
               )}
 
-              {/* 1. Chọn Lớp học (BẮT BUỘC) */}
+              {/* 1. Lớp học */}
               <div>
                 <label className="block text-xs font-semibold text-ink mb-1">
-                  Lớp học <span className="text-rose-500">*</span>
+                  Lớp học
                 </label>
-                {editingSchedule ? (
-                  <div className="w-full h-10 rounded-full border border-line bg-surface-subtle px-4 flex items-center text-ink-secondary font-medium">
-                    {editingSchedule.className}
-                  </div>
-                ) : isTeacher && availableModalClasses.length === 0 ? (
-                  <div className="rounded-xl border border-amber-200 bg-amber-50 px-3 py-2.5 text-xs font-medium text-amber-800">
-                    Bạn chưa được phân công lớp nào
-                  </div>
-                ) : (
-                  <>
-                    <CustomSelect
-                      value={formData.classId}
-                      onChange={(v) =>
-                        setFormData((prev) => ({ ...prev, classId: v }))
-                      }
-                      options={[
-                        { value: '', label: '-- Chọn lớp học --' },
-                        ...availableModalClasses.map((cls) => {
-                          const hasTeacher = Boolean(cls.teacherId);
-                          return {
-                            value: cls.id,
-                            disabled: !hasTeacher,
-                            label: hasTeacher
-                              ? `${cls.className} (${cls.teacherName || 'Đã có GV'})`
-                              : `[Chưa gán GV] ${cls.className} (Không thể chọn)`,
-                          };
-                        }),
-                      ]}
-                    />
-
-                    {/* Cảnh báo nếu lớp chưa gán GV */}
-                    {formData.classId &&
-                      !availableModalClasses.find((c) => c.id === Number(formData.classId))?.teacherId && (
-                        <p className="mt-1 text-[11px] text-amber-700 bg-amber-50 p-2 rounded-xl border border-amber-200">
-                          ⚠️ Lớp này chưa được phân công giáo viên phụ trách. Vui lòng vào trang
-                          &quot;Quản lý Lớp học&quot; để phân công giáo viên trước khi xếp lịch.
-                        </p>
-                      )}
-                  </>
-                )}
+                <div className="w-full h-10 rounded-full border border-line bg-surface-subtle px-4 flex items-center text-ink-secondary font-medium">
+                  {editingSchedule.className}
+                </div>
               </div>
 
               {/* 2. Ngày học */}
@@ -1018,26 +878,24 @@ export default function Schedules() {
                 </p>
               </div>
 
-              {/* 6. Trạng thái buổi học (Chỉ khi sửa) */}
-              {editingSchedule && (
-                <div>
-                  <label className="block text-xs font-semibold text-ink mb-1">
-                    Trạng thái buổi học
-                  </label>
-                  <CustomSelect
-                    disabled={isAttendanceLocked}
-                    value={formData.status}
-                    onChange={(v) =>
-                      setFormData((prev) => ({ ...prev, status: v }))
-                    }
-                    options={[
-                      { value: 'Scheduled', label: 'Đã lên lịch (Scheduled)' },
-                      { value: 'Completed', label: 'Đã hoàn thành / Đã điểm danh (Completed)' },
-                      { value: 'Cancelled', label: 'Đã hủy (Cancelled)' },
-                    ]}
-                  />
-                </div>
-              )}
+              {/* 6. Trạng thái buổi học */}
+              <div>
+                <label className="block text-xs font-semibold text-ink mb-1">
+                  Trạng thái buổi học
+                </label>
+                <CustomSelect
+                  disabled={isAttendanceLocked}
+                  value={formData.status}
+                  onChange={(v) =>
+                    setFormData((prev) => ({ ...prev, status: v }))
+                  }
+                  options={[
+                    { value: 'Scheduled', label: 'Đã lên lịch (Scheduled)' },
+                    { value: 'Completed', label: 'Đã hoàn thành / Đã điểm danh (Completed)' },
+                    { value: 'Cancelled', label: 'Đã hủy (Cancelled)' },
+                  ]}
+                />
+              </div>
 
               {/* 7. Ghi chú buổi học */}
               <div>
@@ -1067,10 +925,7 @@ export default function Schedules() {
                 </SecondaryButton>
                 <PrimaryButton
                   type="submit"
-                  disabled={
-                    modalSubmitting ||
-                    (!editingSchedule && isTeacher && availableModalClasses.length === 0)
-                  }
+                  disabled={modalSubmitting}
                 >
                   {modalSubmitting ? (
                     <>
@@ -1078,7 +933,7 @@ export default function Schedules() {
                       <span>Đang lưu...</span>
                     </>
                   ) : (
-                    <span>{editingSchedule ? 'Cập nhật' : 'Tạo buổi học'}</span>
+                    <span>Cập nhật</span>
                   )}
                 </PrimaryButton>
               </div>
