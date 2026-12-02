@@ -78,3 +78,13 @@ public class StudentQuery
     [Range(1, 100)]
     public int PageSize { get; set; } = 20;
 }
+
+public record StudentEnrolledClassDto(
+    int ClassId,
+    string ClassName,
+    string? BranchName,
+    string? TeacherName,
+    DateOnly? StartDate,
+    DateOnly? EndDate,
+    DateTime RegisteredAt
+);

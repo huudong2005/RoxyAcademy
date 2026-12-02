@@ -163,6 +163,31 @@ public class StudentsController(RoxyDbContext db, IPasswordHasher<AppUser> hashe
         return Ok(Mask(dto));
     }
 
+    [HttpGet("{id:int}/classes")]
+    public async Task<ActionResult<List<StudentEnrolledClassDto>>> GetStudentClasses(int id)
+    {
+        if (!await VisibleStudents().AnyAsync(s => s.Id == id))
+            return NotFound(new { message = "Không tìm thấy học viên này." });
+
+        var classes = await (
+            from sc in db.StudentClasses
+            join c in db.Classes on sc.ClassId equals c.Id
+            where sc.StudentId == id && sc.Status == "Active"
+            orderby c.ClassName
+            select new StudentEnrolledClassDto(
+                c.Id,
+                c.ClassName,
+                db.Branches.Where(b => b.Id == c.BranchId).Select(b => b.BranchName).FirstOrDefault(),
+                db.Users.Where(u => u.Id == c.TeacherId).Select(u => u.FullName).FirstOrDefault(),
+                c.StartDate,
+                c.EndDate,
+                sc.RegisteredAt
+            )
+        ).ToListAsync();
+
+        return Ok(classes);
+    }
+
     [HttpPost]
     [Authorize(Roles = "SuperAdmin,BranchManager,Parent")]
     public async Task<ActionResult<StudentDto>> CreateStudent(CreateStudentRequest req)

@@ -87,6 +87,10 @@ export default function Students() {
   // Modal Chi tiết
   const [selectedStudent, setSelectedStudent] = useState(null);
   const [detailModalOpen, setDetailModalOpen] = useState(false);
+  const [studentClasses, setStudentClasses] = useState([]);
+  const [studentClassesLoading, setStudentClassesLoading] = useState(false);
+  const [studentClassesError, setStudentClassesError] = useState('');
+  const [studentClassesReloadKey, setStudentClassesReloadKey] = useState(0);
 
   // Modal Thêm / Sửa
   const [formModalOpen, setFormModalOpen] = useState(false);
@@ -531,7 +535,63 @@ export default function Students() {
   // Mở Drawer/Modal Xem chi tiết
   const handleOpenDetail = (stu) => {
     setSelectedStudent(stu);
+    setStudentClasses([]);
+    setStudentClassesLoading(true);
+    setStudentClassesError('');
     setDetailModalOpen(true);
+  };
+
+  const handleRetryStudentClasses = () => {
+    setStudentClassesLoading(true);
+    setStudentClassesError('');
+    setStudentClassesReloadKey((k) => k + 1);
+  };
+
+  // Tải danh sách lớp đang học khi mở modal chi tiết học viên
+  useEffect(() => {
+    if (!detailModalOpen || !selectedStudent?.id) return;
+
+    let cancelled = false;
+    const controller = new AbortController();
+
+    const fetchStudentClasses = async () => {
+      try {
+        const res = await axiosClient.get(`/Students/${selectedStudent.id}/classes`, {
+          signal: controller.signal,
+        });
+        if (cancelled) return;
+        const list = Array.isArray(res.data) ? res.data : res.data?.items ?? [];
+        setStudentClasses(list);
+      } catch (err) {
+        if (cancelled || err?.code === 'ERR_CANCELED' || err?.name === 'CanceledError') {
+          return;
+        }
+        const msg =
+          err?.response?.data?.message ||
+          'Không thể tải danh sách lớp đang học. Vui lòng thử lại.';
+        setStudentClassesError(msg);
+      } finally {
+        if (!cancelled) {
+          setStudentClassesLoading(false);
+        }
+      }
+    };
+
+    fetchStudentClasses();
+
+    return () => {
+      cancelled = true;
+      controller.abort();
+    };
+  }, [detailModalOpen, selectedStudent?.id, studentClassesReloadKey]);
+
+  const formatClassDateRange = (startDate, endDate) => {
+    const startText = startDate ? formatDate(startDate) : '';
+    const endText = endDate ? formatDate(endDate) : '';
+    if (startText && endText) return `${startText} – ${endText}`;
+    if (startText) return `Từ ${startText}`;
+    if (endText) return `Đến ${endText}`;
+    return '';
   };
 
   // Gửi form Thêm / Sửa
@@ -1419,6 +1479,56 @@ export default function Students() {
                   {selectedStudent.grade ? `— Khối ${selectedStudent.grade}` : ''}
                 </span>
               </div>
+            </div>
+
+            {/* Lớp đang học (chỉ đọc) */}
+            <div className="mt-4 rounded-2xl border border-line/60 bg-surface-subtle p-3.5 text-xs">
+              <div className="mb-2.5 flex items-center justify-between">
+                <h4 className="font-semibold text-ink">Lớp đang học</h4>
+                {!studentClassesLoading && !studentClassesError && studentClasses.length > 0 && (
+                  <span className="rounded-full bg-gold-soft px-2 py-0.5 text-[11px] font-semibold text-teal border border-gold/30">
+                    {studentClasses.length} lớp
+                  </span>
+                )}
+              </div>
+
+              {studentClassesLoading ? (
+                <p className="py-1 text-ink-muted">Đang tải...</p>
+              ) : studentClassesError ? (
+                <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-red-200 bg-red-50/80 px-3 py-2 text-red-700">
+                  <span>{studentClassesError}</span>
+                  <button
+                    type="button"
+                    onClick={handleRetryStudentClasses}
+                    className="shrink-0 rounded-full border border-red-300 bg-white px-2.5 py-1 text-[11px] font-semibold text-red-700 hover:bg-red-50 cursor-pointer"
+                  >
+                    Thử lại
+                  </button>
+                </div>
+              ) : studentClasses.length === 0 ? (
+                <p className="py-1 italic text-ink-muted">Chưa ghi danh lớp nào.</p>
+              ) : (
+                <ul className="space-y-2">
+                  {studentClasses.map((cls) => {
+                    const dateRange = formatClassDateRange(cls.startDate, cls.endDate);
+                    return (
+                      <li
+                        key={cls.classId}
+                        className="rounded-xl border border-line/60 bg-surface px-3 py-2.5"
+                      >
+                        <div className="font-semibold text-teal">
+                          {cls.className || `Lớp #${cls.classId}`}
+                        </div>
+                        <div className="mt-1 flex flex-wrap items-center gap-x-3 gap-y-1 text-[11px] text-ink-muted">
+                          {cls.branchName && <span>Cơ sở: {cls.branchName}</span>}
+                          <span>GV: {cls.teacherName || 'Chưa phân công'}</span>
+                          {dateRange && <span>{dateRange}</span>}
+                        </div>
+                      </li>
+                    );
+                  })}
+                </ul>
+              )}
             </div>
 
             {/* MỤC ĐẶC BIỆT: GHI CHÚ NỘI BỘ (Note) — CHỈ STAFF (SuperAdmin, BranchManager, Teacher) */}
