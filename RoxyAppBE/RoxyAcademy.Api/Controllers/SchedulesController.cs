@@ -5,6 +5,7 @@ using RoxyAcademy.Api.Data;
 using RoxyAcademy.Api.Dtos;
 using RoxyAcademy.Api.Extensions;
 using RoxyAcademy.Api.Models;
+using RoxyAcademy.Api.Services;
 
 namespace RoxyAcademy.Api.Controllers;
 
@@ -15,6 +16,26 @@ public class SchedulesController(RoxyDbContext db) : ControllerBase
 {
     private string Role => User.GetRole();
     private int UserId => User.GetUserId();
+
+    [HttpGet("shifts")]
+    public IActionResult GetShifts()
+    {
+        return Ok(new
+        {
+            weekday = ScheduleShifts.Weekday.Select(s => new
+            {
+                code = s.Code,
+                start = s.Start.ToString("HH:mm"),
+                end = s.End.ToString("HH:mm")
+            }),
+            weekend = ScheduleShifts.Weekend.Select(s => new
+            {
+                code = s.Code,
+                start = s.Start.ToString("HH:mm"),
+                end = s.End.ToString("HH:mm")
+            })
+        });
+    }
 
     [HttpGet]
     public async Task<ActionResult<IEnumerable<ScheduleDto>>> GetSchedules(
@@ -182,63 +203,6 @@ public class SchedulesController(RoxyDbContext db) : ControllerBase
             s.Note,
             hasAttendance
         ));
-    }
-
-    [HttpPost]
-    [Authorize(Roles = "SuperAdmin,BranchManager,Teacher")]
-    public async Task<ActionResult<ScheduleDto>> CreateSchedule(CreateScheduleRequest req)
-    {
-        var cls = await db.Classes.FindAsync(req.ClassId);
-        if (cls == null)
-            return BadRequest(new { message = "Lớp học không tồn tại." });
-
-        if (Role == "BranchManager")
-        {
-            var userBranchId = User.GetBranchId() ?? -1;
-            if (cls.BranchId != userBranchId)
-                return Forbid();
-        }
-
-        if (Role == "Teacher" && cls.TeacherId != UserId)
-        {
-            return StatusCode(StatusCodes.Status403Forbidden, new { message = "Bạn không phụ trách lớp này." });
-        }
-
-        // Lớp phải có giáo viên giảng dạy mới cho xếp lịch
-        if (cls.TeacherId <= 0 || !await db.Users.AnyAsync(u => u.Id == cls.TeacherId && u.Role == "Teacher"))
-        {
-            return BadRequest(new { message = "Lớp học chưa được phân công giáo viên giảng dạy, không thể lên lịch học." });
-        }
-
-        if (req.EndTime <= req.StartTime)
-        {
-            return BadRequest(new { message = "Giờ kết thúc phải sau giờ bắt đầu." });
-        }
-
-        if (req.SubstituteTeacherId.HasValue)
-        {
-            var subTeacher = await db.Users.FirstOrDefaultAsync(u => u.Id == req.SubstituteTeacherId && u.Role == "Teacher");
-            if (subTeacher == null)
-                return BadRequest(new { message = "Giáo viên dạy thay không tồn tại hoặc không hợp lệ." });
-        }
-
-        var schedule = new Schedule
-        {
-            ClassId = req.ClassId,
-            StudyDate = req.StudyDate,
-            StartTime = req.StartTime,
-            EndTime = req.EndTime,
-            Room = req.Room,
-            SubstituteTeacherId = req.SubstituteTeacherId,
-            Status = "Scheduled",
-            Note = req.Note,
-            CreatedAt = DateTime.UtcNow
-        };
-
-        db.Schedules.Add(schedule);
-        await db.SaveChangesAsync();
-
-        return CreatedAtAction(nameof(GetSchedule), new { id = schedule.Id }, new { message = "Lên lịch thành công", id = schedule.Id });
     }
 
     [HttpPut("{id}")]

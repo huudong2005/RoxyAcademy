@@ -55,3 +55,12 @@ public partial class Class
 
     public virtual User? User { get; set; }
 }
+
+public partial class Class
+{
+    public string? ScheduleDays { get; set; }
+
+    public string? ScheduleShift { get; set; }
+
+    public string? Room { get; set; }
+}

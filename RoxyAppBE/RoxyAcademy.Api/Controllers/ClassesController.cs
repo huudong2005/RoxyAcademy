@@ -5,6 +5,7 @@ using RoxyAcademy.Api.Data;
 using RoxyAcademy.Api.Dtos;
 using RoxyAcademy.Api.Extensions;
 using RoxyAcademy.Api.Models;
+using RoxyAcademy.Api.Services;
 
 namespace RoxyAcademy.Api.Controllers;
 
@@ -51,7 +52,8 @@ public class ClassesController(RoxyDbContext db) : ControllerBase
                 c.BranchId, c.Branch.BranchName,
                 c.ClassType, c.MaxStudents, c.StartDate, c.EndDate,
                 c.TuitionFee, c.IsOpenForRegistration, c.Status, c.Note, c.CreatedAt,
-                db.StudentClasses.Count(sc => sc.ClassId == c.Id && sc.Status == "Active")))
+                db.StudentClasses.Count(sc => sc.ClassId == c.Id && sc.Status == "Active"),
+                c.ScheduleDays, c.ScheduleShift, c.Room))
             .ToListAsync();
     }
 
@@ -104,7 +106,8 @@ public class ClassesController(RoxyDbContext db) : ControllerBase
             c.BranchId, c.Branch.BranchName,
             c.ClassType, c.MaxStudents, c.StartDate, c.EndDate,
             c.TuitionFee, c.IsOpenForRegistration, c.Status, c.Note, c.CreatedAt,
-            activeStudentsCount));
+            activeStudentsCount,
+            c.ScheduleDays, c.ScheduleShift, c.Room));
     }
 
     [HttpPost]
@@ -136,6 +139,20 @@ public class ClassesController(RoxyDbContext db) : ControllerBase
         if (req.StartDate.HasValue && req.EndDate.HasValue && req.EndDate.Value < req.StartDate.Value)
             return BadRequest(new { message = "Ngày kết thúc không được trước ngày bắt đầu." });
 
+        if (!ScheduleShifts.TryValidateTemplate(
+                req.ScheduleDays,
+                req.ScheduleShift,
+                req.StartDate,
+                req.EndDate,
+                out var templateDays,
+                out var normalizedDays,
+                out var normalizedShift,
+                out var templateError))
+        {
+            return BadRequest(new { message = templateError });
+        }
+
+        var trimmedRoom = string.IsNullOrWhiteSpace(req.Room) ? null : req.Room.Trim();
         var classType = string.Equals(req.ClassType?.Trim(), "OneToOne", StringComparison.OrdinalIgnoreCase)
             ? "OneToOne"
             : "Group";
@@ -151,14 +168,50 @@ public class ClassesController(RoxyDbContext db) : ControllerBase
             StartDate = req.StartDate,
             EndDate = req.EndDate,
             TuitionFee = req.TuitionFee,
+            ScheduleDays = normalizedDays,
+            ScheduleShift = normalizedShift,
+            Room = trimmedRoom,
             Note = req.Note?.Trim(),
             IsOpenForRegistration = true,
             Status = "Upcoming", // Khớp với ràng buộc CK_Classes_Status
             CreatedAt = DateTime.UtcNow
         };
 
-        db.Classes.Add(newClass);
-        await db.SaveChangesAsync();
+        if (templateDays.Count > 0)
+        {
+            var generatedSchedules = BuildTemplateSchedules(
+                classId: 0,
+                req.StartDate!.Value,
+                req.EndDate!.Value,
+                templateDays,
+                normalizedShift!,
+                trimmedRoom);
+
+            var conflictMsg = await CheckRoomConflictAsync(req.BranchId, null, trimmedRoom, generatedSchedules);
+            if (conflictMsg != null)
+                return Conflict(new { message = conflictMsg });
+
+            await using var tx = await db.Database.BeginTransactionAsync();
+            try
+            {
+                foreach (var s in generatedSchedules)
+                    newClass.Schedules.Add(s);
+
+                db.Classes.Add(newClass);
+                await db.SaveChangesAsync();
+                await tx.CommitAsync();
+            }
+            catch
+            {
+                await tx.RollbackAsync();
+                throw;
+            }
+        }
+        else
+        {
+            db.Classes.Add(newClass);
+            await db.SaveChangesAsync();
+        }
 
         return CreatedAtAction(nameof(GetClass), new { id = newClass.Id }, null);
     }
@@ -224,25 +277,138 @@ public class ClassesController(RoxyDbContext db) : ControllerBase
         if (req.StartDate.HasValue && req.EndDate.HasValue && req.EndDate.Value < req.StartDate.Value)
             return BadRequest(new { message = "Ngày kết thúc không được trước ngày bắt đầu." });
 
+        if (!ScheduleShifts.TryValidateTemplate(
+                req.ScheduleDays,
+                req.ScheduleShift,
+                req.StartDate,
+                req.EndDate,
+                out var newDays,
+                out var normalizedDays,
+                out var normalizedShift,
+                out var templateError))
+        {
+            return BadRequest(new { message = templateError });
+        }
+
+        var trimmedRoom = string.IsNullOrWhiteSpace(req.Room) ? null : req.Room.Trim();
+        var oldNormalizedDays = cls.ScheduleDays;
+        var oldNormalizedShift = cls.ScheduleShift;
+        var oldTrimmedRoom = string.IsNullOrWhiteSpace(cls.Room) ? null : cls.Room.Trim();
+
+        bool scheduleConfigChanged =
+            !string.Equals(oldNormalizedDays, normalizedDays, StringComparison.Ordinal) ||
+            !string.Equals(oldNormalizedShift, normalizedShift, StringComparison.Ordinal) ||
+            !string.Equals(oldTrimmedRoom, trimmedRoom, StringComparison.OrdinalIgnoreCase) ||
+            cls.StartDate != req.StartDate ||
+            cls.EndDate != req.EndDate ||
+            cls.BranchId != req.BranchId;
+
         var classType = string.Equals(req.ClassType?.Trim(), "OneToOne", StringComparison.OrdinalIgnoreCase)
             ? "OneToOne"
             : "Group";
 
-        cls.ClassName = req.ClassName.Trim();
-        cls.CourseId = req.CourseId;
-        cls.TeacherId = req.TeacherId;
-        cls.BranchId = req.BranchId;
-        cls.ClassType = classType;
-        cls.MaxStudents = req.MaxStudents;
-        cls.StartDate = req.StartDate;
-        cls.EndDate = req.EndDate;
-        cls.TuitionFee = req.TuitionFee;
-        cls.Note = req.Note?.Trim();
-        cls.IsOpenForRegistration = req.IsOpenForRegistration;
-        cls.Status = req.Status;
-        cls.UpdatedAt = DateTime.UtcNow;
+        void ApplyClassUpdates()
+        {
+            cls.ClassName = req.ClassName.Trim();
+            cls.CourseId = req.CourseId;
+            cls.TeacherId = req.TeacherId;
+            cls.BranchId = req.BranchId;
+            cls.ClassType = classType;
+            cls.MaxStudents = req.MaxStudents;
+            cls.StartDate = req.StartDate;
+            cls.EndDate = req.EndDate;
+            cls.TuitionFee = req.TuitionFee;
+            cls.ScheduleDays = normalizedDays;
+            cls.ScheduleShift = normalizedShift;
+            cls.Room = trimmedRoom;
+            cls.Note = req.Note?.Trim();
+            cls.IsOpenForRegistration = req.IsOpenForRegistration;
+            cls.Status = req.Status;
+            cls.UpdatedAt = DateTime.UtcNow;
+        }
 
-        await db.SaveChangesAsync();
+        if (!scheduleConfigChanged)
+        {
+            ApplyClassUpdates();
+            await db.SaveChangesAsync();
+            return NoContent();
+        }
+
+        var today = DateOnly.FromDateTime(DateTime.UtcNow.AddHours(7));
+        var futureSchedules = await db.Schedules
+            .Where(s => s.ClassId == id && s.StudyDate > today)
+            .ToListAsync();
+
+        var futureIds = futureSchedules.Select(s => s.Id).ToList();
+        var linkedIds = new HashSet<int>();
+        if (futureIds.Count > 0)
+        {
+            var attIds = await db.Attendances.Where(a => futureIds.Contains(a.ScheduleId)).Select(a => a.ScheduleId).ToListAsync();
+            var lpIds = await db.LessonProgresses.Where(lp => lp.ScheduleId.HasValue && futureIds.Contains(lp.ScheduleId.Value)).Select(lp => lp.ScheduleId!.Value).ToListAsync();
+            var hwIds = await db.Homeworks.Where(h => h.ScheduleId.HasValue && futureIds.Contains(h.ScheduleId.Value)).Select(h => h.ScheduleId!.Value).ToListAsync();
+            var lrIds = await db.LeaveRequests.Where(lr => lr.ScheduleId.HasValue && futureIds.Contains(lr.ScheduleId.Value)).Select(lr => lr.ScheduleId!.Value).ToListAsync();
+            linkedIds.UnionWith(attIds);
+            linkedIds.UnionWith(lpIds);
+            linkedIds.UnionWith(hwIds);
+            linkedIds.UnionWith(lrIds);
+        }
+
+        ScheduleShifts.TryParseDays(oldNormalizedDays, out var oldDays, out _, out _);
+        var toDelete = new List<Schedule>();
+        var keptDates = new HashSet<DateOnly>();
+
+        foreach (var s in futureSchedules)
+        {
+            if (linkedIds.Contains(s.Id) || !IsUnmodifiedFromOldTemplate(s, oldDays, oldNormalizedShift, oldTrimmedRoom))
+            {
+                keptDates.Add(s.StudyDate);
+            }
+            else
+            {
+                toDelete.Add(s);
+            }
+        }
+
+        var newSchedules = new List<Schedule>();
+        if (newDays.Count > 0)
+        {
+            var tomorrow = today.AddDays(1);
+            var genStart = req.StartDate!.Value > tomorrow ? req.StartDate!.Value : tomorrow;
+            if (genStart <= req.EndDate!.Value)
+            {
+                newSchedules = BuildTemplateSchedules(
+                    id,
+                    genStart,
+                    req.EndDate!.Value,
+                    newDays,
+                    normalizedShift!,
+                    trimmedRoom,
+                    keptDates);
+
+                var conflictMsg = await CheckRoomConflictAsync(req.BranchId, id, trimmedRoom, newSchedules);
+                if (conflictMsg != null)
+                    return Conflict(new { message = conflictMsg });
+            }
+        }
+
+        await using var tx = await db.Database.BeginTransactionAsync();
+        try
+        {
+            ApplyClassUpdates();
+            if (toDelete.Count > 0)
+                db.Schedules.RemoveRange(toDelete);
+            if (newSchedules.Count > 0)
+                db.Schedules.AddRange(newSchedules);
+
+            await db.SaveChangesAsync();
+            await tx.CommitAsync();
+        }
+        catch
+        {
+            await tx.RollbackAsync();
+            throw;
+        }
+
         return NoContent();
     }
 
@@ -309,5 +475,127 @@ public class ClassesController(RoxyDbContext db) : ControllerBase
 
         await db.SaveChangesAsync();
         return NoContent();
+    }
+
+    private static List<Schedule> BuildTemplateSchedules(
+        int classId,
+        DateOnly startDate,
+        DateOnly endDate,
+        IReadOnlyCollection<int> days,
+        string shiftCode,
+        string? trimmedRoom,
+        IReadOnlySet<DateOnly>? skipDates = null)
+    {
+        var result = new List<Schedule>();
+        var nowUtc = DateTime.UtcNow;
+
+        for (var date = startDate; date <= endDate; date = date.AddDays(1))
+        {
+            if (skipDates != null && skipDates.Contains(date))
+                continue;
+
+            var isoDay = ScheduleShifts.ToIsoDayOfWeek(date.DayOfWeek);
+            if (!days.Contains(isoDay))
+                continue;
+
+            var slot = ScheduleShifts.GetSlot(shiftCode, isoDay);
+            if (slot == null)
+                continue;
+
+            result.Add(new Schedule
+            {
+                ClassId = classId,
+                StudyDate = date,
+                StartTime = slot.Start,
+                EndTime = slot.End,
+                Room = trimmedRoom,
+                SubstituteTeacherId = null,
+                Status = "Scheduled",
+                Note = null,
+                CreatedAt = nowUtc
+            });
+        }
+
+        return result;
+    }
+
+    private static bool IsUnmodifiedFromOldTemplate(
+        Schedule s,
+        IReadOnlyCollection<int> oldDays,
+        string? oldShift,
+        string? oldRoom)
+    {
+        if (oldDays.Count == 0 || string.IsNullOrWhiteSpace(oldShift))
+            return false;
+
+        var isoDay = ScheduleShifts.ToIsoDayOfWeek(s.StudyDate.DayOfWeek);
+        if (!oldDays.Contains(isoDay))
+            return false;
+
+        var slot = ScheduleShifts.GetSlot(oldShift, isoDay);
+        if (slot == null)
+            return false;
+
+        var sessionRoom = string.IsNullOrWhiteSpace(s.Room) ? null : s.Room.Trim();
+        return s.StartTime == slot.Start
+            && s.EndTime == slot.End
+            && string.Equals(sessionRoom, oldRoom, StringComparison.OrdinalIgnoreCase)
+            && s.SubstituteTeacherId == null
+            && s.Status == "Scheduled"
+            && string.IsNullOrEmpty(s.Note);
+    }
+
+    private async Task<string?> CheckRoomConflictAsync(
+        int branchId,
+        int? excludeClassId,
+        string? trimmedRoom,
+        IReadOnlyList<Schedule> sessionsToCreate)
+    {
+        if (string.IsNullOrWhiteSpace(trimmedRoom) || sessionsToCreate.Count == 0)
+            return null;
+
+        var minDate = sessionsToCreate.Min(s => s.StudyDate);
+        var maxDate = sessionsToCreate.Max(s => s.StudyDate);
+        var normalizedRoom = trimmedRoom.ToLowerInvariant();
+
+        var existing = await db.Schedules
+            .Include(s => s.Class)
+            .Where(s => s.Class.BranchId == branchId
+                && (!excludeClassId.HasValue || s.ClassId != excludeClassId.Value)
+                && s.Status != "Cancelled"
+                && s.Room != null
+                && s.Room != ""
+                && s.StudyDate >= minDate
+                && s.StudyDate <= maxDate)
+            .Select(s => new
+            {
+                s.StudyDate,
+                s.StartTime,
+                s.EndTime,
+                s.Room,
+                s.Class.ClassName
+            })
+            .ToListAsync();
+
+        var byDate = existing
+            .Where(e => e.Room!.Trim().ToLowerInvariant() == normalizedRoom)
+            .GroupBy(e => e.StudyDate)
+            .ToDictionary(g => g.Key, g => g.ToList());
+
+        foreach (var session in sessionsToCreate)
+        {
+            if (!byDate.TryGetValue(session.StudyDate, out var sameDay))
+                continue;
+
+            var conflict = sameDay.FirstOrDefault(other =>
+                session.StartTime < other.EndTime && other.StartTime < session.EndTime);
+
+            if (conflict != null)
+            {
+                return $"Phòng \"{trimmedRoom}\" đã có lịch học trùng vào ngày {session.StudyDate:dd/MM/yyyy} ({conflict.StartTime:HH:mm}-{conflict.EndTime:HH:mm}) với lớp \"{conflict.ClassName}\".";
+            }
+        }
+
+        return null;
     }
 }

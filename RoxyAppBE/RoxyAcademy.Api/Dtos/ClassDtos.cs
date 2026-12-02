@@ -21,7 +21,10 @@ public record ClassDto(
     string Status,
     string? Note,
     DateTime CreatedAt,
-    int ActiveStudentsCount = 0
+    int ActiveStudentsCount = 0,
+    string? ScheduleDays = null,
+    string? ScheduleShift = null,
+    string? Room = null
 );
 
 public class CreateClassRequest
@@ -52,6 +55,15 @@ public class CreateClassRequest
 
     [StringLength(500)]
     public string? Note { get; set; }
+
+    [StringLength(20, ErrorMessage = "Ngày học mẫu không vượt quá 20 ký tự")]
+    public string? ScheduleDays { get; set; }
+
+    [StringLength(10, ErrorMessage = "Ca học không vượt quá 10 ký tự")]
+    public string? ScheduleShift { get; set; }
+
+    [StringLength(50, ErrorMessage = "Phòng học không vượt quá 50 ký tự")]
+    public string? Room { get; set; }
 }
 
 public class UpdateClassRequest : CreateClassRequest

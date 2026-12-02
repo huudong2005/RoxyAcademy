@@ -115,6 +115,13 @@ public partial class RoxyDbContext : DbContext
                 .HasPrecision(0)
                 .HasDefaultValueSql("(sysutcdatetime())");
             entity.Property(e => e.Note).HasMaxLength(500);
+            entity.Property(e => e.Room).HasMaxLength(50);
+            entity.Property(e => e.ScheduleDays)
+                .HasMaxLength(20)
+                .IsUnicode(false);
+            entity.Property(e => e.ScheduleShift)
+                .HasMaxLength(10)
+                .IsUnicode(false);
             entity.Property(e => e.Status)
                 .HasMaxLength(20)
                 .IsUnicode(false)

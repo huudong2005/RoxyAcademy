@@ -115,6 +115,9 @@ CREATE TABLE Classes (
     TuitionFee             DECIMAL(18,0) NULL,        -- NULL = dùng Courses.DefaultFee
     IsOpenForRegistration  BIT           NOT NULL CONSTRAINT DF_Classes_OpenReg DEFAULT 0,
     Status                 VARCHAR(20)   NOT NULL CONSTRAINT DF_Classes_Status DEFAULT 'Upcoming',
+    ScheduleDays           VARCHAR(20)   NULL,
+    ScheduleShift          VARCHAR(10)   NULL,
+    Room                   NVARCHAR(50)  NULL,
     Note                   NVARCHAR(500) NULL,
     CreatedAt              DATETIME2(0)  NOT NULL CONSTRAINT DF_Classes_CreatedAt DEFAULT SYSUTCDATETIME(),
     UpdatedAt              DATETIME2(0)  NULL,
