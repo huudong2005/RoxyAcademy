@@ -1,4 +1,5 @@
 import { useState, useEffect, useMemo, useCallback } from 'react';
+import { useSearchParams } from 'react-router-dom';
 import axiosClient from '../api/axiosClient';
 import { formatDateTime } from '../utils/formatters';
 import { getStoredUser } from '../utils/authStorage';
@@ -117,6 +118,7 @@ function EvaluationStatusBadge({ evaluation }) {
 }
 
 export default function Evaluations() {
+  const [searchParams, setSearchParams] = useSearchParams();
   const [currentUser] = useState(() => getStoredUser());
   const role = currentUser?.role || '';
   const isTeacher = role === 'Teacher';
@@ -132,6 +134,8 @@ export default function Evaluations() {
 
   const [rows, setRows] = useState([]);
   const [loading, setLoading] = useState(false);
+  const [loadedFilterKey, setLoadedFilterKey] = useState('');
+  const [pendingDeepLink, setPendingDeepLink] = useState(null);
   const [error, setError] = useState('');
   const [successMessage, setSuccessMessage] = useState('');
   const [reloadKey, setReloadKey] = useState(0);
@@ -231,11 +235,13 @@ export default function Evaluations() {
         });
         if (!ignore) {
           setRows(Array.isArray(res.data) ? res.data : []);
+          setLoadedFilterKey(`${selectedClassId}|${selectedYear}|${selectedMonth}`);
         }
       } catch (err) {
         if (!ignore) {
           setRows([]);
           setError(await extractApiError(err, 'Không thể tải danh sách đánh giá tháng.'));
+          setLoadedFilterKey(`${selectedClassId}|${selectedYear}|${selectedMonth}`);
         }
       } finally {
         if (!ignore) setLoading(false);
@@ -252,6 +258,7 @@ export default function Evaluations() {
     setSelectedClassId(val);
     if (!val) {
       setRows([]);
+      setLoadedFilterKey('');
       setError('');
       setLoading(false);
     }
@@ -282,6 +289,81 @@ export default function Evaluations() {
     setModalError('');
     setConfirmSubmitOpen(false);
   }, []);
+
+  // Áp dụng bộ lọc từ query params (?classId=&year=&month=&evaluationId=) sau khi danh sách lớp đã tải
+  useEffect(() => {
+    if (loadingClasses) return undefined;
+
+    const paramClassId = searchParams.get('classId')?.trim() || '';
+    const paramYear = searchParams.get('year')?.trim() || '';
+    const paramMonth = searchParams.get('month')?.trim() || '';
+    const paramEvaluationId = searchParams.get('evaluationId')?.trim() || '';
+
+    if (!paramClassId && !paramYear && !paramMonth && !paramEvaluationId) {
+      return undefined;
+    }
+
+    const timer = setTimeout(() => {
+      const isValidClass =
+        Boolean(paramClassId) &&
+        (classes.some((c) => String(c.id) === String(paramClassId)) ||
+          /^\d+$/.test(paramClassId));
+      const parsedYear = Number(paramYear);
+      const parsedMonth = Number(paramMonth);
+      const isValidDate =
+        Boolean(paramYear) &&
+        Boolean(paramMonth) &&
+        Number.isInteger(parsedYear) &&
+        parsedYear >= 2000 &&
+        Number.isInteger(parsedMonth) &&
+        parsedMonth >= 1 &&
+        parsedMonth <= 12 &&
+        !isFutureYearMonth(parsedYear, parsedMonth, vnNow);
+
+      if (!isValidClass || !isValidDate) {
+        setPendingDeepLink(null);
+        setSearchParams({}, { replace: true });
+        return;
+      }
+
+      setSelectedClassId(String(paramClassId));
+      setSelectedYear(parsedYear);
+      setSelectedMonth(parsedMonth);
+
+      if (paramEvaluationId) {
+        setPendingDeepLink({
+          classId: String(paramClassId),
+          year: parsedYear,
+          month: parsedMonth,
+          evaluationId: paramEvaluationId,
+        });
+      } else {
+        setPendingDeepLink(null);
+      }
+    }, 0);
+
+    return () => clearTimeout(timer);
+  }, [loadingClasses, classes, searchParams, vnNow, setSearchParams]);
+
+  // Tự động mở modal chi tiết đánh giá khi danh sách của lớp/tháng/năm tương ứng đã tải xong
+  useEffect(() => {
+    if (!pendingDeepLink || loading) return undefined;
+    const expectedKey = `${pendingDeepLink.classId}|${pendingDeepLink.year}|${pendingDeepLink.month}`;
+    if (loadedFilterKey !== expectedKey) return undefined;
+
+    const timer = setTimeout(() => {
+      const matchedRow = rows.find(
+        (row) => String(row.evaluation?.id) === String(pendingDeepLink.evaluationId)
+      );
+      if (matchedRow) {
+        openModalForRow(matchedRow);
+      }
+      setPendingDeepLink(null);
+      setSearchParams({}, { replace: true });
+    }, 0);
+
+    return () => clearTimeout(timer);
+  }, [pendingDeepLink, loading, loadedFilterKey, rows, openModalForRow, setSearchParams]);
 
   const closeModal = () => {
     if (saving) return;

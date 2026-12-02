@@ -1,6 +1,7 @@
 import { useState, useEffect, useRef } from 'react';
 import { useNavigate } from 'react-router-dom';
 import axiosClient from '../api/axiosClient';
+import { getStoredUser } from '../utils/authStorage';
 
 function formatRelativeTime(dateString) {
   if (!dateString) return '';
@@ -181,6 +182,23 @@ export default function NotificationBell() {
     }
 
     setIsOpen(false);
+
+    const currentUser = getStoredUser();
+    if (
+      notif.type === 'Evaluation' &&
+      notif.refId &&
+      ['SuperAdmin', 'BranchManager', 'Teacher'].includes(currentUser?.role)
+    ) {
+      try {
+        const { data } = await axiosClient.get(`/Evaluations/${notif.refId}`);
+        navigate(
+          `/evaluations?classId=${data.classId}&year=${data.year}&month=${data.month}&evaluationId=${data.id}`
+        );
+      } catch {
+        navigate('/evaluations');
+      }
+      return;
+    }
 
     // Chuyển hướng theo type
     switch (notif.type) {

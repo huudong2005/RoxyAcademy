@@ -336,6 +336,38 @@ public class EvaluationsController(RoxyDbContext db) : ControllerBase
         return Ok(entities.Select(MapToDto).ToList());
     }
 
+    [HttpGet("{id:int}")]
+    [Authorize(Roles = "SuperAdmin,BranchManager,Teacher,Parent")]
+    public async Task<ActionResult<EvaluationDto>> GetById(int id)
+    {
+        var eval = await db.MonthlyEvaluations
+            .AsNoTracking()
+            .Include(e => e.StudentClass).ThenInclude(sc => sc.Student)
+            .Include(e => e.StudentClass).ThenInclude(sc => sc.Class)
+            .Include(e => e.Teacher)
+            .FirstOrDefaultAsync(e => e.Id == id);
+
+        if (eval == null)
+            return NotFound(new { message = "Không tìm thấy đánh giá." });
+
+        if (Role == "BranchManager" && eval.StudentClass.Student.BranchId != (BranchId ?? -1))
+            return Forbid();
+
+        if (Role == "Teacher" && eval.StudentClass.Class.TeacherId != UserId)
+            return Forbid();
+
+        if (Role == "Parent")
+        {
+            if (eval.StudentClass.Student.ParentId != UserId)
+                return Forbid();
+
+            if (eval.Status != "Submitted")
+                return NotFound(new { message = "Không tìm thấy đánh giá." });
+        }
+
+        return Ok(MapToDto(eval));
+    }
+
     [HttpGet("export")]
     [Authorize(Roles = "Teacher,SuperAdmin,BranchManager")]
     public async Task<IActionResult> ExportClassEvaluations(
