@@ -1,4 +1,4 @@
-import React from 'react';
+import React, { useEffect } from 'react';
 import {
   App,
   Route,
@@ -12,6 +12,7 @@ import logo from '@/assets/logo-roxy-v2.svg';
 import AppHeader from '@/components/AppHeader';
 import BottomNavBar, { type TabKey } from '@/components/BottomNavBar';
 import { AuthProvider, useAuth } from '@/context/authContext';
+import { BadgeProvider, useAccountBadge } from '@/context/badgeContext';
 import AccountPage from '@/pages/AccountPage';
 import EvaluationsPage from '@/pages/EvaluationsPage';
 import HomeworksPage from '@/pages/HomeworksPage';
@@ -30,8 +31,15 @@ function resolveActiveTab(pathname: string): TabKey {
 
 function AuthenticatedShell() {
   const { initializing, isAuthenticated } = useAuth();
+  const { hasNewBadge, refreshBadge } = useAccountBadge();
   const location = useLocation();
   const navigate = useNavigate();
+
+  useEffect(() => {
+    if (!initializing && isAuthenticated) {
+      void refreshBadge();
+    }
+  }, [initializing, isAuthenticated, location.pathname, refreshBadge]);
 
   if (initializing) {
     return (
@@ -103,6 +111,7 @@ function AuthenticatedShell() {
 
       <BottomNavBar
         activeTab={activeTab}
+        hasAccountBadge={hasNewBadge}
         onSelectTab={(tab) => {
           navigate(tab);
         }}
@@ -116,9 +125,11 @@ const Layout = () => {
     <App theme="light">
       <SnackbarProvider>
         <AuthProvider>
-          <ZMPRouter>
-            <AuthenticatedShell />
-          </ZMPRouter>
+          <BadgeProvider>
+            <ZMPRouter>
+              <AuthenticatedShell />
+            </ZMPRouter>
+          </BadgeProvider>
         </AuthProvider>
       </SnackbarProvider>
     </App>

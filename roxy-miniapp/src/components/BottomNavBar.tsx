@@ -12,6 +12,7 @@ export type TabKey = '/today' | '/schedules' | '/homeworks' | '/tuitions' | '/ac
 interface BottomNavBarProps {
   activeTab: TabKey;
   onSelectTab: (tab: TabKey) => void;
+  hasAccountBadge?: boolean;
 }
 
 const NAV_TABS: Array<{
@@ -29,6 +30,7 @@ const NAV_TABS: Array<{
 export default function BottomNavBar({
   activeTab,
   onSelectTab,
+  hasAccountBadge = false,
 }: BottomNavBarProps) {
   return (
     <nav
@@ -53,11 +55,19 @@ export default function BottomNavBar({
                   : 'font-medium text-ink-muted hover:text-ink-secondary'
               }`}
             >
-              <Icon
-                className={`h-5 w-5 transition-colors duration-150 ${
-                  isActive ? 'text-teal' : 'text-ink-muted'
-                }`}
-              />
+              <span className="relative inline-flex items-center justify-center">
+                <Icon
+                  className={`h-5 w-5 transition-colors duration-150 ${
+                    isActive ? 'text-teal' : 'text-ink-muted'
+                  }`}
+                />
+                {key === '/account' && hasAccountBadge && (
+                  <span
+                    aria-hidden="true"
+                    className="absolute -right-0.5 -top-0.5 h-2 w-2 rounded-full bg-rose-500"
+                  />
+                )}
+              </span>
               <span className="truncate leading-none">{label}</span>
             </button>
           );

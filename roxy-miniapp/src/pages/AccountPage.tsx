@@ -41,6 +41,7 @@ import {
   SecondaryButton,
 } from '@/components/ui';
 import { useAuth } from '@/context/authContext';
+import { useAccountBadge } from '@/context/badgeContext';
 import {
   formatRelativeTimeVi,
   getNotificationTypeMeta,
@@ -101,6 +102,7 @@ export default function AccountPage() {
     updateUser,
     logout,
   } = useAuth();
+  const { refreshBadge, markNewsfeedsSeen } = useAccountBadge();
 
   const [subTab, setSubTab] = useState<SubTabType>('account');
 
@@ -213,6 +215,7 @@ export default function AccountPage() {
       const list = await fetchNewsfeeds();
       setNewsfeeds(list);
       setNewsfeedsLoaded(true);
+      void markNewsfeedsSeen(list);
     } catch (err: any) {
       setNewsfeedsError(
         extractApiErrorMessage(err, 'Không tải được bảng tin.')
@@ -220,7 +223,7 @@ export default function AccountPage() {
     } finally {
       setNewsfeedsLoading(false);
     }
-  }, []);
+  }, [markNewsfeedsSeen]);
 
   const loadNotifications = useCallback(async () => {
     setNotificationsLoading(true);
@@ -416,6 +419,7 @@ export default function AccountPage() {
         )
       );
       setUnreadCount((prev) => Math.max(0, prev - 1));
+      void refreshBadge();
     } catch {
       // Giữ nguyên trạng thái chưa đọc nếu lỗi mạng
     } finally {
@@ -435,6 +439,7 @@ export default function AccountPage() {
         )
       );
       setUnreadCount(0);
+      void refreshBadge();
     } catch (err: any) {
       setNotificationsError(
         extractApiErrorMessage(err, 'Không thể đánh dấu đã đọc tất cả.')
@@ -478,7 +483,12 @@ export default function AccountPage() {
           type="button"
           role="tab"
           aria-selected={subTab === 'newsfeed'}
-          onClick={() => setSubTab('newsfeed')}
+          onClick={() => {
+            setSubTab('newsfeed');
+            if (newsfeedsLoaded) {
+              void markNewsfeedsSeen(newsfeeds);
+            }
+          }}
           className={`flex min-h-[40px] items-center justify-center gap-1.5 rounded-pill px-2 text-xs font-semibold transition-colors cursor-pointer ${
             subTab === 'newsfeed'
               ? 'bg-teal text-white shadow-xs'
