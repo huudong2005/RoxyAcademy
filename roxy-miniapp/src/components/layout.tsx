@@ -13,6 +13,7 @@ import AppHeader from '@/components/AppHeader';
 import BottomNavBar, { type TabKey } from '@/components/BottomNavBar';
 import { AuthProvider, useAuth } from '@/context/authContext';
 import AccountPage from '@/pages/AccountPage';
+import EvaluationsPage from '@/pages/EvaluationsPage';
 import HomeworksPage from '@/pages/HomeworksPage';
 import LoginPage from '@/pages/LoginPage';
 import SchedulesPage from '@/pages/SchedulesPage';
@@ -91,6 +92,10 @@ function AuthenticatedShell() {
           <Route
             path="/account"
             element={<AccountPage />}
+          />
+          <Route
+            path="/evaluations"
+            element={<EvaluationsPage />}
           />
           <Route path="*" element={<Navigate to="/today" replace />} />
         </Routes>

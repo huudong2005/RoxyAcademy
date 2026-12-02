@@ -1,4 +1,5 @@
 import React, { useCallback, useEffect, useState } from 'react';
+import { useNavigate } from 'react-router-dom';
 import {
   attachAttendanceForSchedules,
   fetchActiveClassIdsForStudent,
@@ -8,8 +9,10 @@ import {
 } from '@/api/academicApi';
 import {
   AlertTriangleOutlineIcon,
+  AwardOutlineIcon,
   BookOutlineIcon,
   CalendarOutlineIcon,
+  ChevronRightOutlineIcon,
   ClockOutlineIcon,
   HomeOutlineIcon,
   MapPinOutlineIcon,
@@ -35,6 +38,7 @@ import {
 } from '@/types/academic';
 
 export default function TodayPage() {
+  const navigate = useNavigate();
   const { activeStudent, studentsLoading } = useAuth();
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState('');
@@ -434,6 +438,38 @@ export default function TodayPage() {
             </div>
           </div>
         )}
+      </Card>
+
+      {/* Khối 5: Đánh giá tháng */}
+      <Card
+        interactive
+        role="button"
+        tabIndex={0}
+        onClick={() => navigate('/evaluations')}
+        onKeyDown={(e) => {
+          if (e.key === 'Enter' || e.key === ' ') {
+            e.preventDefault();
+            navigate('/evaluations');
+          }
+        }}
+        className="p-5 cursor-pointer"
+      >
+        <div className="flex items-center justify-between gap-3">
+          <div className="flex items-center gap-3 min-w-0">
+            <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full border border-gold/40 bg-gold-soft text-teal">
+              <AwardOutlineIcon className="h-5 w-5" />
+            </div>
+            <div className="min-w-0">
+              <h3 className="text-sm font-bold text-ink">
+                Đánh giá tháng
+              </h3>
+              <p className="mt-0.5 text-xs text-ink-secondary truncate">
+                Xem nhận xét định kỳ của giáo viên dành cho bé
+              </p>
+            </div>
+          </div>
+          <ChevronRightOutlineIcon className="h-4 w-4 shrink-0 text-ink-muted" />
+        </div>
       </Card>
     </div>
   );

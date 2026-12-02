@@ -6,6 +6,7 @@ import {
   type BranchDto,
   type ChangePasswordPayload,
   type CreateLeaveRequestPayload,
+  type EvaluationDto,
   type GradeDto,
   type HomeworkDto,
   type HomeworkSubmissionDto,
@@ -318,6 +319,21 @@ export async function fetchStudentGrades(
       }
       return compareUtcDateDesc(a.createdAt, b.createdAt);
     });
+}
+
+/**
+ * Lấy danh sách đánh giá hàng tháng của học viên theo năm:
+ * GET /evaluations/student/{studentId}?year=.
+ * Giữ nguyên thứ tự từ API (mới nhất lên đầu).
+ */
+export async function fetchStudentEvaluations(
+  studentId: number,
+  year: number
+): Promise<EvaluationDto[]> {
+  const res = await axiosClient.get(`/evaluations/student/${studentId}`, {
+    params: { year },
+  });
+  return unwrapArray<EvaluationDto>(res.data);
 }
 
 // ==================== HỌC PHÍ & BÁO THANH TOÁN ====================

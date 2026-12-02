@@ -130,6 +130,24 @@ export interface GradeDto {
   updatedAt?: string | null;
 }
 
+export interface EvaluationDto {
+  id: number;
+  studentClassId: number;
+  studentId: number;
+  studentName: string;
+  classId: number;
+  className: string;
+  teacherId: number;
+  teacherName: string;
+  year: number;
+  month: number;
+  achievements?: string | null;
+  improvements?: string | null;
+  status: string;
+  createdAt: string;
+  updatedAt: string;
+}
+
 export type TuitionStatus =
   | 'Unpaid'
   | 'PartiallyPaid'
