@@ -70,4 +70,10 @@ public partial class User
     public virtual ICollection<Student> StudentUserNavigations { get; set; } = new List<Student>();
 
     public virtual ICollection<Student> StudentUsers { get; set; } = new List<Student>();
+
+    public virtual ICollection<TeacherAttendance> TeacherAttendanceTeachers { get; set; } = new List<TeacherAttendance>();
+
+    public virtual ICollection<TeacherAttendance> TeacherAttendanceSubstitutes { get; set; } = new List<TeacherAttendance>();
+
+    public virtual ICollection<TeacherAttendance> TeacherAttendanceMarkedBys { get; set; } = new List<TeacherAttendance>();
 }

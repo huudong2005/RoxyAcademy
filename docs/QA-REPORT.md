@@ -1656,3 +1656,47 @@ Chạy `RoxyAcademy.Api.dll` (`--environment Development`) kết nối DB thật
 ## 4. Kết luận R4-fix
 - **Build & Lint:** **PASS** (`npm run lint` và `npm run build` đều exit code `0`).
 - **Giao diện trình duyệt (`1440px` & `1280px`):** **7/7 hạng mục PASS (100%)** — đủ điều kiện nghiệm thu đợt sửa R4-fix.
+---
+
+# BÁO CÁO KIỂM THỬ QA — PROMPT 6A (CHẤM CÔNG GIÁO VIÊN — BACKEND)
+**Ngày kiểm tra:** 03/12/2026  
+**Người thực hiện:** QA Agent  
+**Phạm vi kiểm tra:**
+- `RoxyAppDB.sql`
+- `RoxyAppBE/RoxyAcademy.Api/Models/TeacherAttendance.cs`
+- `RoxyAppBE/RoxyAcademy.Api/Models/Schedule.cs`
+- `RoxyAppBE/RoxyAcademy.Api/Models/User.cs`
+- `RoxyAppBE/RoxyAcademy.Api/Data/RoxyDbContext.cs`
+- `RoxyAppBE/RoxyAcademy.Api/Dtos/TeacherAttendanceDtos.cs`
+- `RoxyAppBE/RoxyAcademy.Api/Controllers/TeacherAttendancesController.cs`
+
+## 1. Kết quả Build & Kiểm tra DB Local
+| Thành phần | Lệnh / Phương thức | Kết quả | Chi tiết quan sát thực tế |
+| :--- | :--- | :---: | :--- |
+| **Backend Build** | `dotnet build` trong `RoxyAppBE/RoxyAcademy.Api` *(chạy với quyền ngoài sandbox do sandbox chặn đọc `NuGet.Config`)* | **PASS** | `Build succeeded.` — **`0 Error(s)`**, `1 Warning(s)` (cảnh báo cũ tại `Controllers/StudentsController.cs(16,76): warning CS9113: Parameter 'hasher' is unread.`). Target `net9.0`, xuất `RoxyAcademy.Api.dll`. |
+| **API Smoke Test (no token)** | Khởi động API tạm tại `http://127.0.0.1:5123` + `curl.exe` `GET /api/teacher-attendances/summary` | **PASS** | Trả về HTTP `401` (đã tắt sạch tiến trình API tạm sau kiểm tra). |
+| **Kiểm tra bảng DB local** | `sqlcmd -S localhost -E -d RoxyAcademy -Q "SELECT OBJECT_ID('dbo.TeacherAttendances', 'U') AS TableId"` | **CHƯA CÓ BẢNG (`NULL`)** | Bảng `TeacherAttendances` chưa tồn tại trên DB local `RoxyAcademy`. Theo quy tắc `GEMINI.md`, QA **không** tự chạy `CREATE TABLE` lên DB local khi chưa có lệnh của Đông. |
+
+> [!WARNING]
+> **Ghi chú chặn API live test:** Toàn bộ **API live test (7 case `curl`) bị chặn** do chờ Đông chạy script `CREATE TABLE TeacherAttendances` trong `RoxyAppDB.sql` lên DB local `RoxyAcademy`. Các case bên dưới đã được kiểm tra chi tiết bằng đối chiếu mã nguồn (`RoxyAppDB.sql`, `RoxyDbContext.cs`, `TeacherAttendance.cs`, `Schedule.cs`, `User.cs`, `TeacherAttendanceDtos.cs`, `TeacherAttendancesController.cs`).
+
+## 2. Kết quả đối chiếu mã nguồn 7 Test Cases (Prompt 6A)
+| STT | Kịch bản kiểm tra | Kết quả đối chiếu | Dẫn chứng mã nguồn & DB Schema |
+| :-: | :--- | :---: | :--- |
+| **1** | **Chấm `"Present"` 1 buổi → xem lại qua `GET /api/teacher-attendances/schedule/{scheduleId}` được** | **PASS (Code)** | - `TeacherAttendancesController.cs` (`Mark` L27-162): kiểm tra `ValidStatuses` (`L16-21, L30-33`), `finalSubstituteId = null` (`L100`), lưu `TeacherAttendance` với `Status = "Present"`, xóa `schedule.SubstituteTeacherId = null` và khôi phục `schedule.Status = "Scheduled"` nếu trước đó là `"Cancelled"` (`L130-137`).<br>- `GetBySchedule` (`L164-199`): trả `200 OK` kèm `TeacherAttendanceDto` (hoặc `404` nếu chưa chấm). |
+| **2** | **Chấm `"AbsentSubstitute"` kèm giáo viên thay → `GET /api/teacher-attendances/summary` tháng của GV thay tăng `TaughtSubstitute` 1, GV chính tăng `Absent` 1** | **PASS (Code)** | - `Mark` (`L59-96, L138-145`): bắt buộc `SubstituteTeacherId`, kiểm tra khác GV chính (`L68-71`), tồn tại & `Role == "Teacher"` (`L73-77`), cùng chi nhánh (`L79-82`), cập nhật `schedule.SubstituteTeacherId = finalSubstituteId`.<br>- `GetSummary` (`L201-322`): lọc lịch theo tháng giờ VN (`VnNow = DateTime.UtcNow.AddHours(7)`), đếm `Absent++` cho GV chính (`L268-272`) và `TaughtSubstitute++` cho GV dạy thay (`L274-280`), vẫn giữ GV thay trong kết quả dù không có lớp dạy chính (`L317`: `dto.TotalScheduled > 0 \|\| dto.TaughtSubstitute > 0`). |
+| **3** | **Chấm `"Absent"` → buổi chuyển `Status = "Cancelled"`** | **PASS (Code)** | - `Mark` (`L146-150`): khi `req.Status == "Absent"`, gán `schedule.Status = "Cancelled"` và `schedule.SubstituteTeacherId = null`; `finalSubstituteId = null` (`L100`). |
+| **4** | **Chấm buổi tương lai → `400` (`"Chỉ chấm công buổi học đã diễn ra hoặc trong hôm nay."`)** | **PASS (Code)** | - `Mark` (`L53-57`): `var todayVn = DateOnly.FromDateTime(VnNow); if (schedule.StudyDate > todayVn) return BadRequest(new { message = "Chỉ chấm công buổi học đã diễn ra hoặc trong hôm nay." });`. |
+| **5** | **Giáo viên thay trùng giờ → `409` (`"Giáo viên dạy thay đã có lịch dạy trùng giờ."`)** | **PASS (Code)** | - `Mark` (`L84-95`): kiểm tra `db.Schedules.AnyAsync(s => s.Id != schedule.Id && s.StudyDate == schedule.StudyDate && s.Status != "Cancelled" && s.StartTime < schedule.EndTime && s.EndTime > schedule.StartTime && (s.Class.TeacherId == subTeacherId \|\| s.SubstituteTeacherId == subTeacherId))` → trả `409 Conflict` đúng thông điệp. |
+| **6** | **`BranchManager` chấm buổi chi nhánh khác → `403`** | **PASS (Code)** | - Controller gắn `[Authorize(Roles = "SuperAdmin,BranchManager")]` (`L13`).<br>- `Mark` (`L44-51`) & `GetBySchedule` (`L177-184`): kiểm tra `schedule.Class.BranchId != (User.GetBranchId() ?? -1)` → trả `Forbid()` (`403`). `GetSummary` (`L223-226, L294-297`) lọc theo chi nhánh của `BranchManager`. |
+| **7** | **Chấm lại 1 buổi đã chấm (upsert) → cập nhật đúng** | **PASS (Code)** | - `Mark` (`L102-127`): tìm `TeacherAttendances` theo `ScheduleId` (khớp `UQ_TeacherAttendances_ScheduleId`); nếu đã tồn tại thì cập nhật `TeacherId`, `SubstituteTeacherId`, `Status`, `MarkedBy`, `MarkedAt`, `Note` và đồng bộ lại `schedule.Status` / `schedule.SubstituteTeacherId` (`L130-150`). |
+
+## 3. Đối chiếu Schema DB & EF Core Mapping
+- `RoxyAppDB.sql` (`L487-505`): Bảng `TeacherAttendances` có đủ 8 cột, 4 FK (`Schedules`, `Users` x3), `UQ_TeacherAttendances_ScheduleId`, `CK_TeacherAttendances_Status CHECK (Status IN ('Present','AbsentSubstitute','Absent'))`, `IX_TeacherAttendances_TeacherId`.
+- `RoxyDbContext.cs` (`L49, L687-720`), `TeacherAttendance.cs`, `Schedule.cs` (`L40`), `User.cs` (`L74-78`): Ánh xạ EF Core khớp 100% với `RoxyAppDB.sql`.
+- Không phát hiện hard-code `localhost`, không lộ secret, không tạo EF migration thừa.
+
+## 4. Kết luận Prompt 6A
+- **Build (`dotnet build`):** **PASS** (`0 Error(s)`).
+- **Đối chiếu mã nguồn & Schema (7/7 case):** **PASS**.
+- **API Live Test (7 case `curl`):** **BỊ CHẶN** do bảng `TeacherAttendances` chưa được tạo trên DB local `RoxyAcademy` — cần Đông chạy `CREATE TABLE TeacherAttendances` trong `RoxyAppDB.sql` lên DB local rồi chạy lại live test `curl` trước khi nghiệm thu hoàn tất.

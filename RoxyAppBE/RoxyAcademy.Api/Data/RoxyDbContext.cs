@@ -46,6 +46,8 @@ public partial class RoxyDbContext : DbContext
 
     public virtual DbSet<StudentClass> StudentClasses { get; set; }
 
+    public virtual DbSet<TeacherAttendance> TeacherAttendances { get; set; }
+
     public virtual DbSet<Tuition> Tuitions { get; set; }
 
     public virtual DbSet<User> Users { get; set; }
@@ -680,6 +682,41 @@ public partial class RoxyDbContext : DbContext
             entity.HasOne(d => d.Branch).WithMany(p => p.Users)
                 .HasForeignKey(d => d.BranchId)
                 .HasConstraintName("FK_Users_Branches");
+        });
+
+        modelBuilder.Entity<TeacherAttendance>(entity =>
+        {
+            entity.HasIndex(e => e.ScheduleId, "UQ_TeacherAttendances_ScheduleId")
+                .IsUnique();
+
+            entity.HasIndex(e => e.TeacherId, "IX_TeacherAttendances_TeacherId");
+
+            entity.Property(e => e.Status)
+                .HasMaxLength(30);
+            entity.Property(e => e.Note)
+                .HasMaxLength(500);
+            entity.Property(e => e.MarkedAt)
+                .HasDefaultValueSql("(sysutcdatetime())");
+
+            entity.HasOne(d => d.Schedule).WithOne(p => p.TeacherAttendance)
+                .HasForeignKey<TeacherAttendance>(d => d.ScheduleId)
+                .OnDelete(DeleteBehavior.ClientSetNull)
+                .HasConstraintName("FK_TeacherAttendances_Schedules");
+
+            entity.HasOne(d => d.Teacher).WithMany(p => p.TeacherAttendanceTeachers)
+                .HasForeignKey(d => d.TeacherId)
+                .OnDelete(DeleteBehavior.ClientSetNull)
+                .HasConstraintName("FK_TeacherAttendances_Teacher");
+
+            entity.HasOne(d => d.SubstituteTeacher).WithMany(p => p.TeacherAttendanceSubstitutes)
+                .HasForeignKey(d => d.SubstituteTeacherId)
+                .OnDelete(DeleteBehavior.ClientSetNull)
+                .HasConstraintName("FK_TeacherAttendances_SubstituteTeacher");
+
+            entity.HasOne(d => d.MarkedByUser).WithMany(p => p.TeacherAttendanceMarkedBys)
+                .HasForeignKey(d => d.MarkedBy)
+                .OnDelete(DeleteBehavior.ClientSetNull)
+                .HasConstraintName("FK_TeacherAttendances_MarkedBy");
         });
 
         modelBuilder.Entity<VwTuitionSummary>(entity =>

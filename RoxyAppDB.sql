@@ -483,3 +483,23 @@ CREATE TABLE MonthlyEvaluations (
 );
 CREATE INDEX IX_MonthlyEvaluations_TeacherId ON MonthlyEvaluations(TeacherId);
 GO
+
+-- Chấm công giáo viên theo từng buổi học
+CREATE TABLE TeacherAttendances (
+    Id                  INT IDENTITY(1,1) CONSTRAINT PK_TeacherAttendances PRIMARY KEY,
+    ScheduleId          INT            NOT NULL,
+    TeacherId           INT            NOT NULL,
+    SubstituteTeacherId INT            NULL,
+    Status              NVARCHAR(30)   NOT NULL,
+    MarkedBy            INT            NOT NULL,
+    MarkedAt            DATETIME2      NOT NULL CONSTRAINT DF_TeacherAttendances_MarkedAt DEFAULT SYSUTCDATETIME(),
+    Note                NVARCHAR(500)  NULL,
+    CONSTRAINT FK_TeacherAttendances_Schedules         FOREIGN KEY (ScheduleId)          REFERENCES Schedules(Id),
+    CONSTRAINT FK_TeacherAttendances_Teacher           FOREIGN KEY (TeacherId)           REFERENCES Users(Id),
+    CONSTRAINT FK_TeacherAttendances_SubstituteTeacher FOREIGN KEY (SubstituteTeacherId) REFERENCES Users(Id),
+    CONSTRAINT FK_TeacherAttendances_MarkedBy          FOREIGN KEY (MarkedBy)            REFERENCES Users(Id),
+    CONSTRAINT UQ_TeacherAttendances_ScheduleId        UNIQUE (ScheduleId),
+    CONSTRAINT CK_TeacherAttendances_Status            CHECK (Status IN ('Present','AbsentSubstitute','Absent'))
+);
+CREATE INDEX IX_TeacherAttendances_TeacherId ON TeacherAttendances(TeacherId);
+GO
