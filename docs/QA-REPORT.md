@@ -1,4 +1,4 @@
-﻿# BÁO CÁO KIỂM THỬ QA — GIAI ĐOẠN 1I (DASHBOARD DỮ LIỆU THẬT & ĐIỀU HƯỚNG TỔNG HỢP)
+# BÁO CÁO KIỂM THỬ QA — GIAI ĐOẠN 1I (DASHBOARD DỮ LIỆU THẬT & ĐIỀU HƯỚNG TỔNG HỢP)
 **Dự án:** Roxy Academy — Hệ thống Quản trị Học tập  
 **Phân hệ:** Bảng tổng quan thông minh đa vai trò (/ & /dashboard)  
 **Ngày kiểm thử:** 16/11/2026  
@@ -1618,3 +1618,41 @@ Chạy `RoxyAcademy.Api.dll` (`--environment Development`) kết nối DB thật
 ## 3. Kết luận
 - **Mã nguồn & TypeScript/Vite bundle:** **PASS** (đúng phạm vi, không lỗi code, không chạm backend/admin/cấu hình).
 - **Trạng thái tiếp theo:** Sẵn sàng để Đông build/deploy bản Development qua Zalo Mini App Extension và nghiệm thu trực quan trên điện thoại thật (iOS & Android).
+
+
+---
+
+# BÁO CÁO KIỂM THỬ QA — ĐỢT SỬA R4-FIX (`roxy-admin`)
+**Ngày kiểm tra:** 03/12/2026 (Re-test `Payments.jsx`: 03/12/2026)  
+**Người thực hiện:** QA Agent (Chrome Headless + CDP, `http://127.0.0.1:5173`)  
+**Commit nền:** `19dc380` (working tree có 4 file sửa R4-fix chưa commit)  
+**Phạm vi:** `roxy-admin/src/pages/Tuitions.jsx`, `roxy-admin/src/pages/Payments.jsx`, `roxy-admin/src/pages/Newsfeed.jsx`, `roxy-admin/src/components/NewsfeedModals.jsx`.
+
+## 1. Kết quả Build & Lint (`roxy-admin/`)
+| Hạng mục | Lệnh thực thi | Kết quả | Chi tiết quan sát thực tế |
+| :--- | :--- | :---: | :--- |
+| **ESLint** | `npm run lint` (`eslint .`) | **PASS** | Exit code `0`, 0 errors, 0 warnings. |
+| **Production Build** | `npm run build` (`vite build`) | **PASS** | Exit code `0`, `✓ 117 modules transformed`, `✓ built in 319ms` (`dist/assets/index-BZkg38Gd.js` 1,065.79 kB). *(Lưu ý môi trường sandbox Windows cần chạy với quyền ghi `node_modules/.vite-temp`).* |
+
+## 2. Kết quả kiểm thử trình duyệt thật (`1440x900` và `1280x800`)
+*Phương thức:* Chrome thật điều khiển qua CDP; trang Bảng tin (`Newsfeed`) dùng dữ liệu thật từ `GET /api/Newsfeeds` (`http://127.0.0.1:5123`); trang `Tuitions` và `Payments` dùng mock JSON chuẩn DTO backend cho phiên `SuperAdmin`. Đã tắt sạch dev server, backend tạm và Chrome sau khi đo.
+
+| Trang / Hạng mục | Viewport `1440x900` | Viewport `1280x800` | Kết luận |
+| :--- | :--- | :--- | :---: |
+| **1. `Tuitions` — Căn giữa cột `th` "Thao tác" & cụm icon thao tác (`getBoundingClientRect`)** | `thCenter = 1315.13px`, `groupCenter = 1315.13px`, **`delta = 0px`** (`thWidth = 183.8px`, `groupWidth = 156px`) | `thCenter = 1162.99px`, `groupCenter = 1162.98px`, **`delta = 0.01px`** (`thWidth = 168px`, `groupWidth = 156px`) | **PASS** |
+| **2. `Tuitions` — Pill & độ gọn bảng (`"Thu ngoài lớp"`, tên lớp, `"Cơ sở 1"`, `"Khoản thu & Lớp"`)** | - `"Thu ngoài lớp"`: `85.4x20.7px`, `nowrap` (1 dòng)<br>- `"Lớp Tiền tiểu học K12"`: `123x20.7px`, `nowrap` (1 dòng)<br>- `"Cơ sở 1"`: `nowrap` (1 dòng)<br>- `th` `"Khoản thu & Lớp"`: `height = 35.2px`<br>- Bảng vừa khung: `scrollWidth = 1118 === clientWidth = 1118`, `docHorizontalOverflow = false` | - `"Thu ngoài lớp"`: `85.4x20.7px`, `nowrap` (1 dòng)<br>- `"Lớp Tiền tiểu học K12"`: `123x20.7px`, `nowrap` (1 dòng)<br>- `"Cơ sở 1"`: `nowrap` (1 dòng)<br>- `th` `"Khoản thu & Lớp"`: `height = 35.2px`<br>- Bảng vừa khung: `scrollWidth = 958 === clientWidth = 958`, `docHorizontalOverflow = false` | **PASS** |
+| **3. `Payments` — Placeholder ô tìm kiếm (`"Tìm mã GD, học viên..."`)** *(Re-test)* | `clientWidth = 273px`, `availableTextWidth = 221px`, `textWidth = 137px` (`221 >= 137`, không cắt chữ) | `clientWidth = 223px`, `availableTextWidth = 171px`, `textWidth = 137px` (`171 >= 137`, không cắt chữ) | **PASS** |
+| **4. `Payments` — Dropdown `"Chờ xác nhận (Pending)"`** *(Re-test)* | - Trong menu: `290px === scrollWidth = 290px` (không cắt)<br>- Trên nút chọn: `button = 291.7px`, `span = 234px >= textWidth = 146.2px` (không cắt) | - Trong menu: `245px === scrollWidth = 245px` (không cắt)<br>- Trên nút chọn: `button = 247.2px`, `span = 189px >= textWidth = 146.2px` (không cắt) | **PASS** |
+| **5. `Newsfeed` — Thẻ ghim (`"Test"` / `"XIN CHÀO"`)** | `cardHeight = 185.5px`, khoảng cách nội dung đến chân thẻ `10px`, `hasJustifyBetween = false` | `cardHeight = 185.5px`, khoảng cách nội dung đến chân thẻ `10px`, `hasJustifyBetween = false` | **PASS** |
+| **6. `NewsfeedModals` — Nút `"Đăng bài"` ở footer cố định** | `btnTop = 732px`, `btnBottom = 772px` (`<= 900px`), `shrink-0 = true`, thấy trọn vẹn không cần cuộn | `btnTop = 682px`, `btnBottom = 722px` (`<= 800px`), `shrink-0 = true`, thấy trọn vẹn không cần cuộn | **PASS** |
+| **7. `Tuitions` (`QuickPayModal`) — Nút `"Lưu & Xác nhận thanh toán"` ở footer cố định** | `btnTop = 800px`, `btnBottom = 840px` (`<= 900px`), `shrink-0 = true`, thấy trọn vẹn không cần cuộn | `btnTop = 710px`, `btnBottom = 750px` (`<= 800px`), `shrink-0 = true`, thấy trọn vẹn không cần cuộn | **PASS** |
+
+## 3. Danh sách lỗi phát hiện (Defect Log — R4-fix)
+- **Đã khắc phục (RESOLVED):** Placeholder ô tìm kiếm ở `roxy-admin/src/pages/Payments.jsx` tại `1280x800` đã được rút ngắn thành `"Tìm mã GD, học viên..."` (`137px`) kết hợp chỉnh grid `lg:grid-cols-[1.4fr_0.9fr_0.95fr_1.25fr]`. Re-test xác nhận `availableTextWidth (171px) >= textWidth (137px)` tại `1280px` và `221px >= 137px` tại `1440px`, đồng thời dropdown `"Chờ xác nhận (Pending)"` (`146.2px`) vừa gọn trong `189px` (`1280px`) và `234px` (`1440px`).
+- **Lỗi chặn (Blocker):** **0**
+- **Lỗi nghiêm trọng (Critical):** **0**
+- **Lỗi nhỏ (Minor):** **0**
+
+## 4. Kết luận R4-fix
+- **Build & Lint:** **PASS** (`npm run lint` và `npm run build` đều exit code `0`).
+- **Giao diện trình duyệt (`1440px` & `1280px`):** **7/7 hạng mục PASS (100%)** — đủ điều kiện nghiệm thu đợt sửa R4-fix.

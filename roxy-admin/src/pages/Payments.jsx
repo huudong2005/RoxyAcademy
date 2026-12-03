@@ -332,7 +332,7 @@ export default function Payments() {
 
       {/* THANH CÔNG CỤ & BỘ LỌC ĐA CHIỀU */}
       <Card className="p-4 space-y-3">
-        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
+        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-[1.4fr_0.9fr_0.95fr_1.25fr] gap-3">
           {/* Ô Tìm kiếm */}
           <div className="relative">
             <span className="absolute inset-y-0 left-0 pl-3.5 flex items-center pointer-events-none text-ink-muted">
@@ -342,10 +342,10 @@ export default function Payments() {
             </span>
             <InputPill
               type="text"
-              placeholder="Tìm mã GD, tên học viên, khoản thu..."
+              placeholder="Tìm mã GD, học viên..."
               value={searchTerm}
               onChange={(e) => setSearchTerm(e.target.value)}
-              className="!h-10 !pl-9 !pr-8 !py-0 text-xs md:text-sm"
+              className="!h-10 !pl-9 !pr-4 !py-0 text-xs md:text-sm"
             />
           </div>
 

@@ -316,7 +316,7 @@ export function CreateEditNewsfeedModal({
         onClick={(e) => e.stopPropagation()}
       >
         {/* Header */}
-        <div className="flex items-center justify-between border-b border-line/60 bg-surface-subtle px-5 py-4">
+        <div className="shrink-0 flex items-center justify-between border-b border-line/60 bg-surface-subtle px-5 py-4">
           <div>
             <h3 id="newsfeed-form-title" className="text-base font-bold text-ink">
               {isEdit ? 'Chỉnh sửa bài đăng' : 'Đăng bài mới lên Bảng tin'}
@@ -339,7 +339,7 @@ export function CreateEditNewsfeedModal({
         </div>
 
         {/* Form */}
-        <form onSubmit={handleSubmit} className="flex-1 overflow-y-auto p-5 space-y-4">
+        <form id="newsfeed-form" onSubmit={handleSubmit} className="flex-1 min-h-0 overflow-y-auto p-5 space-y-4">
           {submitError && (
             <div className="rounded-card border border-rose-200 bg-rose-50 px-3.5 py-2.5 text-xs font-medium text-rose-800">
               {submitError}
@@ -505,20 +505,21 @@ export function CreateEditNewsfeedModal({
             )}
           </div>
 
-          {/* Footer */}
-          <div className="flex items-center justify-end gap-2.5 pt-3 border-t border-line/60">
-            <SecondaryButton onClick={onClose} disabled={isSubmitting}>
-              Hủy
-            </SecondaryButton>
-            <PrimaryButton type="submit" disabled={isSubmitting}>
-              {isSubmitting
-                ? 'Đang lưu...'
-                : isEdit
-                ? 'Lưu thay đổi'
-                : 'Đăng bài'}
-            </PrimaryButton>
-          </div>
         </form>
+
+        {/* Footer */}
+        <div className="shrink-0 flex items-center justify-end gap-2.5 border-t border-line/60 bg-surface-subtle px-5 py-3.5">
+          <SecondaryButton onClick={onClose} disabled={isSubmitting}>
+            Hủy
+          </SecondaryButton>
+          <PrimaryButton type="submit" form="newsfeed-form" disabled={isSubmitting}>
+            {isSubmitting
+              ? 'Đang lưu...'
+              : isEdit
+              ? 'Lưu thay đổi'
+              : 'Đăng bài'}
+          </PrimaryButton>
+        </div>
       </div>
     </div>
   );

@@ -374,7 +374,7 @@ export default function Newsfeed() {
                     </div>
                   )}
 
-                  <div className="min-w-0 flex-1 flex flex-col justify-between space-y-2.5">
+                  <div className="min-w-0 flex-1 flex flex-col space-y-2.5">
                     <div className="space-y-2">
                       {/* Badges */}
                       <div className="flex flex-wrap items-center gap-1.5">

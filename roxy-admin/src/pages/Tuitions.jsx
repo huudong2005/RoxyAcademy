@@ -622,15 +622,15 @@ export default function Tuitions() {
               <table className="w-full text-left text-xs border-collapse">
                 <thead>
                   <tr className="bg-surface-subtle border-b border-line text-ink-muted font-semibold uppercase tracking-wider text-[11px]">
-                    <th className="px-2 py-2.5 whitespace-nowrap">Học viên</th>
-                    <th className="px-2 py-2.5">Khoản thu &amp; Lớp</th>
-                    <th className="px-2 py-2.5 whitespace-nowrap">Cơ sở</th>
-                    <th className="px-2 py-2.5 text-right whitespace-nowrap">Phải thu</th>
-                    <th className="px-2 py-2.5 text-right whitespace-nowrap">Đã đóng</th>
-                    <th className="px-2 py-2.5 text-right whitespace-nowrap">Còn nợ</th>
-                    <th className="px-2 py-2.5 text-center whitespace-nowrap">Hạn nộp</th>
-                    <th className="px-2 py-2.5 text-center whitespace-nowrap">Trạng thái</th>
-                    <th className="sticky right-0 z-20 bg-surface-subtle px-2 py-2.5 text-center whitespace-nowrap shadow-[-4px_0_8px_-4px_rgba(30,46,43,0.08)]">
+                    <th className="px-1.5 py-2.5 whitespace-nowrap">Học viên</th>
+                    <th className="px-1.5 py-2.5 whitespace-nowrap">Khoản thu &amp; Lớp</th>
+                    <th className="px-1.5 py-2.5 whitespace-nowrap">Cơ sở</th>
+                    <th className="px-1.5 py-2.5 text-right whitespace-nowrap">Phải thu</th>
+                    <th className="px-1.5 py-2.5 text-right whitespace-nowrap">Đã đóng</th>
+                    <th className="px-1.5 py-2.5 text-right whitespace-nowrap">Còn nợ</th>
+                    <th className="px-1.5 py-2.5 text-center whitespace-nowrap">Hạn nộp</th>
+                    <th className="px-1.5 py-2.5 text-center whitespace-nowrap">Trạng thái</th>
+                    <th className="sticky right-0 z-20 bg-surface-subtle px-1.5 py-2.5 text-center whitespace-nowrap shadow-[-4px_0_8px_-4px_rgba(30,46,43,0.08)]">
                       Thao tác
                     </th>
                   </tr>
@@ -644,7 +644,7 @@ export default function Tuitions() {
                     return (
                       <tr key={t.id} className="group hover:bg-mint-canvas/60 transition-colors duration-150">
                         {/* Học viên */}
-                        <td className="px-2 py-2.5 max-w-[140px]">
+                        <td className="px-1.5 py-2.5 max-w-[155px]">
                           <div className="min-w-0">
                             <div className="font-semibold text-ink text-xs break-words">
                               {t.studentName}
@@ -654,28 +654,28 @@ export default function Tuitions() {
                         </td>
 
                         {/* Khoản thu & Lớp */}
-                        <td className="px-2 py-2.5 max-w-[160px]">
+                        <td className="px-1.5 py-2.5 max-w-[175px]">
                           <div className="font-medium text-ink break-words" title={t.title}>
                             {t.title}
                           </div>
                           {t.className ? (
-                            <span className="inline-block mt-0.5 px-2 py-0.5 text-[11px] bg-surface-subtle text-ink-secondary rounded-full border border-line break-words">
+                            <span className="inline-block mt-0.5 px-2 py-0.5 text-[11px] bg-surface-subtle text-ink-secondary rounded-full border border-line whitespace-nowrap">
                               {t.className}
                             </span>
                           ) : (
-                            <span className="inline-block mt-0.5 px-2 py-0.5 text-[11px] bg-surface-subtle text-ink-muted rounded-full border border-line/70">
+                            <span className="inline-block mt-0.5 px-2 py-0.5 text-[11px] bg-surface-subtle text-ink-muted rounded-full border border-line/70 whitespace-nowrap">
                               Thu ngoài lớp
                             </span>
                           )}
                         </td>
 
                         {/* Chi nhánh */}
-                        <td className="px-2 py-2.5 text-ink-secondary text-xs max-w-[100px] break-words">
+                        <td className="px-1.5 py-2.5 text-ink-secondary text-xs whitespace-nowrap">
                           {t.branchName || '—'}
                         </td>
 
                         {/* Phải thu */}
-                        <td className="px-2 py-2.5 text-right font-mono tabular-nums whitespace-nowrap">
+                        <td className="px-1.5 py-2.5 text-right font-mono tabular-nums whitespace-nowrap">
                           <div className="font-semibold text-ink text-xs">
                             {formatCurrency(finalAmount)}
                           </div>
@@ -688,7 +688,7 @@ export default function Tuitions() {
                         </td>
 
                         {/* Đã đóng */}
-                        <td className="px-2 py-2.5 text-right font-mono tabular-nums whitespace-nowrap">
+                        <td className="px-1.5 py-2.5 text-right font-mono tabular-nums whitespace-nowrap">
                           <div className="font-medium text-emerald-700 text-xs">
                             {formatCurrency(t.paidAmount)}
                           </div>
@@ -708,7 +708,7 @@ export default function Tuitions() {
                         </td>
 
                         {/* Còn nợ (NỔI BẬT) */}
-                        <td className="px-2 py-2.5 text-right font-mono tabular-nums whitespace-nowrap">
+                        <td className="px-1.5 py-2.5 text-right font-mono tabular-nums whitespace-nowrap">
                           {t.isCancelled ? (
                             <span className="text-ink-muted text-xs">—</span>
                           ) : isFullyPaid ? (
@@ -723,7 +723,7 @@ export default function Tuitions() {
                         </td>
 
                         {/* Hạn nộp */}
-                        <td className="px-2 py-2.5 text-center whitespace-nowrap">
+                        <td className="px-1.5 py-2.5 text-center whitespace-nowrap">
                           <div className={`text-xs tabular-nums ${t.isOverdue ? 'text-rose-600 font-bold' : 'text-ink-secondary'}`}>
                             {formatDate(t.dueDate)}
                           </div>
@@ -735,12 +735,12 @@ export default function Tuitions() {
                         </td>
 
                         {/* Trạng thái */}
-                        <td className="px-2 py-2.5 text-center whitespace-nowrap">
+                        <td className="px-1.5 py-2.5 text-center whitespace-nowrap">
                           {renderStatusBadge(t)}
                         </td>
 
                         {/* Thao tác */}
-                        <td className="sticky right-0 z-10 bg-surface group-hover:bg-mint-canvas/60 px-2 py-2.5 text-center whitespace-nowrap shadow-[-4px_0_8px_-4px_rgba(30,46,43,0.08)] transition-colors duration-150">
+                        <td className="sticky right-0 z-10 bg-surface group-hover:bg-mint-canvas/60 px-1.5 py-2.5 text-center whitespace-nowrap shadow-[-4px_0_8px_-4px_rgba(30,46,43,0.08)] transition-colors duration-150">
                           <div className="inline-flex items-center justify-center gap-1">
                             {/* Nút Xem chi tiết */}
                             <IconButton
@@ -2304,16 +2304,16 @@ function QuickPayModal({ tuition, onClose, onSuccess }) {
   };
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center p-4 overflow-y-auto">
+    <div className="fixed inset-0 z-50 flex items-end sm:items-center justify-center p-0 sm:p-4">
       <div
         className="modal-backdrop fixed inset-0 bg-teal-deep/40 backdrop-blur-[2px]"
         onClick={onClose}
         aria-hidden="true"
       />
-      <div className="modal-panel relative z-10 w-full max-w-lg bg-surface rounded-card-lg shadow-modal border border-line/80 overflow-hidden my-8">
-        <form onSubmit={handleSubmit}>
+      <div className="modal-panel relative z-10 w-full max-w-lg bg-surface rounded-t-card-lg sm:rounded-card-lg shadow-modal border border-line/80 overflow-hidden max-h-[92vh] flex flex-col">
+        <form onSubmit={handleSubmit} className="flex flex-col flex-1 min-h-0">
           {/* Header */}
-          <div className="flex items-center justify-between px-6 py-4 border-b border-line/60 bg-surface-subtle">
+          <div className="shrink-0 flex items-center justify-between px-6 py-4 border-b border-line/60 bg-surface-subtle">
             <div>
               <h2 className="text-base font-bold text-ink">
                 Ghi nhận thanh toán nhanh
@@ -2335,7 +2335,7 @@ function QuickPayModal({ tuition, onClose, onSuccess }) {
           </div>
 
           {/* Body */}
-          <div className="p-6 space-y-4 text-xs max-h-[75vh] overflow-y-auto">
+          <div className="p-6 space-y-4 text-xs flex-1 min-h-0 overflow-y-auto">
             {formError && (
               <div className="p-3 bg-rose-50 border border-rose-200 rounded-card text-rose-700 font-medium">
                 {formError}
@@ -2503,7 +2503,7 @@ function QuickPayModal({ tuition, onClose, onSuccess }) {
           </div>
 
           {/* Footer */}
-          <div className="flex items-center justify-end gap-2.5 px-6 py-4 border-t border-line/60 bg-surface-subtle">
+          <div className="shrink-0 flex items-center justify-end gap-2.5 px-6 py-4 border-t border-line/60 bg-surface-subtle">
             <SecondaryButton onClick={onClose} disabled={submitting}>
               Hủy
             </SecondaryButton>
@@ -2601,16 +2601,16 @@ function ParentPaymentModal({ tuition, onClose, onSuccess }) {
   };
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center p-4 overflow-y-auto">
+    <div className="fixed inset-0 z-50 flex items-end sm:items-center justify-center p-0 sm:p-4">
       <div
         className="modal-backdrop fixed inset-0 bg-teal-deep/40 backdrop-blur-[2px]"
         onClick={onClose}
         aria-hidden="true"
       />
-      <div className="modal-panel relative z-10 w-full max-w-lg bg-surface rounded-card-lg shadow-modal border border-line/80 overflow-hidden my-8">
-        <form onSubmit={handleSubmit}>
+      <div className="modal-panel relative z-10 w-full max-w-lg bg-surface rounded-t-card-lg sm:rounded-card-lg shadow-modal border border-line/80 overflow-hidden max-h-[92vh] flex flex-col">
+        <form onSubmit={handleSubmit} className="flex flex-col flex-1 min-h-0">
           {/* Header */}
-          <div className="flex items-center justify-between px-6 py-4 border-b border-line/60 bg-surface-subtle">
+          <div className="shrink-0 flex items-center justify-between px-6 py-4 border-b border-line/60 bg-surface-subtle">
             <div>
               <h2 className="text-base font-bold text-ink">
                 Nộp học phí trực tuyến
@@ -2632,7 +2632,7 @@ function ParentPaymentModal({ tuition, onClose, onSuccess }) {
           </div>
 
           {/* Body */}
-          <div className="p-6 space-y-4 max-h-[calc(85vh-130px)] overflow-y-auto">
+          <div className="p-6 space-y-4 flex-1 min-h-0 overflow-y-auto">
             {formError && (
               <div className="p-3 bg-rose-50 border border-rose-200 rounded-card text-xs text-rose-800">
                 {formError}
@@ -2808,7 +2808,7 @@ function ParentPaymentModal({ tuition, onClose, onSuccess }) {
           </div>
 
           {/* Footer */}
-          <div className="flex items-center justify-end gap-2.5 px-6 py-4 border-t border-line/60 bg-surface-subtle">
+          <div className="shrink-0 flex items-center justify-end gap-2.5 px-6 py-4 border-t border-line/60 bg-surface-subtle">
             <SecondaryButton onClick={onClose} disabled={submitting}>
               Hủy
             </SecondaryButton>
