@@ -1844,3 +1844,43 @@ Chạy `RoxyAcademy.Api.dll` (`--environment Development`) kết nối DB thật
 ## 4. Kết luận Prompt 7A
 - **Backend Release Build & Đối chiếu mã nguồn (Việc 1–4):** **PASS 100%**, không phát hiện lỗi chặn trong code.
 - **Live API Test (Case 1–4):** Chờ chạy ngoài sandbox sau khi chạy `CREATE TABLE Holidays` lên DB local và restart backend.
+
+---
+
+# BÁO CÁO KIỂM THỬ QA — PROMPT 7B (LỊCH NGHỈ LỄ — FRONTEND)
+**Ngày kiểm tra:** 03/12/2026  
+**Người thực hiện:** QA Agent  
+**Phạm vi kiểm tra:**
+- `roxy-admin/src/App.jsx`
+- `roxy-admin/src/layouts/AdminLayout.jsx`
+- `roxy-admin/src/pages/Holidays.jsx`
+- `roxy-admin/src/pages/Schedules.jsx` (kiểm tra không bị sửa thêm ở 7B)
+
+## 1. Kết quả Build & Lint (`roxy-admin`)
+| Thành phần | Lệnh thực thi | Kết quả | Chi tiết quan sát thực tế |
+| :--- | :--- | :---: | :--- |
+| **Frontend Build** | `npm run build` (trong `roxy-admin`) | **PASS** | Exit code `0`, `✓ 119 modules transformed`, `✓ built in 351ms` (chỉ có thông báo chuẩn của Vite về chunk > 500 kB). |
+| **Frontend Lint** | `npm run lint` (trong `roxy-admin`) | **PASS** | Exit code `0` (`eslint .`), 0 errors, 0 warnings. |
+
+## 2. Kết quả đối chiếu mã nguồn & API Contract
+| STT | Hạng mục kiểm tra | Kết quả | Dẫn chứng mã nguồn |
+| :-: | :--- | :-: | :--- |
+| **1** | **Route `/holidays` trong `STAFF_ROLES` (`App.jsx`)** | **PASS (Code)** | - `App.jsx` (`L8`, `L56-58`): import `Holidays` và khai báo `<Route path="/holidays" element={<Holidays />} />` bên trong `<Route element={<ProtectedRoute allowedRoles={STAFF_ROLES} />}>`. |
+| **2** | **Menu `"Ngày nghỉ lễ"` & tiêu đề trang (`AdminLayout.jsx`)** | **PASS (Code)** | - `AdminLayout.jsx` (`L163-169`): `<NavLink to="/holidays">` với nhãn `"Ngày nghỉ lễ"` đặt ngay sau `"Lịch học"`, chỉ hiển thị khi `isStaff`.<br>- `AdminLayout.jsx` (`L413-414`): tiêu đề trang `"Quản lý Ngày nghỉ lễ"`. |
+| **3** | **Bảng desktop + thẻ mobile, sắp xếp, trạng thái trống (`Holidays.jsx`)** | **PASS (Code)** | - `sortedHolidays` (`L111-121`): sắp xếp `startDate` tăng dần.<br>- Trạng thái rỗng (`L286-300`), bảng desktop (`L306-396`) và thẻ mobile (`L399-454`) hiển thị đủ: Tên kỳ nghỉ, Từ ngày, Đến ngày, Số ngày (`calcDayCount`), Ghi chú, Thao tác (Sửa/Xóa). |
+| **4** | **Form modal, thông báo `affectedSessions`, `ConfirmModal` & phân quyền (`Holidays.jsx`)** | **PASS (Code)** | - Modal (`L459-570`): `Tên kỳ nghỉ *` (`maxLength={200}`), `Từ ngày *`, `Đến ngày *` (tự điền mặc định bằng `startDate` khi tạo mới — `L153-155`), `Ghi chú` (`maxLength={500}`).<br>- Gọi `POST /holidays` / `PUT /holidays/{id}`, hiển thị lỗi backend qua `extractApiError` (`L41-57`, `L199`, `L488-492`), hiển thị thông báo sau lưu `"Đã lưu. Đã hủy ${affected} buổi trùng ngày nghỉ."` hoặc `"Đã lưu."` (`L189-195`).<br>- Xóa dùng `ConfirmModal` (`L205-227`, `L572-585`), không dùng `window.confirm`/`alert`, gọi `DELETE /holidays/{id}`.<br>- Phân quyền (`L68`, `L239`, `L316`, `L346`, `L434`): chỉ `SuperAdmin` thấy Thêm/Sửa/Xóa; `BranchManager` chỉ xem.<br>- Khớp contract DTO (`id`, `name`, `startDate`, `endDate`, `note`, `affectedSessions`) từ `HolidaysController.cs` / `HolidayDtos.cs`. |
+| **5** | **`Schedules.jsx` không bị sửa thêm ở 7B** | **PASS** | - `git diff -- roxy-admin/src/pages/Schedules.jsx`: rỗng (không có thay đổi chưa commit nào). |
+
+## 3. Danh sách Live Test Cases (cần chạy ngoài sandbox)
+> [!WARNING]
+> **Chưa chạy live trong sandbox:** Môi trường sandbox không kết nối được API/Frontend local (`5123` / `5173`). Cần chạy 3 case live test sau ngoài sandbox (đảm bảo đã chạy `CREATE TABLE Holidays` lên DB local và restart backend):
+
+| Case | Kịch bản Live Test | Kết quả kỳ vọng | Trạng thái |
+| :-: | :--- | :--- | :---: |
+| **1** | Đăng nhập `SuperAdmin` → vào `"Ngày nghỉ lễ"` → thêm kỳ nghỉ trùng ngày có buổi học tương lai | Lưu thành công, banner hiển thị `"Đã lưu. Đã hủy X buổi trùng ngày nghỉ."`, danh sách cập nhật sắp xếp theo `Từ ngày`. | *Chờ chạy ngoài sandbox* |
+| **2** | Thử nhập `Đến ngày` trước `Từ ngày` → Sửa kỳ nghỉ → Xóa kỳ nghỉ qua `ConfirmModal` | Hiển thị thông báo lỗi tiếng Việt từ backend; Sửa/Xóa hoạt động qua `ConfirmModal`, không bật `window.confirm`/`alert`. | *Chờ chạy ngoài sandbox* |
+| **3** | Đăng nhập `BranchManager` vào `"Ngày nghỉ lễ"`, và đăng nhập `Teacher` kiểm tra menu | `BranchManager` xem được danh sách nhưng ẩn các nút Thêm/Sửa/Xóa; `Teacher` không thấy menu `"Ngày nghỉ lễ"` và bị chặn nếu truy cập `/holidays`. | *Chờ chạy ngoài sandbox* |
+
+## 4. Kết luận Prompt 7B
+- **Build, Lint & Đối chiếu mã nguồn / API contract (5/5 hạng mục):** **PASS 100%**, không phát hiện lỗi chặn.
+- **Live Browser Test (Case 1–3):** Chờ chạy ngoài sandbox cùng backend Prompt 7A.

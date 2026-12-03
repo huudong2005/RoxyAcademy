@@ -161,6 +161,12 @@ export default function AdminLayout() {
         <span className="text-base">📅</span>
         <span>Lịch học</span>
       </NavLink>
+      {isStaff && (
+        <NavLink to="/holidays" className={navItemClass} onClick={onItemClick}>
+          <span className="text-base">🏖️</span>
+          <span>Ngày nghỉ lễ</span>
+        </NavLink>
+      )}
       <NavLink to="/attendance" className={navItemClass} onClick={onItemClick}>
         <span className="text-base">📋</span>
         <span>Điểm danh</span>
@@ -404,6 +410,8 @@ export default function AdminLayout() {
                   ? 'Quản lý Lớp học'
                   : location.pathname.startsWith('/schedules')
                   ? 'Lịch học & Thời khóa biểu'
+                  : location.pathname.startsWith('/holidays')
+                  ? 'Quản lý Ngày nghỉ lễ'
                   : location.pathname.startsWith('/attendance')
                   ? 'Điểm danh học viên'
                   : location.pathname.startsWith('/homeworks')
