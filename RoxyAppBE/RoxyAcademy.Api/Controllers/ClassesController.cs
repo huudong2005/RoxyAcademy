@@ -60,6 +60,7 @@ public class ClassesController(RoxyDbContext db) : ControllerBase
     [HttpGet]
     public async Task<ActionResult<IEnumerable<ClassDto>>> GetClasses()
     {
+        await ClassStatusSyncHelper.SyncClassStatusesAsync(db);
         var classes = await ToClassDtosAsync(VisibleClasses());
         return Ok(classes);
     }
@@ -68,6 +69,7 @@ public class ClassesController(RoxyDbContext db) : ControllerBase
     [Authorize(Roles = "SuperAdmin,BranchManager,Parent")]
     public async Task<ActionResult<IEnumerable<ClassDto>>> GetOpenForRegistrationClasses()
     {
+        await ClassStatusSyncHelper.SyncClassStatusesAsync(db);
         var q = db.Classes.Where(c => c.IsOpenForRegistration && c.Status != "Finished");
 
         if (Role == "BranchManager")
@@ -88,6 +90,7 @@ public class ClassesController(RoxyDbContext db) : ControllerBase
     [HttpGet("{id}")]
     public async Task<ActionResult<ClassDto>> GetClass(int id)
     {
+        await ClassStatusSyncHelper.SyncClassStatusesAsync(db);
         var c = await VisibleClasses()
             .Include(cls => cls.Course)
             .Include(cls => cls.Branch)
@@ -265,6 +268,28 @@ public class ClassesController(RoxyDbContext db) : ControllerBase
             });
         }
 
+        var today = DateOnly.FromDateTime(DateTime.UtcNow.AddHours(7));
+
+        if (req.Status == "Upcoming" &&
+            ((req.StartDate.HasValue && today >= req.StartDate.Value) ||
+             await db.Schedules.AnyAsync(s => s.ClassId == id && s.StudyDate <= today)))
+        {
+            return BadRequest(new { message = "Lớp đã bắt đầu, không thể chuyển về Sắp mở." });
+        }
+
+        if (req.Status == "Ongoing" && req.StartDate.HasValue && today < req.StartDate.Value)
+        {
+            return BadRequest(new { message = "Lớp chưa tới ngày khai giảng." });
+        }
+
+        if (cls.Status != "Finished" && req.Status == "Finished" && req.EndDate.HasValue && today <= req.EndDate.Value)
+        {
+            return BadRequest(new
+            {
+                message = "Lớp chưa tới ngày kết thúc; nếu lớp kết thúc sớm, đổi ngày kết thúc trước rồi mới đổi trạng thái."
+            });
+        }
+
         // Không đổi học phí của lớp (TuitionFee) khi đã có học phí phát sinh
         if (req.TuitionFee != cls.TuitionFee && await db.Tuitions.AnyAsync(t => t.ClassId == id && !t.IsCancelled))
         {
@@ -334,7 +359,6 @@ public class ClassesController(RoxyDbContext db) : ControllerBase
             return NoContent();
         }
 
-        var today = DateOnly.FromDateTime(DateTime.UtcNow.AddHours(7));
         var futureSchedules = await db.Schedules
             .Where(s => s.ClassId == id && s.StudyDate > today)
             .ToListAsync();

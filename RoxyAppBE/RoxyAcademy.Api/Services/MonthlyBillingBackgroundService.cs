@@ -66,6 +66,8 @@ public class MonthlyBillingBackgroundService(
         var monthlyBillingService = scope.ServiceProvider.GetRequiredService<IMonthlyBillingService>();
         var db = scope.ServiceProvider.GetRequiredService<RoxyDbContext>();
 
+        await ClassStatusSyncHelper.SyncClassStatusesAsync(db, stoppingToken);
+
         var summary = await monthlyBillingService.GenerateMonthlyTuitionsAsync(
             null,
             null,

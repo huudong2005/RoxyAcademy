@@ -126,28 +126,8 @@ public class TeacherAttendancesController(RoxyDbContext db) : ControllerBase
             attendance.Note = trimmedNote;
         }
 
-        // Tác dụng phụ lên buổi học
-        if (req.Status == "Present")
-        {
-            schedule.SubstituteTeacherId = null;
-            if (schedule.Status == "Cancelled")
-            {
-                schedule.Status = "Scheduled";
-            }
-        }
-        else if (req.Status == "AbsentSubstitute")
-        {
-            schedule.SubstituteTeacherId = finalSubstituteId;
-            if (schedule.Status == "Cancelled")
-            {
-                schedule.Status = "Scheduled";
-            }
-        }
-        else if (req.Status == "Absent")
-        {
-            schedule.Status = "Cancelled";
-            schedule.SubstituteTeacherId = null;
-        }
+        // Chỉ cập nhật giáo viên dạy thay trên buổi học, không thay đổi Schedule.Status
+        schedule.SubstituteTeacherId = finalSubstituteId;
 
         await db.SaveChangesAsync();
 

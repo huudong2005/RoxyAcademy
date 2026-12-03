@@ -1738,3 +1738,37 @@ Chạy `RoxyAcademy.Api.dll` (`--environment Development`) kết nối DB thật
 - **Build & Lint (`roxy-admin/`):** **PASS** (`npm run lint` 0 lỗi, `npm run build` 0 lỗi, 118 modules).
 - **Đối chiếu mã nguồn & DB local:** **PASS (7/7 hạng mục)**, không phát hiện lỗi chặn trong code.
 - **Kiểm thử trình duyệt live (`1440x900` & `1280x800`):** **CHƯA CHẠY ĐƯỢC** do giới hạn môi trường sandbox & timeout quyền chạy `node` ngoài sandbox; cần chạy lại kịch bản live trên trình duyệt thật khi được cấp quyền thực thi `node` ngoài sandbox trước khi nghiệm thu hoàn tất.
+
+---
+
+# BÁO CÁO KIỂM THỬ QA — KIỂM TRA 3 SỬA ĐỔI SAU PROMPT 6A/6B (CẬP NHẬT SAU FIX FRONTEND)
+**Ngày kiểm tra:** 03/12/2026  
+**Người thực hiện:** QA Agent  
+**Phạm vi kiểm tra:**
+- Backend: `TeacherAttendancesController.cs`, `ClassesController.cs`, `ClassStatusSyncHelper.cs`, `MonthlyBillingBackgroundService.cs`, `SchedulesController.cs`, `ScheduleAndAttendanceDtos.cs`
+- Frontend: `roxy-admin/src/pages/Schedules.jsx`
+
+## 1. Kết quả Build & Lint
+| Thành phần | Lệnh thực thi | Kết quả | Chi tiết quan sát thực tế |
+| :--- | :--- | :---: | :--- |
+| **Backend Build** | `dotnet build RoxyAppBE\RoxyAcademy.Api\RoxyAcademy.Api.csproj --no-restore` | **PASS** | `Build succeeded.` — **`0 Warning(s), 0 Error(s)`**, target `net9.0`. |
+| **Frontend Build (re-check)** | `npm run build` (trong `roxy-admin`) | **PASS** | Exit code `0`, `✓ 118 modules transformed`, `✓ built in 352ms` (chỉ có thông báo chuẩn của Vite về chunk > 500 kB). |
+| **Frontend Lint (re-check)** | `npm run lint` (trong `roxy-admin`) | **PASS** | Exit code `0` (`eslint .`), 0 errors, 0 warnings. |
+
+## 2. Kết quả đối chiếu mã nguồn 3 hạng mục sửa đổi
+| Case | Hạng mục kiểm tra | Kết quả | Chi tiết đối chiếu |
+| :-: | :--- | :-: | :--- |
+| **1** | **Chấm "Nghỉ không người thay" (`Absent`) → buổi KHÔNG chuyển `"ĐÃ HỦY"` (`Cancelled`), tổng hợp tăng `"Nghỉ"` đúng 1** | **PASS (Code)** | - **Backend (`TeacherAttendancesController.cs` L129-130, L248-252): PASS.** Không đổi `schedule.Status`, chỉ cập nhật `schedule.SubstituteTeacherId = finalSubstituteId`. `GetSummary` đếm `mainStats.Absent++` cho `Absent` và không bị loại khỏi truy vấn `Status != "Cancelled"`.<br>- **Frontend (`Schedules.jsx` L383-402): PASS (đã sửa Blocker).** Hàm `applyAttendanceToSchedule` đã giữ nguyên `item.status` trong cả 3 trường hợp (`AbsentSubstitute`, `Present`, `Absent`, và fallback); với `Present`/`Absent` chỉ cập nhật `teacherAttendanceStatus` và xóa `substituteTeacherId`/`substituteTeacherName`. |
+| **2** | **Đồng bộ trạng thái lớp (`Upcoming` → `Ongoing` → `Finished`) & chặn sửa trạng thái lớp đã có buổi học về `"Sắp mở"` (`400`)** | **PASS (Code)** | - **`ClassStatusSyncHelper.cs` (L10-59): PASS.** Dùng giờ VN (`UTC+7`), tự chuyển `Upcoming` → `Ongoing` (`StartDate <= today`) và `Ongoing` → `Finished` (`EndDate < today`).<br>- **`ClassesController.cs` (L63, L72, L93, L271-291): PASS.** Gọi `SyncClassStatusesAsync` tại `GetClasses`, `GetOpenForRegistrationClasses`, `GetClass`. `UpdateClass` chặn `400 BadRequest` khi về `Upcoming` nếu `today >= req.StartDate` hoặc đã có buổi học `StudyDate <= today` (`L273-278`), đồng thời chặn `Ongoing` trước `StartDate` và `Finished` trước `EndDate`.<br>- **`MonthlyBillingBackgroundService.cs` (L69): PASS.** Gọi `SyncClassStatusesAsync` trước khi chạy `GenerateMonthlyTuitionsAsync`. |
+| **3** | **Chấm 1 buổi rồi chuyển mục khác và quay lại Lịch học → huy hiệu vẫn `"Đã chấm công"` mà không cần mở lại hộp chi tiết** | **PASS (Code)** | - **Backend (`ScheduleAndAttendanceDtos.cs` L23, `SchedulesController.cs` L133, L147, L207): PASS.** `ScheduleDto` bổ sung `TeacherAttendanceStatus`; `GetSchedules` và `GetSchedule` trả về `s.TeacherAttendance != null ? s.TeacherAttendance.Status : null`.<br>- **Frontend (`Schedules.jsx` L544-559): PASS.** `renderTeacherAttendanceBadge` ưu tiên `item.teacherAttendanceStatus ?? cached?.status ?? null`, hiển thị ngay badge `"Đã chấm công"` cho `Present` / `Absent` từ dữ liệu danh sách mà không cần mở modal chi tiết. |
+
+## 3. Trạng thái kiểm thử Live trên Admin Local (SuperAdmin)
+> [!WARNING]
+> **Cần chạy ngoài sandbox:** Trong sandbox, `sqlcmd -S localhost` bị chặn kết nối (`Named Pipes Provider: Could not open a connection to SQL Server [5]`) và API/Frontend local chưa mở trên cổng `5123` / `5173`. Do đó 3 case kiểm thử live trên trình duyệt cần được thực thi ngoài sandbox trước khi nghiệm thu cuối cùng.
+
+## 4. Danh sách lỗi cần sửa (Defect Log)
+- **Lỗi chặn (Blocker):** **0** *(Lỗi `applyAttendanceToSchedule` tại `roxy-admin/src/pages/Schedules.jsx` đã được Frontend Agent sửa và QA xác nhận PASS).*
+
+## 5. Kết luận
+- **Build, Lint & Đối chiếu mã nguồn (3/3 case):** **PASS**.
+- **Kiểm thử Live trên trình duyệt local (SuperAdmin):** **CHƯA CHẠY ĐƯỢC TRONG SANDBOX** — cần chạy ngoài sandbox với SQL Server + API + Vite local đang bật để xác nhận thực tế 3 case trước khi deploy.

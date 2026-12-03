@@ -19,7 +19,8 @@ public record ScheduleDto(
     string? SubstituteTeacherName,
     string Status,
     string? Note,
-    bool HasAttendance
+    bool HasAttendance,
+    string? TeacherAttendanceStatus = null
 );
 
 public class CreateScheduleRequest

@@ -129,7 +129,8 @@ public class SchedulesController(RoxyDbContext db) : ControllerBase
                 s.User != null ? s.User.FullName : null,
                 s.Status,
                 s.Note,
-                db.Attendances.Any(a => a.ScheduleId == s.Id)
+                db.Attendances.Any(a => a.ScheduleId == s.Id),
+                s.TeacherAttendance != null ? s.TeacherAttendance.Status : null
             ))
             .ToListAsync();
 
@@ -143,6 +144,7 @@ public class SchedulesController(RoxyDbContext db) : ControllerBase
             .Include(s => s.Class).ThenInclude(c => c.Branch)
             .Include(s => s.Class).ThenInclude(c => c.User)
             .Include(s => s.User)
+            .Include(s => s.TeacherAttendance)
             .FirstOrDefaultAsync(s => s.Id == id);
 
         if (s == null)
@@ -201,7 +203,8 @@ public class SchedulesController(RoxyDbContext db) : ControllerBase
             s.User != null ? s.User.FullName : null,
             s.Status,
             s.Note,
-            hasAttendance
+            hasAttendance,
+            s.TeacherAttendance?.Status
         ));
     }
 

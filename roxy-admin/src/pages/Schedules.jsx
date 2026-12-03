@@ -379,34 +379,29 @@ export default function Schedules() {
       setMarkStatus(saved.status || markStatus);
       setMarkSubTeacherId(saved.substituteTeacherId ? String(saved.substituteTeacherId) : '');
       setMarkNote(saved.note || '');
-      setDetailSchedule((prev) => {
-        if (!prev || prev.id !== detailSchedule.id) return prev;
-        if (saved.status === 'Present') {
+      const nextStatus = saved.status || markStatus;
+      const applyAttendanceToSchedule = (item) => {
+        if (!item || item.id !== detailSchedule.id) return item;
+        if (nextStatus === 'AbsentSubstitute') {
           return {
-            ...prev,
-            substituteTeacherId: null,
-            substituteTeacherName: null,
-            status: prev.status === 'Cancelled' ? 'Scheduled' : prev.status,
-          };
-        }
-        if (saved.status === 'AbsentSubstitute') {
-          return {
-            ...prev,
+            ...item,
+            teacherAttendanceStatus: nextStatus,
             substituteTeacherId: saved.substituteTeacherId,
             substituteTeacherName: saved.substituteTeacherName,
-            status: prev.status === 'Cancelled' ? 'Scheduled' : prev.status,
           };
         }
-        if (saved.status === 'Absent') {
+        if (nextStatus === 'Present' || nextStatus === 'Absent') {
           return {
-            ...prev,
-            status: 'Cancelled',
+            ...item,
+            teacherAttendanceStatus: nextStatus,
             substituteTeacherId: null,
             substituteTeacherName: null,
           };
         }
-        return prev;
-      });
+        return { ...item, teacherAttendanceStatus: nextStatus };
+      };
+      setDetailSchedule(applyAttendanceToSchedule);
+      setSchedules((prev) => prev.map(applyAttendanceToSchedule));
       setMarkSuccess('Đã lưu chấm công giáo viên.');
       setReloadKey((k) => k + 1);
     } catch (err) {
@@ -536,21 +531,20 @@ export default function Schedules() {
   const renderTeacherAttendanceBadge = (item) => {
     if (!canMarkTeacherAttendance) return null;
     const cached = teacherAttendanceMap[item.id];
-    if (cached) {
-      if (cached.status === 'AbsentSubstitute') {
-        return (
-          <Badge variant="amber" className="text-[10px]">
-            Nghỉ — có người thay
-          </Badge>
-        );
-      }
-      if (cached.status === 'Present' || cached.status === 'Absent') {
-        return (
-          <Badge variant="emerald" className="text-[10px]">
-            Đã chấm công
-          </Badge>
-        );
-      }
+    const attendanceStatus = item.teacherAttendanceStatus ?? cached?.status ?? null;
+    if (attendanceStatus === 'AbsentSubstitute') {
+      return (
+        <Badge variant="amber" className="text-[10px]">
+          Nghỉ — có người thay
+        </Badge>
+      );
+    }
+    if (attendanceStatus === 'Present' || attendanceStatus === 'Absent') {
+      return (
+        <Badge variant="emerald" className="text-[10px]">
+          Đã chấm công
+        </Badge>
+      );
     }
     if (item.substituteTeacherId || item.substituteTeacherName) {
       return (
