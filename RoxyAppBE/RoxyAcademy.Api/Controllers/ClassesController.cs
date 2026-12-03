@@ -182,13 +182,15 @@ public class ClassesController(RoxyDbContext db) : ControllerBase
 
         if (templateDays.Count > 0)
         {
+            var holidayDates = await GetHolidayDatesAsync(req.StartDate!.Value, req.EndDate!.Value);
             var generatedSchedules = BuildTemplateSchedules(
                 classId: 0,
                 req.StartDate!.Value,
                 req.EndDate!.Value,
                 templateDays,
                 normalizedShift!,
-                trimmedRoom);
+                trimmedRoom,
+                holidayDates);
 
             var conflictMsg = await CheckRoomConflictAsync(req.BranchId, null, trimmedRoom, generatedSchedules);
             if (conflictMsg != null)
@@ -400,6 +402,10 @@ public class ClassesController(RoxyDbContext db) : ControllerBase
             var genStart = req.StartDate!.Value > tomorrow ? req.StartDate!.Value : tomorrow;
             if (genStart <= req.EndDate!.Value)
             {
+                var holidayDates = await GetHolidayDatesAsync(genStart, req.EndDate!.Value);
+                if (holidayDates.Count > 0)
+                    keptDates.UnionWith(holidayDates);
+
                 newSchedules = BuildTemplateSchedules(
                     id,
                     genStart,
@@ -621,5 +627,27 @@ public class ClassesController(RoxyDbContext db) : ControllerBase
         }
 
         return null;
+    }
+
+    private async Task<HashSet<DateOnly>> GetHolidayDatesAsync(DateOnly start, DateOnly end)
+    {
+        var holidays = await db.Holidays
+            .AsNoTracking()
+            .Where(h => h.StartDate <= end && h.EndDate >= start)
+            .Select(h => new { h.StartDate, h.EndDate })
+            .ToListAsync();
+
+        var dates = new HashSet<DateOnly>();
+        foreach (var h in holidays)
+        {
+            var from = h.StartDate > start ? h.StartDate : start;
+            var to = h.EndDate < end ? h.EndDate : end;
+            for (var d = from; d <= to; d = d.AddDays(1))
+            {
+                dates.Add(d);
+            }
+        }
+
+        return dates;
     }
 }

@@ -22,6 +22,8 @@ public partial class RoxyDbContext : DbContext
 
     public virtual DbSet<Grade> Grades { get; set; }
 
+    public virtual DbSet<Holiday> Holidays { get; set; }
+
     public virtual DbSet<Homework> Homeworks { get; set; }
 
     public virtual DbSet<HomeworkSubmission> HomeworkSubmissions { get; set; }
@@ -717,6 +719,23 @@ public partial class RoxyDbContext : DbContext
                 .HasForeignKey(d => d.MarkedBy)
                 .OnDelete(DeleteBehavior.ClientSetNull)
                 .HasConstraintName("FK_TeacherAttendances_MarkedBy");
+        });
+
+        modelBuilder.Entity<Holiday>(entity =>
+        {
+            entity.HasIndex(e => new { e.StartDate, e.EndDate }, "IX_Holidays_Dates");
+
+            entity.Property(e => e.Name)
+                .HasMaxLength(200);
+            entity.Property(e => e.Note)
+                .HasMaxLength(500);
+            entity.Property(e => e.CreatedAt)
+                .HasDefaultValueSql("(sysutcdatetime())");
+
+            entity.HasOne(d => d.CreatedByUser).WithMany(p => p.Holidays)
+                .HasForeignKey(d => d.CreatedBy)
+                .OnDelete(DeleteBehavior.ClientSetNull)
+                .HasConstraintName("FK_Holidays_CreatedBy");
         });
 
         modelBuilder.Entity<VwTuitionSummary>(entity =>

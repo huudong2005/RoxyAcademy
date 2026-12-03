@@ -503,3 +503,18 @@ CREATE TABLE TeacherAttendances (
 );
 CREATE INDEX IX_TeacherAttendances_TeacherId ON TeacherAttendances(TeacherId);
 GO
+
+-- Lịch nghỉ lễ chung toàn trung tâm (tạo lớp tự né ngày nghỉ; thêm/sửa kỳ nghỉ tự hủy buổi tương lai)
+CREATE TABLE Holidays (
+    Id          INT IDENTITY(1,1) CONSTRAINT PK_Holidays PRIMARY KEY,
+    Name        NVARCHAR(200)  NOT NULL,
+    StartDate   DATE           NOT NULL,
+    EndDate     DATE           NOT NULL,
+    Note        NVARCHAR(500)  NULL,
+    CreatedBy   INT            NOT NULL,
+    CreatedAt   DATETIME2      NOT NULL CONSTRAINT DF_Holidays_CreatedAt DEFAULT SYSUTCDATETIME(),
+    CONSTRAINT FK_Holidays_CreatedBy FOREIGN KEY (CreatedBy) REFERENCES Users(Id),
+    CONSTRAINT CK_Holidays_Dates     CHECK (EndDate >= StartDate)
+);
+CREATE INDEX IX_Holidays_Dates ON Holidays(StartDate, EndDate);
+GO

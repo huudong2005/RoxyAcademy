@@ -41,6 +41,8 @@ public partial class User
 
     public virtual ICollection<Grade> Grades { get; set; } = new List<Grade>();
 
+    public virtual ICollection<Holiday> Holidays { get; set; } = new List<Holiday>();
+
     public virtual ICollection<Homework> Homeworks { get; set; } = new List<Homework>();
 
     public virtual ICollection<LeaveRequest> LeaveRequestRequestedByNavigations { get; set; } = new List<LeaveRequest>();

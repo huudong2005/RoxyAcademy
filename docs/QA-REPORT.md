@@ -1803,3 +1803,44 @@ Chạy `RoxyAcademy.Api.dll` (`--environment Development`) kết nối DB thật
 ## 4. Kết luận Prompt 6D
 - **Build, Lint & Đối chiếu mã nguồn:** **PASS (3/3 hạng mục)**, không phát hiện lỗi chặn trong code.
 - **Nghiệm thu live:** Cần xác nhận nhanh trên môi trường local ngoài sandbox sau khi restart backend.
+
+---
+
+# BÁO CÁO KIỂM THỬ QA — PROMPT 7A (LỊCH NGHỈ LỄ — BACKEND)
+**Ngày kiểm tra:** 03/12/2026  
+**Người thực hiện:** QA Agent  
+**Phạm vi kiểm tra:**
+- `RoxyAppDB.sql`
+- `RoxyAppBE/RoxyAcademy.Api/Models/Holiday.cs`, `Models/User.cs`, `Data/RoxyDbContext.cs`
+- `RoxyAppBE/RoxyAcademy.Api/Dtos/HolidayDtos.cs`
+- `RoxyAppBE/RoxyAcademy.Api/Controllers/HolidaysController.cs`
+- `RoxyAppBE/RoxyAcademy.Api/Controllers/ClassesController.cs`
+- `RoxyAppBE/RoxyAcademy.Api/Controllers/TeacherAttendancesController.cs`
+
+## 1. Kết quả Build Backend
+| Thành phần | Lệnh thực thi | Kết quả | Chi tiết quan sát thực tế |
+| :--- | :--- | :---: | :--- |
+| **Backend Release Build** | `dotnet build RoxyAppBE\RoxyAcademy.Api\RoxyAcademy.Api.csproj --no-restore -c Release` | **PASS** | `Build succeeded.` — **`0 Warning(s), 0 Error(s)`**, target `net9.0`. |
+
+## 2. Kết quả đối chiếu mã nguồn (Việc 1–4)
+| Việc | Hạng mục kiểm tra | Kết quả | Dẫn chứng mã nguồn & DB Schema |
+| :-: | :--- | :-: | :--- |
+| **1** | **Bảng `Holidays`, Model, EF Core, DTO & CRUD `HolidaysController`** | **PASS (Code)** | - `RoxyAppDB.sql` (`L508-520`): `CREATE TABLE Holidays` (không có `BranchId`, `CK_Holidays_Dates CHECK (EndDate >= StartDate)`, `FK_Holidays_CreatedBy`, `IX_Holidays_Dates`).<br>- `Holiday.cs`, `User.cs` (`L44`), `RoxyDbContext.cs` (`L25`, `L724-739`), `HolidayDtos.cs`: ánh xạ chuẩn.<br>- `HolidaysController.cs`: `[Authorize(Roles = "SuperAdmin,BranchManager")]` ở class level; `GET` sắp xếp theo `StartDate`, `EndDate`, `Id` (`L24-26`); `POST`/`PUT`/`DELETE` gắn `[Authorize(Roles = "SuperAdmin")]` (`L67, L123, L173`); `ValidateRequest` (`L187-196`) kiểm tra `Name` bắt buộc và `EndDate >= StartDate` trả `400` tiếng Việt; trả `404` khi không tồn tại; `DELETE` (`L174-185`) chỉ xóa `Holiday`, không khôi phục buổi đã hủy. |
+| **2** | **Bỏ qua ngày nghỉ lễ khi sinh lịch lớp (`ClassesController.cs`)** | **PASS (Code)** | - `GetHolidayDatesAsync(start, end)` (`L632-652`) lấy các kỳ nghỉ giao với `[start, end]` và bung ra `HashSet<DateOnly>`.<br>- `CreateClass` (`L185-194`): truyền `holidayDates` làm `skipDates` cho `BuildTemplateSchedules`.<br>- `UpdateClass` (`L405-416`): gộp `holidayDates` vào `keptDates` khi tái tạo lịch tương lai theo mẫu mới. |
+| **3** | **Tự động hủy buổi học tương lai trùng kỳ nghỉ (`HolidaysController.cs`)** | **PASS (Code)** | - `CancelFutureScheduledSessionsAsync` (`L198-214`) chạy trong transaction ở `POST` (`L91`) và `PUT` (`L143`): lọc `s.Status == "Scheduled" && s.StudyDate > today && s.StudyDate >= startDate && s.StudyDate <= endDate` (với `VnToday = DateOnly.FromDateTime(DateTime.UtcNow.AddHours(7))`), chuyển sang `"Cancelled"`, trả về `AffectedSessions` trong `HolidayMutationResultDto`, không gửi notification, không tạo buổi học bù. |
+| **4** | **Thống kê chấm công GV loại trừ buổi đã hủy (`TeacherAttendancesController.cs`)** | **PASS (Code)** | - `GetSummary` (`L199-201`, `L285`): `schedulesQuery` lọc `s.Status != "Cancelled"`, giữ nguyên công thức `TotalScheduled = TaughtMain + Absent + Unmarked`. |
+
+## 3. Danh sách Live Test Cases (cần chạy ngoài sandbox)
+> [!WARNING]
+> **Điều kiện trước khi test live:** Môi trường sandbox không kết nối được SQL Server local / API local (`5123`). Trước khi thực thi 4 case live test bên dưới ngoài sandbox, **cần chạy script `CREATE TABLE Holidays` trong `RoxyAppDB.sql` lên DB local `RoxyAcademy` và restart backend** để bản chạy khớp với code mới nhất.
+
+| Case | Kịch bản Live Test | Kết quả kỳ vọng | Trạng thái |
+| :-: | :--- | :--- | :---: |
+| **1** | Tạo kỳ nghỉ lễ mới (`POST /api/holidays`, `SuperAdmin`) trùng với lịch học tương lai đang `Scheduled` | Trả `201 Created`, `affectedSessions` > 0; các buổi `StudyDate > today` nằm trong `[StartDate, EndDate]` chuyển `"Cancelled"`, buổi quá khứ/hôm nay giữ nguyên. | *Chờ chạy ngoài sandbox* |
+| **2** | Tạo lớp mới hoặc đổi mẫu lịch lớp (`ClassesController`) có ngày rơi vào kỳ nghỉ lễ | Không sinh buổi học vào các ngày nằm trong bảng `Holidays`. | *Chờ chạy ngoài sandbox* |
+| **3** | Kiểm tra phân quyền & validation (`BranchManager` gọi `POST`/`PUT`/`DELETE`, `SuperAdmin` gửi `Name` rỗng hoặc `EndDate < StartDate`, xóa kỳ nghỉ `DELETE`) | `BranchManager` nhận `403`; validation sai nhận `400` tiếng Việt; `DELETE` trả `204` và không khôi phục buổi đã hủy. | *Chờ chạy ngoài sandbox* |
+| **4** | Xem tổng hợp chấm công GV (`GET /api/teacher-attendances/summary`) | Các buổi bị hủy do nghỉ lễ (`Status == "Cancelled"`) không tính vào `Unmarked` / `TotalScheduled`. | *Chờ chạy ngoài sandbox* |
+
+## 4. Kết luận Prompt 7A
+- **Backend Release Build & Đối chiếu mã nguồn (Việc 1–4):** **PASS 100%**, không phát hiện lỗi chặn trong code.
+- **Live API Test (Case 1–4):** Chờ chạy ngoài sandbox sau khi chạy `CREATE TABLE Holidays` lên DB local và restart backend.

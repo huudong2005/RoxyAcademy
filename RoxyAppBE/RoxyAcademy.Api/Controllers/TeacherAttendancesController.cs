@@ -198,7 +198,7 @@ public class TeacherAttendancesController(RoxyDbContext db) : ControllerBase
 
         var schedulesQuery = db.Schedules
             .AsNoTracking()
-            .Where(s => s.StudyDate >= startDate && s.StudyDate <= endDate);
+            .Where(s => s.StudyDate >= startDate && s.StudyDate <= endDate && s.Status != "Cancelled");
 
         if (Role == "BranchManager")
         {
