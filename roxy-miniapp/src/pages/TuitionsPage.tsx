@@ -5,6 +5,7 @@ import React, {
   useRef,
   useState,
 } from 'react';
+import qrImage from '@/assets/QR.jpg';
 import {
   cancelLeaveRequest,
   createLeaveRequest,
@@ -92,9 +93,9 @@ const LEAVE_REASON_SUGGESTIONS: ReadonlyArray<string> = [
 ];
 
 const BANK_INFO = {
-  bankName: 'Vietcombank',
-  accountHolder: 'TRUNG TAM ROXY ACADEMY',
-  accountNumber: '0326538824',
+  bankName: 'MBBank',
+  accountHolder: 'CTY CP HOC VIEN ROXY',
+  accountNumber: '899388686',
 } as const;
 
 const MAX_UPLOAD_BYTES = 5 * 1024 * 1024;
@@ -1274,6 +1275,13 @@ export default function TuitionsPage() {
                         </span>
                       </button>
                     </div>
+                  </div>
+                  <div className="pt-2 border-t border-line/60 flex justify-center">
+                    <img
+                      src={qrImage}
+                      alt="Mã QR chuyển khoản học phí"
+                      className="w-full max-w-[200px] h-auto rounded-lg object-contain"
+                    />
                   </div>
                 </div>
 

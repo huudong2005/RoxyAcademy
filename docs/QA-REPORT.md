@@ -1884,3 +1884,36 @@ Chạy `RoxyAcademy.Api.dll` (`--environment Development`) kết nối DB thật
 ## 4. Kết luận Prompt 7B
 - **Build, Lint & Đối chiếu mã nguồn / API contract (5/5 hạng mục):** **PASS 100%**, không phát hiện lỗi chặn.
 - **Live Browser Test (Case 1–3):** Chờ chạy ngoài sandbox cùng backend Prompt 7A.
+
+---
+
+# BÁO CÁO KIỂM THỬ QA — PROMPT 8A (ĐỔI STK NGÂN HÀNG + MÃ QR HỌC PHÍ — MINI APP)
+**Ngày kiểm tra:** 03/12/2026  
+**Người thực hiện:** QA Agent  
+**Phạm vi kiểm tra:**
+- `roxy-miniapp/src/assets/QR.jpg`
+- `roxy-miniapp/src/pages/TuitionsPage.tsx`
+- `roxy-miniapp/src/pages/AccountPage.tsx` (kiểm tra không bị sửa nhầm)
+
+## 1. Kết quả Typecheck & Build (`roxy-miniapp`)
+| Thành phần | Lệnh thực thi | Kết quả | Chi tiết quan sát thực tế |
+| :--- | :--- | :---: | :--- |
+| **TypeScript Check** | `npx tsc --noEmit` (trong `roxy-miniapp`) | **PASS** | Exit code `0`, 0 lỗi type. |
+| **Mini App Build** | `npm run build` (`vite build . --outDir www --emptyOutDir`) | **PASS** | Exit code `0`, `✓ 597 modules transformed`, `✓ built in 4.39s`; đóng gói `www/assets/QR-C_6LYcQB.jpg` (`103.06 kB`). |
+
+## 2. Kết quả đối chiếu mã nguồn
+| STT | Hạng mục kiểm tra | Kết quả | Dẫn chứng mã nguồn |
+| :-: | :--- | :-: | :--- |
+| **1** | **Thông tin `BANK_INFO` trong `TuitionsPage.tsx`** | **PASS (Code)** | - `TuitionsPage.tsx` (`L95-99`): `bankName: 'MBBank'`, `accountHolder: 'CTY CP HOC VIEN ROXY'`, `accountNumber: '899388686'`. |
+| **2** | **Ảnh mã QR (`@/assets/QR.jpg`) & hiển thị** | **PASS (Code)** | - File `roxy-miniapp/src/assets/QR.jpg` tồn tại (`103,064 bytes`).<br>- `TuitionsPage.tsx` (`L8`, `L1279-1285`): import `qrImage` từ `@/assets/QR.jpg`, đặt trong hộp thông tin ngân hàng, căn giữa (`flex justify-center`), `max-w-[200px]`, `alt="Mã QR chuyển khoản học phí"`. |
+| **3** | **Cú pháp chuyển khoản & nút `Sao chép` không đổi** | **PASS (Code)** | - `TuitionsPage.tsx` (`L560`, `L1247-1276`): giữ nguyên cú pháp `HP ${selectedTuition.id} ${activeStudent.fullName}` và nút `Sao chép` cho cả Số TK và Nội dung chuyển khoản. |
+| **4** | **Hotline trong `AccountPage.tsx` giữ nguyên** | **PASS (Code)** | - `AccountPage.tsx` (`L56-57`): giữ nguyên `HOTLINE_DISPLAY = '0326 538 824'` và `HOTLINE_TEL = '0326538824'`; `git diff` rỗng. |
+
+## 3. Kiểm thử Live trên Zalo Mini App Simulator (ngoài sandbox)
+> [!WARNING]
+> **Chưa chạy live trong sandbox:** Zalo Mini App Simulator và API local (`5123`) không chạy trong sandbox. Cần mở Mini App trên Zalo Mini App Simulator ngoài sandbox để kiểm tra trực quan:
+> - Mở tab Học phí → chọn khoản chưa thanh toán → bấm thanh toán chuyển khoản → xác nhận hiển thị `MBBank`, `CTY CP HOC VIEN ROXY`, `899388686`, cú pháp `HP {id} {tên học viên}`, nút `Sao chép`, và ảnh mã QR căn giữa sắc nét (`max-width: 200px`), không vỡ khung mobile.
+
+## 4. Kết luận Prompt 8A
+- **Typecheck, Build & Đối chiếu mã nguồn (4/4 hạng mục):** **PASS 100%**, không phát hiện lỗi chặn.
+- **Live Simulator Test:** Chờ kiểm tra trực quan trên Zalo Mini App Simulator ngoài sandbox.
