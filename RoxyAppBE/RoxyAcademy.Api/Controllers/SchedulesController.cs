@@ -209,7 +209,7 @@ public class SchedulesController(RoxyDbContext db) : ControllerBase
     }
 
     [HttpPut("{id}")]
-    [Authorize(Roles = "SuperAdmin,BranchManager,Teacher")]
+    [Authorize(Roles = "SuperAdmin,BranchManager")]
     public async Task<IActionResult> UpdateSchedule(int id, UpdateScheduleRequest req)
     {
         var schedule = await db.Schedules.Include(s => s.Class).FirstOrDefaultAsync(s => s.Id == id);

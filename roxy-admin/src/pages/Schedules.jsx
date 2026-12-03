@@ -22,9 +22,8 @@ export default function Schedules() {
 
   const isSuperAdmin = currentUser.role === 'SuperAdmin';
   const isBranchManager = currentUser.role === 'BranchManager';
-  const isTeacher = currentUser.role === 'Teacher';
   const canDelete = isSuperAdmin || isBranchManager;
-  const canCreateEdit = canDelete || isTeacher;
+  const canCreateEdit = canDelete;
   const canMarkTeacherAttendance = isSuperAdmin || isBranchManager;
 
   // Xử lý tuần (Thứ Hai -> Chủ Nhật)

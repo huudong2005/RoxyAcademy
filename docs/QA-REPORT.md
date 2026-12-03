@@ -1772,3 +1772,34 @@ Chạy `RoxyAcademy.Api.dll` (`--environment Development`) kết nối DB thật
 ## 5. Kết luận
 - **Build, Lint & Đối chiếu mã nguồn (3/3 case):** **PASS**.
 - **Kiểm thử Live trên trình duyệt local (SuperAdmin):** **CHƯA CHẠY ĐƯỢC TRONG SANDBOX** — cần chạy ngoài sandbox với SQL Server + API + Vite local đang bật để xác nhận thực tế 3 case trước khi deploy.
+
+---
+
+# BÁO CÁO KIỂM THỬ QA — PROMPT 6D (GIÁO VIÊN KHÔNG SỬA ĐƯỢC BUỔI HỌC, CHỈ CÒN ĐIỂM DANH)
+**Ngày kiểm tra:** 03/12/2026  
+**Người thực hiện:** QA Agent  
+**Phạm vi kiểm tra:**
+- Backend: `RoxyAppBE/RoxyAcademy.Api/Controllers/SchedulesController.cs`
+- Frontend: `roxy-admin/src/pages/Schedules.jsx`
+
+## 1. Kết quả Build & Lint
+| Thành phần | Lệnh thực thi | Kết quả | Chi tiết quan sát thực tế |
+| :--- | :--- | :---: | :--- |
+| **Backend Release Build** | `dotnet build RoxyAppBE\RoxyAcademy.Api\RoxyAcademy.Api.csproj --no-restore -c Release` | **PASS** | `Build succeeded.` — **`0 Warning(s), 0 Error(s)`**, target `net9.0`. |
+| **Frontend Build** | `npm run build` (trong `roxy-admin`) | **PASS** | Exit code `0`, `✓ 118 modules transformed`, `✓ built in 370ms` (chỉ có thông báo chuẩn của Vite về chunk > 500 kB). |
+| **Frontend Lint** | `npm run lint` (trong `roxy-admin`) | **PASS** | Exit code `0` (`eslint .`), 0 errors, 0 warnings. |
+
+## 2. Kết quả đối chiếu mã nguồn Prompt 6D
+| STT | Hạng mục kiểm tra | Kết quả | Dẫn chứng mã nguồn cụ thể |
+| :-: | :--- | :-: | :--- |
+| **1** | **Frontend phân quyền tạo/sửa/xóa (`Schedules.jsx`)** | **PASS (Code)** | - `Schedules.jsx` (`L25-26`): `const canDelete = isSuperAdmin \|\| isBranchManager; const canCreateEdit = canDelete;`. Với vai trò `Teacher`, `canCreateEdit` và `canDelete` đều là `false`. |
+| **2** | **Ẩn nút ✏️ `"Chỉnh sửa buổi học"` & 🗑️ `"Xóa buổi học"` với `Teacher`, giữ nguyên nút điểm danh** | **PASS (Code)** | - Thẻ buổi học (`L636-645`): nút ✓ `"Điểm danh buổi học này"` luôn hiển thị và điều hướng `/attendance?scheduleId=${item.id}`.<br>- Thẻ buổi học (`L647-672`): nút ✏️ `"Chỉnh sửa buổi học"` nằm trong `{canCreateEdit && (...)}`, nút 🗑️ `"Xóa buổi học"` nằm trong `{canDelete && (...)}` — đều ẩn với `Teacher`.<br>- Hộp chi tiết (`L1391-1400`): nút `"Điểm danh buổi này"` vẫn giữ nguyên. |
+| **3** | **Backend chặn `Teacher` gọi `PUT /api/schedules/{id}` (`403 Forbidden`), giữ nguyên `GET` / `DELETE` và logic `PUT`** | **PASS (Code)** | - `SchedulesController.cs` (`L211-212`): `UpdateSchedule` (`[HttpPut("{id}")]`) gắn `[Authorize(Roles = "SuperAdmin,BranchManager")]` nên `Teacher` gọi sẽ bị trả về `403 Forbidden`.<br>- Các endpoint `GET` (`L14, L20, L40, L140`) và `DELETE` (`L265-266`) cùng toàn bộ logic xử lý bên trong `UpdateSchedule` (`L215-263`) không thay đổi. |
+
+## 3. Trạng thái kiểm thử Live
+> [!WARNING]
+> **Chưa chạy live trong sandbox:** Kiểm tra cổng `5123` / `5173` trong sandbox không ghi nhận tiến trình đang lắng nghe. Lưu ý trước khi kiểm thử live ngoài sandbox: nếu tiến trình backend `Debug` ngoài sandbox đang chạy từ trước khi sửa `SchedulesController.cs`, **cần restart backend** để bản chạy khớp với code mới nhất trước khi test `PUT /api/schedules/{id}` với vai trò `Teacher` (`403`) và kiểm tra UI.
+
+## 4. Kết luận Prompt 6D
+- **Build, Lint & Đối chiếu mã nguồn:** **PASS (3/3 hạng mục)**, không phát hiện lỗi chặn trong code.
+- **Nghiệm thu live:** Cần xác nhận nhanh trên môi trường local ngoài sandbox sau khi restart backend.
