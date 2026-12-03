@@ -11,6 +11,7 @@ import Payments from './pages/Payments';
 import Homeworks from './pages/Homeworks';
 import Grades from './pages/Grades';
 import Evaluations from './pages/Evaluations';
+import TeacherAttendances from './pages/TeacherAttendances';
 import LeaveRequests from './pages/LeaveRequests';
 import Branches from './pages/Branches';
 import BranchDetail from './pages/BranchDetail';
@@ -54,6 +55,7 @@ export default function App() {
               <Route element={<ProtectedRoute allowedRoles={STAFF_ROLES} />}>
                 <Route path="/courses" element={<Courses />} />
                 <Route path="/teachers" element={<Teachers />} />
+                <Route path="/teacher-attendances" element={<TeacherAttendances />} />
               </Route>
 
               <Route element={<ProtectedRoute allowedRoles={EVAL_ROLES} />}>

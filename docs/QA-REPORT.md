@@ -1700,3 +1700,41 @@ Chạy `RoxyAcademy.Api.dll` (`--environment Development`) kết nối DB thật
 - **Build (`dotnet build`):** **PASS** (`0 Error(s)`).
 - **Đối chiếu mã nguồn & Schema (7/7 case):** **PASS**.
 - **API Live Test (7 case `curl`):** **BỊ CHẶN** do bảng `TeacherAttendances` chưa được tạo trên DB local `RoxyAcademy` — cần Đông chạy `CREATE TABLE TeacherAttendances` trong `RoxyAppDB.sql` lên DB local rồi chạy lại live test `curl` trước khi nghiệm thu hoàn tất.
+
+---
+
+# BÁO CÁO KIỂM THỬ QA — PROMPT 6B (CHẤM CÔNG GIÁO VIÊN — ADMIN WEB)
+**Ngày kiểm tra:** 03/12/2026  
+**Người thực hiện:** QA Agent  
+**Phạm vi kiểm tra:**
+- `roxy-admin/src/App.jsx`
+- `roxy-admin/src/layouts/AdminLayout.jsx`
+- `roxy-admin/src/pages/Schedules.jsx`
+- `roxy-admin/src/pages/TeacherAttendances.jsx`
+
+## 1. Kết quả Build, Lint & Kiểm tra DB Local
+| Thành phần | Lệnh / Phương thức | Kết quả | Chi tiết quan sát thực tế |
+| :--- | :--- | :---: | :--- |
+| **Frontend Lint** | `npm run lint` (`eslint .` trong `roxy-admin/`) | **PASS** | Exit code `0`, 0 errors, 0 warnings. |
+| **Frontend Build** | `npm run build` (`vite build` trong `roxy-admin/`, chạy ngoài sandbox do ghi `node_modules/.vite-temp`) | **PASS** | Exit code `0`, `✓ 118 modules transformed`, `✓ built in 425ms` (`dist/assets/index-BgdB119W.js` 1,084.85 kB). |
+| **Kiểm tra bảng DB local** | `sqlcmd -S localhost -E -d RoxyAcademy` | **PASS** | Bảng `dbo.TeacherAttendances` đã tồn tại (`TableId = 286624064`), hiện có `0` bản ghi; không tạo dữ liệu rác. |
+
+> [!WARNING]
+> **Ghi chú giới hạn kiểm thử trình duyệt live (`Chrome CDP` `1440x900` & `1280x800`):**  
+> Kịch bản kiểm thử trình duyệt thật (`qa-6b.cjs`) **chưa thực thi được** trong phiên này do môi trường sandbox chặn kết nối loopback (`127.0.0.1:5173` / `127.0.0.1:5123` -> `fetch failed`) và chặn đọc `UserSecrets` (`EPERM`), đồng thời lệnh chạy `node` ngoài sandbox (`BypassSandbox: true`) bị timeout chờ xác nhận quyền sau 60 giây. Đã tắt sạch API tạm (`5123`) và Vite dev server (`5173`), không để lại dữ liệu test trong DB. Các mục nghiệp vụ bên dưới được đối chiếu chi tiết theo mã nguồn thực tế.
+
+## 2. Kết quả đối chiếu mã nguồn & Checklist Prompt 6B
+| STT | Kịch bản kiểm tra | Kết quả đối chiếu | Dẫn chứng mã nguồn cụ thể |
+| :-: | :--- | :---: | :--- |
+| **1** | **SuperAdmin chấm `"Đi dạy"` (`Present`) buổi đã qua → badge `"Đã chấm công"`, `/teacher-attendances` tăng `Dạy chính` +1** | **PASS (Code)** / *Chưa chạy live* | - `Schedules.jsx` (`L356-414`, `L547-553`, `L1315-1319`): gửi `POST /teacher-attendances/mark` với `status: 'Present'`, cập nhật `teacherAttendanceMap` hiển thị badge `"Đã chấm công"`.<br>- `TeacherAttendances.jsx` (`L109-114`, `L335-337`): gọi `GET /teacher-attendances/summary` theo `year`/`month`, hiển thị cột `Dạy chính` (`row.taughtMain`). |
+| **2** | **Chấm `"Nghỉ có người thay"` (`AbsentSubstitute`) kèm GV thay → buổi hiện `"Dạy thay: {tên}"`, tổng hợp tăng `Dạy thay` +1 (người thay) và `Nghỉ` +1 (GV chính)** | **PASS (Code)** / *Chưa chạy live* | - `Schedules.jsx` (`L356-403`, `L625-629`, `L1323-1351`): bắt buộc chọn GV dạy thay cùng cơ sở, gửi `substituteTeacherId`, cập nhật `substituteTeacherName` trên thẻ buổi học (`⚠️ Dạy thay: {item.substituteTeacherName}`).<br>- `TeacherAttendances.jsx` (`L338-344`): hiển thị `row.taughtSubstitute` (`Dạy thay`) và `row.absent` (`Nghỉ`). |
+| **3** | **Chấm `"Nghỉ không người thay"` (`Absent`) → buổi chuyển `"Hủy buổi"`** | **PASS (Code)** / *Chưa chạy live* | - `Schedules.jsx` (`L392-399`, `L530`, `L1318`): đồng bộ `status = 'Cancelled'` khi lưu `'Absent'`, `renderStatusBadge` hiển thị `"Hủy buổi"`. |
+| **4** | **Mở buổi tương lai → KHÔNG có form chấm công** | **PASS (Code)** / *Chưa chạy live* | - `Schedules.jsx` (`L1216-1217`, `L1282-1286`): `canMarkTodayOrPast = Boolean(studyDateKey && studyDateKey <= todayVnISO)`; khi `false` chỉ hiện thông báo `"Chưa tới ngày học — chỉ chấm công cho buổi đã diễn ra hoặc trong hôm nay."` và ẩn hoàn toàn `<form>`. |
+| **5** | **Teacher → KHÔNG thấy menu `"Chấm công giáo viên"` và chi tiết buổi học KHÔNG thấy `"Chấm công"`** | **PASS (Code)** / *Chưa chạy live* | - `AdminLayout.jsx` (`L182-187`): chỉ render `<NavLink to="/teacher-attendances">` khi `isStaff` (`SuperAdmin` / `BranchManager`).<br>- `App.jsx` (`L55-59`): bọc route `/teacher-attendances` trong `ProtectedRoute allowedRoles={STAFF_ROLES}`.<br>- `Schedules.jsx` (`L1214`): chỉ render khối `"Chấm công"` khi `canMarkTeacherAttendance` (`isStaff`). |
+| **6** | **BranchManager → vào `/teacher-attendances` chỉ thấy GV chi nhánh mình, không thấy bộ lọc chi nhánh** | **PASS (Code)** / *Chưa chạy live* | - `TeacherAttendances.jsx` (`L52`, `L186`, `L202`, `L218-234`): bộ lọc `#ta-filter-branch` chỉ render khi `isSuperAdmin`; dữ liệu lấy từ `GET /teacher-attendances/summary` đã được backend lọc theo `BranchId` của `BranchManager`. |
+| **7** | **Layout `/teacher-attendances` tại `1440x900` và `1280x800` không tràn ngang** | **PASS (Code)** / *Chưa đo live* | - `TeacherAttendances.jsx` (`L176`, `L185`, `L302-359`): container dùng `max-w-full`, bảng Desktop nằm trong `Card overflow-hidden` + `div.overflow-x-auto` gồm 7 cột gọn (`Giáo viên`, `Cơ sở`, `Dạy chính`, `Dạy thay`, `Nghỉ`, `Chưa chấm`, `Tổng buổi`), có card stack `md:hidden` cho màn hình nhỏ. |
+
+## 3. Kết luận Prompt 6B
+- **Build & Lint (`roxy-admin/`):** **PASS** (`npm run lint` 0 lỗi, `npm run build` 0 lỗi, 118 modules).
+- **Đối chiếu mã nguồn & DB local:** **PASS (7/7 hạng mục)**, không phát hiện lỗi chặn trong code.
+- **Kiểm thử trình duyệt live (`1440x900` & `1280x800`):** **CHƯA CHẠY ĐƯỢC** do giới hạn môi trường sandbox & timeout quyền chạy `node` ngoài sandbox; cần chạy lại kịch bản live trên trình duyệt thật khi được cấp quyền thực thi `node` ngoài sandbox trước khi nghiệm thu hoàn tất.
