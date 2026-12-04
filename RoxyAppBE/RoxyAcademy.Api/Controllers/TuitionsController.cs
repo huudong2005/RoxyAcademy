@@ -84,8 +84,8 @@ public class TuitionsController(RoxyDbContext db, ITuitionService tuitionService
                 case "partial":
                 case "partiallypaid":
                     q = q.Where(t => !t.IsCancelled &&
-                        t.Payments.Where(p => p.Status == "Confirmed").Sum(p => (decimal?)p.Amount ?? 0m) > 0m &&
-                        t.Payments.Where(p => p.Status == "Confirmed").Sum(p => (decimal?)p.Amount ?? 0m) < (t.Amount - t.Discount));
+                        (t.Payments.Where(p => p.Status == "Confirmed").Sum(p => (decimal?)p.Amount) ?? 0m) > 0m &&
+                        (t.Payments.Where(p => p.Status == "Confirmed").Sum(p => (decimal?)p.Amount) ?? 0m) < (t.Amount - t.Discount));
                     break;
                 case "unpaid":
                     q = q.Where(t => !t.IsCancelled &&

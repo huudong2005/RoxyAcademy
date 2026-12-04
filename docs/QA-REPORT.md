@@ -1917,3 +1917,80 @@ Chạy `RoxyAcademy.Api.dll` (`--environment Development`) kết nối DB thật
 ## 4. Kết luận Prompt 8A
 - **Typecheck, Build & Đối chiếu mã nguồn (4/4 hạng mục):** **PASS 100%**, không phát hiện lỗi chặn.
 - **Live Simulator Test:** Chờ kiểm tra trực quan trên Zalo Mini App Simulator ngoài sandbox.
+
+---
+
+# BÁO CÁO KIỂM THỬ QA — PROMPT 8B (ĐỔI STK NGÂN HÀNG + MÃ QR HỌC PHÍ — ADMIN WEB)
+**Ngày kiểm tra:** 03/12/2026  
+**Người thực hiện:** QA Agent  
+**Phạm vi kiểm tra:**
+- `roxy-admin/src/assets/QR.jpg`
+- `roxy-admin/src/pages/Tuitions.jsx`
+- `RoxyAppBE/RoxyAcademy.Api/Controllers/SeedController.cs` (kiểm tra không bị sửa nhầm)
+
+## 1. Kết quả Build & Lint (`roxy-admin`)
+| Thành phần | Lệnh thực thi | Kết quả | Chi tiết quan sát thực tế |
+| :--- | :--- | :---: | :--- |
+| **Frontend Build** | `npm run build` (trong `roxy-admin`) | **PASS** | Exit code `0`, `✓ 120 modules transformed`, `✓ built in 358ms`; đóng gói `dist/assets/QR-C_6LYcQB.jpg` (`103.06 kB`). |
+| **Frontend Lint** | `npm run lint` (trong `roxy-admin`) | **PASS** | Exit code `0` (`eslint .`), 0 errors, 0 warnings. |
+
+## 2. Kết quả đối chiếu mã nguồn
+| STT | Hạng mục kiểm tra | Kết quả | Dẫn chứng mã nguồn |
+| :-: | :--- | :-: | :--- |
+| **1** | **Thông tin `bankAccount` & badge `'MBBank'` (`Tuitions.jsx`)** | **PASS (Code)** | - `Tuitions.jsx` (`L2545-2550`): `bankName: 'Ngân hàng TMCP Quân đội (MBBank)'`, `accountNumber: '899388686'`, `accountName: 'CTY CP HOC VIEN ROXY'`.<br>- `Tuitions.jsx` (`L2660`): `<Badge variant="gold">MBBank</Badge>`. |
+| **2** | **Ảnh mã QR (`../assets/QR.jpg`) & hiển thị trong hộp `"Tài khoản nhận học phí"`** | **PASS (Code)** | - File `roxy-admin/src/assets/QR.jpg` tồn tại (`103,064 bytes`).<br>- `Tuitions.jsx` (`L7`, `L2658-2669`): import `qrImage` từ `'../assets/QR.jpg'`, đặt trong hộp `"Tài khoản nhận học phí"`, căn giữa (`flex justify-center`), `max-w-[200px]`, `alt="Mã QR chuyển khoản học phí"`. |
+| **3** | **Cú pháp chuyển khoản & nút `Sao chép` không đổi** | **PASS (Code)** | - `Tuitions.jsx` (`L2549`, `L2681-2703`): giữ nguyên `HP ${tuition.id} ${tuition.studentName || ''}` và nút `Sao chép` cho cả Số tài khoản lẫn Nội dung chuyển khoản. |
+| **4** | **`SeedController.cs` không bị sửa nhầm** | **PASS** | - `git diff -- RoxyAppBE/RoxyAcademy.Api/Controllers/SeedController.cs`: rỗng. |
+
+## 3. Kiểm thử Live trên Tab Admin Local (ngoài sandbox)
+> [!WARNING]
+> **Chưa chạy live trong sandbox:** Sandbox không kết nối được cổng `5123` / `5173`. Cần mở trang Học phí trên tab admin local ngoài sandbox để kiểm tra trực quan:
+> - Mở modal thanh toán chuyển khoản của một khoản học phí → xác nhận hộp `"Tài khoản nhận học phí"` hiển thị badge `MBBank`, `CTY CP HOC VIEN ROXY`, `899388686`, cú pháp `HP {id} {tên học viên}`, nút `Sao chép`, và ảnh mã QR căn giữa (`max-w-[200px]`), hiển thị đúng trên cả desktop và mobile.
+
+## 4. Kết luận Prompt 8B
+- **Build, Lint & Đối chiếu mã nguồn (4/4 hạng mục):** **PASS 100%**, không phát hiện lỗi chặn.
+- **Live Browser Test:** Chờ kiểm tra trực quan trên tab admin local ngoài sandbox.
+---
+
+# BÁO CÁO KIỂM THỬ QA — CHIP "ĐÓNG MỘT PHẦN" TRANG HỌC PHÍ (Tuitions.jsx + TuitionsController.cs)
+**Ngày kiểm tra:** 04/12/2026  
+**Người thực hiện:** QA Agent  
+**Phạm vi kiểm tra:**
+- RoxyAppBE/RoxyAcademy.Api/Controllers/TuitionsController.cs (L84-89, L122-136)
+- oxy-admin/src/pages/Tuitions.jsx (L227-247, L562-587, L1194-1230)
+
+## 1. Kết quả điều tra (Việc 1) & Lựa chọn nghiệp vụ
+1. **Hiện trạng dữ liệu DB local (RoxyAcademy):**
+   - Kiểm tra trực tiếp bảng Tuitions & Payments: các bản ghi test cũ TEST2E_2511 / TEST2EFIX_2511 **không còn** trong DB.
+   - Hiện có 6 khoản thu (Id = 2, 3, 4, 5, 6, 7):
+     - Id = 2 (Học phí test, học viên Nguyễn Văn B): Amount = 1,500,000, Discount = 0, DueDate = 2026-10-30 (quá hạn), ConfirmedPaid = 260,001, PendingPaid = 0.
+     - Id = 3, 4, 5, 6, 7: đều đã thanh toán đủ (ConfirmedPaid == Amount).
+2. **Nguyên nhân gốc trong TuitionsController.cs:**
+   - Tại case "partial": case "partiallypaid": (L84-89), code cũ viết 	.Payments.Where(p => p.Status == "Confirmed").Sum(p => (decimal?)p.Amount ?? 0m) — đặt ?? 0m **bên trong** lambda của Sum(...) thay vì bọc bên ngoài (t.Payments.Where(p => p.Status == "Confirmed").Sum(p => (decimal?)p.Amount) ?? 0m).
+   - Bản sửa đã đưa ?? 0m ra ngoài Sum(...) để đồng bộ với cách tính PaidAmount ở L122.
+3. **Lựa chọn định nghĩa "đã đóng":**
+   - Giữ nguyên định nghĩa "đã đóng" (PaidAmount) chỉ tính các thanh toán có Status == "Confirmed" thống nhất với toàn trang (TuitionsController.cs L122 và stats trên Tuitions.jsx), **không** cộng PendingConfirm (PendingAmount được tách riêng).
+
+## 2. Kết quả Build & Lint
+| Thành phần | Lệnh thực thi | Kết quả | Chi tiết quan sát thực tế |
+| :--- | :--- | :---: | :--- |
+| **Backend Build** | dotnet build RoxyAppBE\RoxyAcademy.Api\RoxyAcademy.Api.csproj --no-restore | **PASS** | Exit code  ,   Warning(s),   Error(s) (
+et9.0). |
+| **Frontend Lint** | 
+pm run lint (trong oxy-admin) | **PASS** | Exit code   (eslint .), 0 errors, 0 warnings. |
+| **Frontend Build** | 
+pm run build (trong oxy-admin) | **PASS** | Exit code  , ✓ 120 modules transformed, ✓ built in 539ms. |
+
+## 3. Kết quả kiểm thử Live trên Local (http://localhost:5123/api/Tuitions + đối chiếu Tuitions.jsx)
+Đã khởi động backend local (http://localhost:5123) và frontend local (http://localhost:5173), kiểm tra live với dữ liệu thật + 1 bản ghi tạm (TuitionId = 11, Amount = 1,000,000, DueDate = 2026-12-31, PaymentId = 19 Confirmed = 300,000), sau đó đã xóa sạch bản ghi tạm khỏi DB.
+
+| Case | Kịch bản kiểm thử | Kết quả thực tế quan sát được | Trạng thái |
+| :-: | :--- | :--- | :---: |
+| **1** | Khoản thu đóng một phần Confirmed và **đã quá hạn** (Id = 2, 260,001 / 1,500,000, DueDate = 2026-10-30) | - GET /api/Tuitions?status=PartiallyPaid: trả về count=2 ([11, 2]), có Id = 2 (status="Overdue", paidAmount=260001, isOverdue=true).<br>- GET /api/Tuitions?status=Overdue: trả về count=1 ([2]), có Id = 2.<br>- Đối chiếu enderStatusBadge (Tuitions.jsx L1213-1229): nhánh 	uition.isOverdue || tuition.status === 'Overdue' đứng trước nhánh paidAmount > 0 nên badge trên dòng vẫn ưu tiên hiển thị **"Quá hạn"**. | **PASS** |
+| **2** | Khoản thu đóng một phần Confirmed và **chưa quá hạn** (tạm Id = 11, 300,000 / 1,000,000, DueDate = 2026-12-31) | - GET /api/Tuitions?status=PartiallyPaid: có Id = 11 (status="PartiallyPaid", paidAmount=300000, isOverdue=false).<br>- GET /api/Tuitions?status=Overdue: chỉ có Id = 2, **không** chứa Id = 11. | **PASS** |
+| **3** | Chip "Chưa thanh toán" (status=Unpaid) | - GET /api/Tuitions?status=Unpaid: trả về count=0 ([]), **không** chứa Id = 2 lẫn Id = 11. | **PASS** |
+| **4** | Không regression ở các chip khác & stats | - status=Paid: trả về count=5 ([7, 5, 6, 4, 3]).<br>- status=Cancelled: trả về count=0 ([]).<br>- status='' (Tất cả): trả về count=7 khi có bản ghi tạm, và count=6 sau khi dọn sạch dữ liệu test.<br>- stats (Tuitions.jsx L227-247): không bị thay đổi, tính đúng 	otalNet, 	otalPaid, 	otalRemaining, overdueCount, 	otalOverdueAmount, progressPercent, debtCount, 	otalCount. | **PASS** |
+
+## 4. Kết luận
+- **Build, Lint & Live API/UI Logic (4/4 hạng mục):** **PASS 100%**, không phát hiện lỗi chặn.
+- Dữ liệu test tạm (TuitionId = 11, PaymentId = 19) đã được dọn sạch hoàn toàn khỏi DB local.
