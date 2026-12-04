@@ -359,7 +359,14 @@ export default function Evaluations() {
         openModalForRow(matchedRow);
       }
       setPendingDeepLink(null);
-      setSearchParams({}, { replace: true });
+      setSearchParams(
+        (prev) => {
+          const next = new URLSearchParams(prev);
+          next.delete('evaluationId');
+          return next;
+        },
+        { replace: true }
+      );
     }, 0);
 
     return () => clearTimeout(timer);

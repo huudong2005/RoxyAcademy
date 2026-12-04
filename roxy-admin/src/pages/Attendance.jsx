@@ -395,8 +395,8 @@ export default function Attendance() {
       <Card className="p-4 space-y-3.5">
         {/* Bộ chọn Ngày + Buổi học */}
         <div className="grid grid-cols-1 md:grid-cols-12 gap-3 items-end">
-          {/* 1. Chọn ngày học (md: 4 cột) */}
-          <div className="md:col-span-4 space-y-1">
+          {/* 1. Chọn ngày học (md: 5 cột) */}
+          <div className="md:col-span-5 space-y-1">
             <label className="block text-[11px] font-semibold uppercase tracking-wider text-ink-muted">
               Ngày học:
             </label>
@@ -405,12 +405,12 @@ export default function Attendance() {
                 type="date"
                 value={selectedDate}
                 onChange={(e) => setSelectedDate(e.target.value)}
-                className="w-full h-10 rounded-full border border-line bg-surface px-4 text-sm text-ink transition-[border-color,box-shadow] duration-150 focus:border-gold focus:ring-2 focus:ring-gold/25 focus:outline-none disabled:bg-surface-subtle disabled:text-ink-muted disabled:cursor-not-allowed"
+                className="w-full min-w-[165px] h-10 rounded-full border border-line bg-surface px-3.5 text-sm text-ink transition-[border-color,box-shadow] duration-150 focus:border-gold focus:ring-2 focus:ring-gold/25 focus:outline-none disabled:bg-surface-subtle disabled:text-ink-muted disabled:cursor-not-allowed"
               />
               <SecondaryButton
                 type="button"
                 onClick={() => setSelectedDate(todayISO)}
-                className="!h-10 !px-4 !text-xs whitespace-nowrap"
+                className="!h-10 !px-4 !text-xs whitespace-nowrap shrink-0"
                 title="Nhảy về ngày hôm nay"
               >
                 Hôm nay
@@ -418,8 +418,8 @@ export default function Attendance() {
             </div>
           </div>
 
-          {/* 2. Chọn buổi học trong ngày (md: 8 cột) */}
-          <div className="md:col-span-8 space-y-1">
+          {/* 2. Chọn buổi học trong ngày (md: 7 cột) */}
+          <div className="md:col-span-7 space-y-1">
             <label className="block text-[11px] font-semibold uppercase tracking-wider text-ink-muted">
               Buổi học trong ngày:
             </label>

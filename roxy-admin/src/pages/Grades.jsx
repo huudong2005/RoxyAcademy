@@ -608,7 +608,7 @@ export default function Grades() {
       <Card className="p-4">
         <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-12">
           {/* Lọc theo Lớp học */}
-          <div className="lg:col-span-3">
+          <div className="lg:col-span-2">
             <label htmlFor="filter-class" className="block text-[11px] font-semibold uppercase tracking-wider text-ink-muted mb-1">
               Lớp học
             </label>
@@ -676,7 +676,7 @@ export default function Grades() {
           </div>
 
           {/* Lọc theo Ngày thi */}
-          <div className="lg:col-span-2">
+          <div className="lg:col-span-3">
             <label htmlFor="filter-exam-date" className="block text-[11px] font-semibold uppercase tracking-wider text-ink-muted mb-1">
               Ngày thi
             </label>
@@ -688,7 +688,7 @@ export default function Grades() {
                 setExamDateFilter(e.target.value);
                 setCurrentPage(1);
               }}
-              className="w-full min-h-[44px] rounded-full border border-line bg-surface px-4 text-sm text-ink transition-[border-color,box-shadow] duration-150 focus:border-gold focus:ring-2 focus:ring-gold/25 focus:outline-none disabled:bg-surface-subtle disabled:text-ink-muted disabled:cursor-not-allowed"
+              className="w-full min-w-0 min-h-[44px] rounded-full border border-line bg-surface px-3.5 text-sm text-ink transition-[border-color,box-shadow] duration-150 focus:border-gold focus:ring-2 focus:ring-gold/25 focus:outline-none disabled:bg-surface-subtle disabled:text-ink-muted disabled:cursor-not-allowed"
             />
           </div>
 

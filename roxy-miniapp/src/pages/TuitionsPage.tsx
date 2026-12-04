@@ -107,6 +107,40 @@ const ALLOWED_PROOF_MIME = new Set([
 ]);
 const ALLOWED_PROOF_EXT = /\.(jpg|jpeg|png|webp)$/i;
 
+function yyyyMmDdToDdMmYyyy(isoDate: string): string {
+  const match = /^(\d{4})-(\d{2})-(\d{2})$/.exec(isoDate.trim());
+  if (!match) return '';
+  return `${match[3]}/${match[2]}/${match[1]}`;
+}
+
+function parseDdMmYyyyToYyyyMmDd(raw: string): string | null {
+  const match = /^(\d{1,2})\/(\d{1,2})\/(\d{4})$/.exec(raw.trim());
+  if (!match) return null;
+  const day = Number(match[1]);
+  const month = Number(match[2]);
+  const year = Number(match[3]);
+  if (month < 1 || month > 12 || day < 1 || day > 31) return null;
+  const dt = new Date(year, month - 1, day);
+  if (
+    dt.getFullYear() !== year ||
+    dt.getMonth() !== month - 1 ||
+    dt.getDate() !== day
+  ) {
+    return null;
+  }
+  return `${year}-${String(month).padStart(2, '0')}-${String(day).padStart(2, '0')}`;
+}
+
+function formatLeaveDateInput(raw: string): string {
+  const cleaned = raw.replace(/[^\d/]/g, '').slice(0, 10);
+  if (cleaned.includes('/')) {
+    return cleaned;
+  }
+  if (cleaned.length <= 2) return cleaned;
+  if (cleaned.length <= 4) return `${cleaned.slice(0, 2)}/${cleaned.slice(2)}`;
+  return `${cleaned.slice(0, 2)}/${cleaned.slice(2, 4)}/${cleaned.slice(4, 8)}`;
+}
+
 function extractApiErrorMessage(err: any, fallback: string): string {
   const data = err?.response?.data;
   if (typeof data?.message === 'string' && data.message.trim()) {
@@ -193,6 +227,9 @@ export default function TuitionsPage() {
 
   // Form gửi đơn xin nghỉ
   const [leaveDateInput, setLeaveDateInput] = useState(todayLocal);
+  const [leaveDateText, setLeaveDateText] = useState(() =>
+    yyyyMmDdToDdMmYyyy(todayLocal)
+  );
   const [leaveReasonInput, setLeaveReasonInput] = useState('');
   const [submittingLeave, setSubmittingLeave] = useState(false);
   const [leaveSubmitError, setLeaveSubmitError] = useState('');
@@ -436,15 +473,34 @@ export default function TuitionsPage() {
     return leaveRequests.filter((lr) => lr.status === leaveFilter);
   }, [leaveRequests, leaveFilter]);
 
+  const handleLeaveDateTextChange = (raw: string) => {
+    const formatted = formatLeaveDateInput(raw);
+    setLeaveDateText(formatted);
+    const parsed = parseDdMmYyyyToYyyyMmDd(formatted);
+    setLeaveDateInput(parsed ?? '');
+  };
+
+  const handleLeaveDatePickerChange = (isoDate: string) => {
+    setLeaveDateInput(isoDate);
+    setLeaveDateText(yyyyMmDdToDdMmYyyy(isoDate));
+  };
+
   const handleSubmitLeaveRequest = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!activeStudent) return;
 
+    const cleanDateText = leaveDateText.trim();
     const cleanDate = leaveDateInput.trim();
     const cleanReason = leaveReasonInput.trim();
 
-    if (!cleanDate) {
+    if (!cleanDateText) {
       setLeaveSubmitError('Vui lòng chọn ngày xin nghỉ.');
+      return;
+    }
+    if (!cleanDate) {
+      setLeaveSubmitError(
+        'Ngày xin nghỉ không hợp lệ (định dạng dd/mm/yyyy).'
+      );
       return;
     }
     if (cleanDate < todayLocal) {
@@ -475,6 +531,7 @@ export default function TuitionsPage() {
       );
       setLeaveReasonInput('');
       setLeaveDateInput(todayLocal);
+      setLeaveDateText(yyyyMmDdToDdMmYyyy(todayLocal));
       await loadLeaveRequests();
     } catch (err: any) {
       setLeaveSubmitError(
@@ -833,15 +890,44 @@ export default function TuitionsPage() {
                 >
                   Ngày xin nghỉ <span className="text-rose-600">*</span>
                 </label>
-                <input
-                  id="leave-date-input"
-                  type="date"
-                  min={todayLocal}
-                  value={leaveDateInput}
-                  onChange={(e) => setLeaveDateInput(e.target.value)}
-                  required
-                  className="w-full min-h-[42px] rounded-card border border-line bg-surface px-3 py-2 text-sm text-ink focus:border-teal focus:outline-none focus:ring-2 focus:ring-teal/20"
-                />
+                <div className="relative flex min-h-[42px] w-full items-center rounded-card border border-line bg-surface focus-within:border-teal focus-within:ring-2 focus-within:ring-teal/20">
+                  <input
+                    id="leave-date-input"
+                    type="text"
+                    inputMode="numeric"
+                    autoComplete="off"
+                    placeholder="dd/mm/yyyy"
+                    maxLength={10}
+                    value={leaveDateText}
+                    onChange={(e) => handleLeaveDateTextChange(e.target.value)}
+                    required
+                    className="min-w-0 flex-1 bg-transparent px-3 py-2 text-sm text-ink placeholder:text-ink-muted focus:outline-none"
+                  />
+                  <div className="relative flex h-[40px] w-11 shrink-0 items-center justify-center rounded-r-card border-l border-line/70 text-teal hover:bg-surface-subtle">
+                    <CalendarOutlineIcon className="pointer-events-none h-4 w-4" />
+                    <input
+                      type="date"
+                      aria-label="Chọn ngày xin nghỉ trên lịch"
+                      min={todayLocal}
+                      value={leaveDateInput}
+                      onChange={(e) =>
+                        handleLeaveDatePickerChange(e.target.value)
+                      }
+                      onClick={(e) => {
+                        try {
+                          (
+                            e.currentTarget as HTMLInputElement & {
+                              showPicker?: () => void;
+                            }
+                          ).showPicker?.();
+                        } catch {
+                          // Fallback to native browser date input click behavior
+                        }
+                      }}
+                      className="absolute inset-0 h-full w-full cursor-pointer opacity-0"
+                    />
+                  </div>
+                </div>
               </div>
 
               <div className="space-y-1.5">

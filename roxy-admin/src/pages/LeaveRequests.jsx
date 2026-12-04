@@ -981,7 +981,7 @@ export default function LeaveRequests() {
                 setCurrentPage(1);
               }}
               title="Từ ngày"
-              className="h-9 px-3 text-xs bg-surface border border-line rounded-full text-ink focus:border-gold focus:ring-2 focus:ring-gold/25 focus:outline-none"
+              className="h-9 min-w-[148px] px-3 text-xs bg-surface border border-line rounded-full text-ink focus:border-gold focus:ring-2 focus:ring-gold/25 focus:outline-none"
             />
             <span>đến</span>
             <input
@@ -992,7 +992,7 @@ export default function LeaveRequests() {
                 setCurrentPage(1);
               }}
               title="Đến ngày"
-              className="h-9 px-3 text-xs bg-surface border border-line rounded-full text-ink focus:border-gold focus:ring-2 focus:ring-gold/25 focus:outline-none"
+              className="h-9 min-w-[148px] px-3 text-xs bg-surface border border-line rounded-full text-ink focus:border-gold focus:ring-2 focus:ring-gold/25 focus:outline-none"
             />
             {(fromDate || toDate) && (
               <button

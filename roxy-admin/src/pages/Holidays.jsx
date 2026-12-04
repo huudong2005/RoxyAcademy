@@ -150,7 +150,14 @@ export default function Holidays() {
     const { name, value } = e.target;
     setFormData((prev) => {
       const next = { ...prev, [name]: value };
-      if (!editingHoliday && name === 'startDate' && value && !prev.endDate) {
+      // Chỉ tự động điền Đến ngày khi Từ ngày đã có đủ 4 chữ số năm hợp lệ (>= 1000),
+      // tránh trường hợp đang gõ dở năm (vd "2" -> "0002-12-08") bị tràn sang ô Đến ngày.
+      if (
+        !editingHoliday &&
+        name === 'startDate' &&
+        /^[1-9]\d{3}-\d{2}-\d{2}$/.test(value) &&
+        !prev.endDate
+      ) {
         next.endDate = value;
       }
       return next;
@@ -465,7 +472,7 @@ export default function Holidays() {
           />
 
           <div
-            className="relative w-full max-w-lg rounded-card-lg border border-line/60 bg-surface p-6 shadow-modal modal-panel z-10 max-h-[92vh] overflow-y-auto"
+            className="relative w-full max-w-xl rounded-card-lg border border-line/60 bg-surface p-6 shadow-modal modal-panel z-10 max-h-[92vh] overflow-y-auto"
             role="dialog"
             aria-modal="true"
             aria-labelledby="holiday-modal-title"
@@ -509,7 +516,7 @@ export default function Holidays() {
               </div>
 
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
-                <div>
+                <div className="min-w-0">
                   <label className="block text-xs font-semibold text-ink-secondary mb-1">
                     Từ ngày <span className="text-rose-500">*</span>
                   </label>
@@ -519,10 +526,10 @@ export default function Holidays() {
                     name="startDate"
                     value={formData.startDate}
                     onChange={handleChange}
-                    className="w-full rounded-full border border-line bg-surface px-4 py-2.5 text-sm text-ink focus:border-gold focus:ring-2 focus:ring-gold/25 focus:outline-none"
+                    className="w-full min-w-0 rounded-full border border-line bg-surface px-3.5 py-2.5 text-sm text-ink focus:border-gold focus:ring-2 focus:ring-gold/25 focus:outline-none"
                   />
                 </div>
-                <div>
+                <div className="min-w-0">
                   <label className="block text-xs font-semibold text-ink-secondary mb-1">
                     Đến ngày <span className="text-rose-500">*</span>
                   </label>
@@ -532,7 +539,7 @@ export default function Holidays() {
                     name="endDate"
                     value={formData.endDate}
                     onChange={handleChange}
-                    className="w-full rounded-full border border-line bg-surface px-4 py-2.5 text-sm text-ink focus:border-gold focus:ring-2 focus:ring-gold/25 focus:outline-none"
+                    className="w-full min-w-0 rounded-full border border-line bg-surface px-3.5 py-2.5 text-sm text-ink focus:border-gold focus:ring-2 focus:ring-gold/25 focus:outline-none"
                   />
                 </div>
               </div>

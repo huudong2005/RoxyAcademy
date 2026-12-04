@@ -501,7 +501,7 @@ export default function HomeworksPage() {
       {subTab === 'homeworks' && (
         <>
           {/* Chip lọc trạng thái */}
-          <div className="flex items-center gap-2 overflow-x-auto pb-1">
+          <div className="flex flex-wrap items-center gap-2">
             {HOMEWORK_FILTER_CHIPS.map((chip) => {
               const isActive = hwFilter === chip.key;
               const count = hwCounts[chip.key];
