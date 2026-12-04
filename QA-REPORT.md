@@ -33,3 +33,105 @@
 ## 3. Lỗi phát hiện
 
 - Không phát hiện lỗi chặn hoặc lỗi UI nào trong phạm vi Đợt sửa UI nhỏ (Batch 1).
+
+---
+
+# Batch 2 — Đo tràn bảng Admin (R6), Soi trang mới (Admin) & Tối ưu cột Học viên
+
+- **Ngày kiểm thử:** 2026-12-04
+- **Môi trường kiểm thử:** Chrome Headless (CDP) + Vite dev server (`roxy-admin` tại `http://localhost:5173`, mock API qua CDP Fetch, vai trò `SuperAdmin`).
+- **Viewport kiểm tra:** `1440x900` và `1280x800`.
+
+---
+
+## Việc 1 — Đo tràn bảng admin (R6)
+
+Đo `document.documentElement.scrollWidth` vs `clientWidth`, `<main>` `scrollWidth` vs `clientWidth`, và `scrollWidth` vs `clientWidth` của container bảng / vùng cuộn ngang (`.overflow-x-auto`, `table`, lưới lịch) trên toàn bộ 19 route của `roxy-admin`:
+
+| Trang (Route) | 1440px: `doc` (`scroll/client`) | 1440px: Bảng / Vùng cuộn (`scroll/client`) | 1280px: `doc` (`scroll/client`) | 1280px: Bảng / Vùng cuộn (`scroll/client`) | Ghi nhận tràn / cắt / wrap & Hướng sửa đề xuất |
+| --- | --- | --- | --- | --- | --- |
+| Dashboard (`/`) | `1440/1440` | — | `1280/1280` | — | Không tràn. |
+| Lịch học (`/schedules`) | `1440/1440` | Lưới tuần: `1322/1110` (**+212px**) | `1280/1280` | Lưới tuần: `1322/950` (**+372px**) | **Tràn ngang lưới 7 ngày:** Ở cả 1440px và 1280px, cột **Thứ Bảy** và **Chủ Nhật** bị đẩy ra ngoài vùng nhìn thấy (phải cuộn ngang). *Hướng sửa:* Giảm `min-w` mỗi cột ngày trong lưới tuần (`grid-cols-7`) hoặc bỏ `min-w` cứng để 7 cột co giãn vừa khít khung ở `>= 1280px`. |
+| Học phí (`/tuitions`) | `1440/1440` | `1118/1118` (`ov: 0`) | `1280/1280` | `958/958` (`ov: 0`) | Không tràn. |
+| Bài tập (`/homeworks`) | `1440/1440` | `1118/1118` (`ov: 0`) | `1280/1280` | `1032/958` (**+74px**) | **Tràn bảng ở 1280px (+74px)**; `thead th` bị wrap cao tới `91px`; nhãn bộ lọc `"Tất cả hạn nộp"` bị cắt (`92/87`). *Hướng sửa:* Giảm padding/min-width cột bảng và cho thanh filter `flex-wrap`. |
+| Học viên (`/students`) | `1440/1440` | `1118/1118` (`ov: 0`) | `1280/1280` | `958/958` (`ov: 0`) | Không tràn ngang. Ở 1280px tiêu đề `th` hơi wrap 2 dòng (`h: 52px`). (Đã tối ưu cột `"Giới tính & Tuổi"` ở Việc 3). |
+| Giáo viên (`/teachers`) | `1440/1440` | `1118/1118` (`ov: 0`) | `1280/1280` | `1007/958` (**+49px**) | **Tràn bảng ở 1280px (+49px)**; badge tên cơ sở dài (`"Cơ sở 1 - Bình Trưng Đông"`) bị cắt (`167/110`) ở cả 1440px và 1280px. *Hướng sửa:* Thu gọn padding cột hoặc cho phép badge cơ sở wrap gọn (`whitespace-normal` / `line-clamp-2`). |
+| Lớp học (`/classes`) | `1440/1440` | `1118/1118` (`ov: 0`) | `1280/1280` | `958/958` (`ov: 0`) | Không tràn ngang; ở 1280px `th` wrap 2 dòng (`h: 52px`). |
+| Điểm số (`/grades`) | `1440/1440` | `1118/1118` (`ov: 0`) | `1280/1280` | `958/958` (`ov: 0`) | Không tràn bảng; badge tên lớp dài (`"TTH-K12-Sáng T246"`) bị cắt (`126/110` @1440px, `126/92` @1280px). *Hướng sửa:* Nới `max-w` cột Lớp học hoặc cho xuống dòng. |
+| Điểm danh (`/attendance`) | `1440/1440` | `1118/1118` (`ov: 0`) | `1280/1280` | `958/958` (`ov: 0`) | Không tràn. |
+| Đơn xin nghỉ (`/leave-requests`) | `1440/1440` | `1118/1118` (`ov: 0`) | `1280/1280` | Bảng `958/958` (`ov: 0`); Filter `544/527` (**+17px**) | Bảng không tràn nhưng `th` wrap (`h: 56px`). Ở 1280px vùng filter bị tràn `+17px`, chữ `"Tất cả đối tượng"` (`102/86`) và `"Tất cả học viên"` (`92/86`) bị cắt. *Hướng sửa:* Cho nhóm filter `flex-wrap` hoặc giảm `min-w` select. |
+| Ngày nghỉ lễ (`/holidays`) | `1440/1440` | `1118/1118` (`ov: 0`) | `1280/1280` | `958/958` (`ov: 0`) | Không tràn. |
+| Chấm công giáo viên (`/teacher-attendances`) | `1440/1440` | `1118/1118` (`ov: 0`) | `1280/1280` | `958/958` (`ov: 0`) | Không tràn. |
+| Đánh giá tháng (`/evaluations?classId=1`) | `1440/1440` | `1118/1118` (`ov: 0`) | `1280/1280` | `958/958` (`ov: 0`) | Không tràn. |
+| Bảng tin (`/newsfeed`) | `1440/1440` | — | `1280/1280` | — | Không tràn. |
+| Thanh toán (`/payments`) | `1440/1440` | `1118/1118` (`ov: 0`) | `1280/1280` | `958/958` (`ov: 0`) | Không tràn. |
+| Khóa học (`/courses`) | `1440/1440` | `1118/1118` (`ov: 0`) | `1280/1280` | `958/958` (`ov: 0`) | Không tràn. |
+| Tin nhắn (`/messages`) | `1440/1440` | — | `1280/1280` | — | Không tràn. |
+| Quản lý chi nhánh (`/branches`) | `1440/1440` | — | `1280/1280` | — | Không tràn. |
+| Chi tiết chi nhánh (`/branches/1`) | `1440/1440` | `1066/1066` (`ov: 0`) | `1280/1280` | `906/906` (`ov: 0`) | Không tràn. |
+
+---
+
+## Việc 2 — Soi kỹ các trang mới chưa check giao diện (Admin)
+
+Kiểm tra trực quan và đo DOM ở cả `1440px` và `1280px`:
+
+1. **Ngày nghỉ lễ (`7B` — `/holidays`)**:
+   - **Đạt:** Header, nút `"Tải lại"`, `"+ Thêm ngày nghỉ"`, bảng 6 cột (`TÊN KỲ NGHỈ`, `TỪ NGÀY`, `ĐẾN NGÀY`, `SỐ NGÀY`, `GHI CHÚ`, `THAO TÁC`) hiển thị rõ ràng, thẳng hàng, không tràn (`1118/1118` @1440px, `958/958` @1280px), không cắt chữ, không che nút.
+2. **Chấm công giáo viên (`6B` — `/teacher-attendances`)**:
+   - **Đạt:** Bộ lọc (`THÁNG`, `NĂM`, `CƠ SỞ`), 5 pill thống kê (`Giáo viên`, `Dạy chính`, `Dạy thay`, `Nghỉ`, `Chưa chấm`) và bảng 7 cột hiển thị cân đối, không tràn (`1118/1118` @1440px, `958/958` @1280px), không bị wrap/cắt chữ.
+3. **Đánh giá tháng (`4B` — `/evaluations`)**:
+   - **Đạt:** Cả trạng thái chưa chọn lớp và đã chọn lớp (`?classId=1&year=2026&month=12`) đều hiển thị gọn gàng; nút `"Xuất Excel"`, bộ lọc 3 cột, pill thống kê và bảng 5 cột vừa khít (`1118/1118` @1440px, `958/958` @1280px), không tràn hay che khuất.
+
+---
+
+## Việc 3 — Tối ưu cột "Giới tính & Tuổi" (`roxy-admin/src/pages/Students.jsx`)
+
+- **Đã sửa duy nhất:** `roxy-admin/src/pages/Students.jsx`
+  - Đổi tiêu đề cột thành `"Giới tính & Tuổi"`.
+  - Bỏ ngày sinh ở ô dữ liệu bảng chính; giữ chip giới tính (`renderGenderChip`) và hiện tuổi dạng `"7 tuổi"` (bỏ ngoặc đơn từ `calculateAge`). Học viên chưa có ngày sinh chỉ hiện chip giới tính.
+  - Giữ nguyên modal chi tiết học viên (vẫn hiện đủ ngày sinh + tuổi) và form tạo/sửa học viên (vẫn giữ ô nhập ngày sinh).
+- **Build & Lint (`roxy-admin/`):** `npm run build` **PASS** (0 lỗi), `npm run lint` **PASS** (0 lỗi ESLint).
+- **Xác minh trình duyệt (`1280x800`):** Header hiển thị `"GIỚI TÍNH & TUỔI"`, ô dữ liệu hiển thị `"NAM 7 tuổi"` và `"KHÁC"` (khi `dob = null`), bảng `958/958` (`ov: 0`).
+
+---
+
+## Việc 4 — Xác minh QA tổng hợp (Batch 2)
+
+- **Ngày xác minh:** 2026-12-04
+- **Phạm vi:** Kiểm tra build/lint/typecheck, đối chiếu số đo tràn bảng 3 trang (`Lịch học`, `Học phí`, `Bài tập`) trên Chrome Headless (CDP) ở `1440px` & `1280px`, xác minh Việc 3 (`Students.jsx`), và tổng hợp kết quả kiểm tra Mini App (`390x844`) từ `mobile` agent.
+
+### 1. Build, Lint & Typecheck
+
+| Dự án | Lệnh kiểm tra | Kết quả | Ghi chú |
+| --- | --- | --- | --- |
+| `roxy-admin` | `npm run build` | **PASS** (exit code 0) | Vite build thành công (120 modules, 345ms). |
+| `roxy-admin` | `npm run lint` | **PASS** (exit code 0) | 0 lỗi ESLint. |
+| `roxy-miniapp` | `npm run build` | **PASS** (exit code 0) | Vite build thành công (597 modules, 4.49s). |
+| `roxy-miniapp` | `npx tsc --noEmit` | **PASS** (exit code 0) | 0 lỗi TypeScript. |
+
+### 2. Đối chiếu phép đo tràn bảng Admin (`1440px` & `1280px`)
+
+| Trang (Route) | Số đo `frontend` (`1440px` / `1280px`) | Số đo QA xác minh (`1440px` / `1280px`) | Đối chiếu |
+| --- | --- | --- | --- |
+| Lịch học (`/schedules`) | `1440`: `doc 1440/1440`, lưới `1322/1110` (**+212px**)<br>`1280`: `doc 1280/1280`, lưới `1322/950` (**+372px**) | `1440`: `doc 1440/1440`, lưới `1322/1110` (**+212px**)<br>`1280`: `doc 1280/1280`, lưới `1322/950` (**+372px**) | **Khớp hoàn toàn** (xác nhận lỗi tràn ngang lưới 7 ngày ở cả 1440px & 1280px). |
+| Học phí (`/tuitions`) | `1440`: `doc 1440/1440`, bảng `1118/1118` (`ov: 0`)<br>`1280`: `doc 1280/1280`, bảng `958/958` (`ov: 0`) | `1440`: `doc 1440/1440`, bảng `1118/1118` (`ov: 0`)<br>`1280`: `doc 1280/1280`, bảng `968/958` (**+10px** với tên lớp dài) | **Khớp ở 1440px**; ở `1280px` với dữ liệu tên lớp dài có tràn nhẹ `+10px` trong container `.overflow-x-auto` (`doc` vẫn `1280/1280`). |
+| Bài tập (`/homeworks`) | `1440`: `doc 1440/1440`, bảng `1118/1118` (`ov: 0`)<br>`1280`: `doc 1280/1280`, bảng `1032/958` (**+74px**), `th` cao `91px` | `1440`: `doc 1440/1440`, bảng `1118/1118` (`ov: 0`)<br>`1280`: `doc 1280/1280`, bảng `1045/958` (**+87px**), `th` cao `91px` | **Khớp hiện tượng tràn bảng ở 1280px** (chênh `+13px` do độ dài chuỗi dữ liệu mock). |
+
+### 3. Xác minh Việc 3 — `roxy-admin/src/pages/Students.jsx` (`1440px` & `1280px`)
+
+- **Trạng thái:** **PASS** (đạt toàn bộ 5/5 tiêu chí ở cả `1440px` và `1280px`, bảng `1118/1118` @1440px và `958/958` @1280px, `ov: 0`).
+  - Tiêu đề cột là `"Giới tính & Tuổi"` (`GIỚI TÍNH & TUỔI`).
+  - Ô dữ liệu bảng chính chỉ hiển thị chip giới tính + tuổi dạng `"X tuổi"` (ví dụ `"NAM 7 tuổi"`), không có ngoặc đơn và không còn ngày sinh.
+  - Học viên chưa có ngày sinh (`dob = null`) chỉ hiển thị chip giới tính (`"KHÁC"`), không hiện tuổi.
+  - Modal xem chi tiết học viên vẫn hiển thị đầy đủ ngày sinh + tuổi ở mục `"Ngày sinh"` (`15/05/2019` và `7 tuổi`).
+  - Form tạo/sửa học viên vẫn giữ nguyên ô nhập ngày sinh `input[type="date"]`.
+
+### 4. Kết quả kiểm tra Mini App (`390x844` — ghi nhận từ `mobile` agent)
+
+- **Hộp mã QR học phí (`TuitionsPage` -> `Báo đã chuyển khoản`):** **PASS**
+  - Ảnh `QR.jpg` load đầy đủ (`684x978` -> hiển thị `200x285.95px`), căn giữa, không cắt/tràn (`docScrollWidth: 390 === 390`).
+  - Thông tin `Ngân hàng` (`MBBank`), `Chủ TK` (`CTY CP HOC VIEN ROXY`), `Số TK` (`899388686` + nút `Sao chép`) hiển thị đầy đủ; riêng dòng `Nội dung` có `truncate` (`160px > 149px`) nhưng nút `Sao chép` nằm gọn trong hàng `292px`.
+- **5 tab chính (`/today`, `/schedules`, `/homeworks`, `/tuitions`, `/account`) & `BottomNavBar` (`390x63px`, 5 nút):** **PASS**
+  - Không tràn ngang (`docScrollWidth: 390 === 390`), không lệch, không cắt chữ trên 5 tab.
+  - *Ghi nhận nhỏ:* `AppHeader` rút gọn tên phụ huynh/học viên ở viewport `390px`, và các nút segmented ở `Lịch học` / `Tài khoản` wrap thành 2 dòng.

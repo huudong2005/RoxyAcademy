@@ -1063,7 +1063,7 @@ export default function Students() {
             <thead className="bg-surface-subtle border-b border-line text-[11px] uppercase font-semibold tracking-wider text-ink-muted">
               <tr>
                 <th scope="col" className="px-2 py-2.5">Học viên</th>
-                <th scope="col" className="px-2 py-2.5">Ngày sinh &amp; Giới tính</th>
+                <th scope="col" className="px-2 py-2.5">Giới tính &amp; Tuổi</th>
                 <th scope="col" className="px-2 py-2.5">Phụ huynh &amp; SĐT</th>
                 <th scope="col" className="px-2 py-2.5">Cơ sở</th>
                 <th scope="col" className="px-2 py-2.5">Trường / Khối lớp</th>
@@ -1108,13 +1108,16 @@ export default function Students() {
                       </div>
                     </td>
 
-                    {/* Cột 2: Ngày sinh & Giới tính */}
+                    {/* Cột 2: Giới tính & Tuổi */}
                     <td className="px-2 py-2.5 whitespace-nowrap">
-                      <div className="text-ink font-medium">
-                        {formatDate(stu.dob)}{' '}
-                        <span className="text-[11px] text-ink-muted">{calculateAge(stu.dob)}</span>
+                      <div className="flex items-center gap-1.5">
+                        {renderGenderChip(stu.gender)}
+                        {calculateAge(stu.dob) && (
+                          <span className="text-xs font-medium text-ink-secondary">
+                            {calculateAge(stu.dob).replace(/[()]/g, '')}
+                          </span>
+                        )}
                       </div>
-                      <div className="mt-0.5">{renderGenderChip(stu.gender)}</div>
                     </td>
 
                     {/* Cột 3: Phụ huynh & SĐT */}
