@@ -4,6 +4,7 @@ import axiosClient from '../api/axiosClient';
 import { formatCurrency, formatDate, formatDateTime, numberToVietnameseWords } from '../utils/formatters';
 import { fetchAllStudents } from '../utils/fetchAllStudents';
 import ImageUpload from '../components/ImageUpload';
+import qrImage from '../assets/QR.jpg';
 import { getStoredUser } from '../utils/authStorage';
 import {
   PageHeader,
@@ -2542,9 +2543,9 @@ function ParentPaymentModal({ tuition, onClose, onSuccess }) {
   const isOverpay = numAmount > payableAmount;
 
   const bankAccount = {
-    bankName: 'Ngân hàng TMCP Ngoại thương Việt Nam (Vietcombank)',
-    accountNumber: '0326538824',
-    accountName: 'TRUNG TAM ROXY ACADEMY',
+    bankName: 'Ngân hàng TMCP Quân đội (MBBank)',
+    accountNumber: '899388686',
+    accountName: 'CTY CP HOC VIEN ROXY',
     transferSyntax: `HP ${tuition.id} ${tuition.studentName || ''}`.trim(),
   };
 
@@ -2656,7 +2657,15 @@ function ParentPaymentModal({ tuition, onClose, onSuccess }) {
                 <span className="text-xs font-bold text-teal uppercase tracking-wider">
                   Tài khoản nhận học phí
                 </span>
-                <Badge variant="gold">Vietcombank</Badge>
+                <Badge variant="gold">MBBank</Badge>
+              </div>
+
+              <div className="flex justify-center pt-1">
+                <img
+                  src={qrImage}
+                  alt="Mã QR chuyển khoản học phí"
+                  className="w-full max-w-[200px] rounded-xl border border-gold/40 bg-white p-1.5 shadow-xs object-contain"
+                />
               </div>
 
               <div className="space-y-1.5 text-xs text-teal">
