@@ -135,3 +135,54 @@ Kiểm tra trực quan và đo DOM ở cả `1440px` và `1280px`:
 - **5 tab chính (`/today`, `/schedules`, `/homeworks`, `/tuitions`, `/account`) & `BottomNavBar` (`390x63px`, 5 nút):** **PASS**
   - Không tràn ngang (`docScrollWidth: 390 === 390`), không lệch, không cắt chữ trên 5 tab.
   - *Ghi nhận nhỏ:* `AppHeader` rút gọn tên phụ huynh/học viên ở viewport `390px`, và các nút segmented ở `Lịch học` / `Tài khoản` wrap thành 2 dòng.
+
+---
+
+# Batch 3 — Xác minh sửa tràn bảng Admin (R6), Học phí & Đối chiếu điều tra (Việc 2–3–4)
+
+- **Ngày kiểm thử:** 2026-12-04
+- **Môi trường kiểm thử:** Chrome Headless (CDP) + Vite dev server (`roxy-admin` tại `http://127.0.0.1:5173`, `roxy-miniapp` tại `http://127.0.0.1:5174`, mock API qua CDP Fetch).
+- **Kết luận chung:** **PASS (4/4 hạng mục đạt, không có lỗi chặn).**
+
+---
+
+## 1. Build, Lint & Typecheck
+
+| Dự án | Lệnh kiểm tra | Kết quả | Ghi chú |
+| --- | --- | --- | --- |
+| `roxy-admin` | `npm run build` | **PASS** (exit code 0) | Vite build thành công (120 modules, 355ms). |
+| `roxy-admin` | `npm run lint` | **PASS** (exit code 0) | 0 lỗi ESLint. |
+| `roxy-miniapp` | `npm run build` | **PASS** (exit code 0) | Vite build thành công (597 modules, 3.37s). |
+| `roxy-miniapp` | `npx tsc --noEmit` | **PASS** (exit code 0) | 0 lỗi TypeScript. |
+
+---
+
+## 2. Đo lại 5 trang R6 đã sửa + Học phí (`1440px` & `1280px`)
+
+| Trang (Route) | `1440px`: `doc` (`scroll/client`) | `1440px`: Bảng / Lưới / Filter | `1280px`: `doc` (`scroll/client`) | `1280px`: Bảng / Lưới / Filter | Kết quả & Chi tiết xác minh |
+| --- | --- | --- | --- | --- | --- |
+| Lịch học (`/schedules`) | `1440/1440` | Lưới 7 cột: `1110/1110` (`ov: 0`) | `1280/1280` | Lưới 7 cột: `950/950` (`ov: 0`) | **PASS** — `THỨ BẢY` (`right: 1238` @1440, `1101` @1280) và `CHỦ NHẬT` (`right: 1398` @1440, `1238` @1280) nằm gọn trong khung (`wrapRight: 1398` @1440, `1238` @1280). |
+| Bài tập (`/homeworks`) | `1440/1440` | Bảng: `1118/1118` (`ov: 0`), `thH: 40px` | `1280/1280` | Bảng: `958/958` (`ov: 0`), `thH: 56px` | **PASS** — `th` giảm từ `91px` xuống `56px` ở 1280px; nhãn `"Tất cả hạn nộp"` hiển thị đủ (`182/182` @1440, `134/134` @1280, không cắt). *(Ghi nhận nhỏ: nếu tên lớp cực dài như `"LCD-K08-Chiều T357-Nâng Cao"`, `.overflow-x-auto` cuộn nhẹ `1022/958` ở 1280px, `doc` vẫn `1280/1280`.)* |
+| Giáo viên (`/teachers`) | `1440/1440` | Bảng: `1118/1118` (`ov: 0`), `thH: 37px` | `1280/1280` | Bảng: `958/958` (`ov: 0`), `thH: 54px` | **PASS** — Badge cơ sở `"Cơ sở 1 - Bình Trưng Đông"` wrap gọn 2 dòng (`140/140`, `h: 39px` @1440; `118/118`, `h: 39px` @1280), không bị cắt. |
+| Điểm số (`/grades`) | `1440/1440` | Bảng: `1118/1118` (`ov: 0`), `thH: 41px` | `1280/1280` | Bảng: `958/958` (`ov: 0`), `thH: 41px` | **PASS** — Badge tên lớp `"TTH-K12-Sáng T246"` hiển thị đầy đủ (`174/174`, `h: 19px` @1440; `147/147`, `h: 19px` @1280), không bị cắt. |
+| Đơn xin nghỉ (`/leave-requests`) | `1440/1440` | Bảng: `1118/1118` (`ov: 0`), `thH: 40px` | `1280/1280` | Bảng: `958/958` (`ov: 0`); Filter: `926/926` (`ov: 0`) | **PASS** — Nhóm filter `flex-wrap` không tràn (`926/926`); `"Tất cả đối tượng"` (`131/131` @1440, `140/140` @1280) và `"Tất cả học viên"` (`131/131` @1440, `140/140` @1280) không bị cắt. |
+| Học phí (`/tuitions`) | `1440/1440` | Bảng: `1118/1118` (`ov: 0`), `thH: 35px` | `1280/1280` | Bảng: `958/958` (`ov: 0`), `thH: 35px` | **PASS** — Không tràn ngay cả khi có tên lớp dài (`"LCD-K08-Chiều T357-Nâng Cao - Cơ sở Bình Trưng Tây"`). |
+
+---
+
+## 3. Đối chiếu kết luận điều tra (Việc 2, Việc 3, Việc 4)
+
+1. **Việc 2 (`.docx` -> `.jpg`): PASS — Không có lỗi đổi đuôi file.**
+   - **Backend (`RoxyAppBE/RoxyAcademy.Api/Controllers/UploadsController.cs`, dòng 78, 109–118):** Giữ nguyên `ext = Path.GetExtension(file.FileName)?.ToLowerInvariant()` khi tạo `safeFileName = $"{Guid.NewGuid():N}{ext}"` và trả về `url`.
+   - **File vật lý (`RoxyAppBE/RoxyAcademy.Api/wwwroot/uploads/general/`):** Đang lưu trữ 3 file `.docx` nguyên vẹn (`21324029909b4d07b8278aef962da74b.docx`, `6e2c9f14afe94d0aa2bf389ad2e73f72.docx`, `dad99f86878f4b449e460b2d3f0a400d.docx`).
+   - **DOM thực tế:** Trên Admin `Homeworks.jsx` (danh sách, modal chi tiết, input modal sửa) và Mini App `HomeworksPage.tsx` (link `"Mở tài liệu đính kèm"` trong chi tiết bài tập), thẻ `<a href="...">` đều giữ nguyên đường dẫn đuôi `.docx`.
+
+2. **Việc 3 (`14:00` vs `21:00`): PASS — Hiển thị đúng múi giờ VN (UTC+7).**
+   - **Backend (`RoxyAppBE/RoxyAcademy.Api/Converters/UtcDateTimeJsonConverter.cs`):** Chuẩn hóa `DateTime` thành ISO-8601 UTC có hậu tố `Z` (`dueDate: "2026-12-06T14:00:00Z"` tương ứng `21:00` giờ Việt Nam).
+   - **DOM thực tế:**
+     - Admin `Homeworks.jsx`: Hiển thị `21:00` VN ở danh sách bài tập, modal chi tiết (`has2100InDetail: true`), và modal sửa (`input[type="datetime-local"]` = `"2026-12-06T21:00"`).
+     - Mini App `HomeworksPage.tsx` (`390x844`): Chỉ hiển thị ngày VN `dd/MM/yyyy` (`"06/12/2026"`) ở cả danh sách và chi tiết bài tập, không hiển thị giờ `21:00`.
+
+3. **Việc 4 (CORS `:2999`): PASS — Xác nhận `:2999` không có trong repo.**
+   - Đã kiểm tra `RoxyAppBE/RoxyAcademy.Api/Program.cs` (dòng 29–48), `appsettings.json`, `appsettings.Development.json`, `Properties/launchSettings.json` và rà soát toàn bộ thư mục `RoxyAppBE/`: không có cấu hình `:2999` nào trong repo (`Program.cs` chỉ fallback 6 origin: `http://localhost:5173`, `http://localhost:3000`, `https://admin.roxy.edu.vn`, `https://roxy.edu.vn`, `https://h5.zdn.vn`, `zbrowser://h5.zdn.vn`).
+   - Kết luận cũ của QA về `:2999` trong repo là sai; nếu origin `:2999` từng xuất hiện khi chạy thực tế thì có thể đến từ biến môi trường hoặc User Secrets ngoài repo (chưa kiểm chứng).

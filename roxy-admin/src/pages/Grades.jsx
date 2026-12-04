@@ -790,14 +790,14 @@ export default function Grades() {
               <table className="w-full text-left border-collapse">
                 <thead>
                   <tr className="border-b border-line bg-surface-subtle text-[11px] font-semibold uppercase tracking-wider text-ink-muted">
-                    <th className="py-3.5 px-2.5">Học viên</th>
-                    <th className="py-3.5 px-2.5">Lớp học</th>
-                    <th className="py-3.5 px-2.5">Tên bài kiểm tra</th>
-                    <th className="py-3.5 px-2.5">Loại bài</th>
-                    <th className="py-3.5 px-2.5">Ngày thi</th>
-                    <th className="py-3.5 px-2.5">Điểm số</th>
-                    <th className="py-3.5 px-2.5">Người chấm</th>
-                    <th className="py-3.5 px-2.5 text-center whitespace-nowrap">Thao tác</th>
+                    <th className="py-3 px-2 xl:px-2.5">Học viên</th>
+                    <th className="py-3 px-2 xl:px-2.5">Lớp học</th>
+                    <th className="py-3 px-2 xl:px-2.5">Tên bài kiểm tra</th>
+                    <th className="py-3 px-2 xl:px-2.5">Loại bài</th>
+                    <th className="py-3 px-2 xl:px-2.5">Ngày thi</th>
+                    <th className="py-3 px-2 xl:px-2.5">Điểm số</th>
+                    <th className="py-3 px-2 xl:px-2.5">Người chấm</th>
+                    <th className="py-3 px-2 xl:px-2.5 text-center whitespace-nowrap">Thao tác</th>
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-line/60 text-sm">
@@ -807,12 +807,12 @@ export default function Grades() {
                       onClick={() => setDetailGrade(g)}
                       className="hover:bg-mint-canvas/60 transition-colors cursor-pointer"
                     >
-                      <td className="py-3.5 px-2.5">
-                        <div className="flex items-center gap-2.5">
+                      <td className="py-3 px-2 xl:px-2.5">
+                        <div className="flex items-center gap-2">
                           <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-gold-soft text-xs font-bold text-teal border border-gold/30">
                             {getInitials(g.studentName)}
                           </div>
-                          <div className="min-w-0 max-w-[140px]">
+                          <div className="min-w-0 max-w-[125px] xl:max-w-[140px]">
                             <p
                               className="font-semibold text-ink text-sm hover:text-teal transition truncate"
                               title={g.studentName || `Học viên #${g.studentId}`}
@@ -825,15 +825,15 @@ export default function Grades() {
                           </div>
                         </div>
                       </td>
-                      <td className="py-3.5 px-2.5 max-w-[110px]">
+                      <td className="py-3 px-2 xl:px-2.5 min-w-[120px] max-w-[165px]">
                         <span
-                          className="block text-ink font-medium text-xs md:text-sm truncate"
+                          className="block text-ink font-medium text-xs md:text-sm whitespace-normal break-words leading-snug"
                           title={g.className || `Lớp #${g.classId}`}
                         >
                           {g.className || `Lớp #${g.classId}`}
                         </span>
                       </td>
-                      <td className="py-3.5 px-2.5 max-w-[180px]">
+                      <td className="py-3 px-2 xl:px-2.5 max-w-[155px] xl:max-w-[180px]">
                         <p
                           className="text-ink font-medium text-sm truncate"
                           title={g.examName}
@@ -842,20 +842,20 @@ export default function Grades() {
                         </p>
                         {g.teacherComment && (
                           <p
-                            className="mt-0.5 truncate max-w-[180px] text-xs text-ink-secondary italic"
+                            className="mt-0.5 truncate max-w-[155px] xl:max-w-[180px] text-xs text-ink-secondary italic"
                             title={g.teacherComment}
                           >
                             💬 {g.teacherComment}
                           </p>
                         )}
                       </td>
-                      <td className="py-3.5 px-2.5">
+                      <td className="py-3 px-2 xl:px-2.5">
                         <ExamTypeBadge examType={g.examType} />
                       </td>
-                      <td className="py-3.5 px-2.5 text-xs text-ink-secondary whitespace-nowrap">
+                      <td className="py-3 px-2 xl:px-2.5 text-xs text-ink-secondary whitespace-nowrap">
                         {formatDate(g.examDate)}
                       </td>
-                      <td className="py-3.5 px-2.5">
+                      <td className="py-3 px-2 xl:px-2.5">
                         <ScoreDisplay score={g.score} maxScore={g.maxScore} compact />
                       </td>
                       <td className="py-3.5 px-2.5 max-w-[100px] text-xs text-ink-secondary">

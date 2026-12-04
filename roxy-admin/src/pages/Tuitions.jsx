@@ -660,7 +660,7 @@ export default function Tuitions() {
                             {t.title}
                           </div>
                           {t.className ? (
-                            <span className="inline-block mt-0.5 px-2 py-0.5 text-[11px] bg-surface-subtle text-ink-secondary rounded-full border border-line whitespace-nowrap">
+                            <span className="inline-block mt-0.5 px-2 py-0.5 text-[11px] bg-surface-subtle text-ink-secondary rounded-full border border-line whitespace-normal break-words max-w-full leading-snug text-left">
                               {t.className}
                             </span>
                           ) : (
@@ -671,7 +671,7 @@ export default function Tuitions() {
                         </td>
 
                         {/* Chi nhánh */}
-                        <td className="px-1.5 py-2.5 text-ink-secondary text-xs whitespace-nowrap">
+                        <td className="px-1.5 py-2.5 text-ink-secondary text-xs max-w-[130px] whitespace-normal leading-snug">
                           {t.branchName || '—'}
                         </td>
 

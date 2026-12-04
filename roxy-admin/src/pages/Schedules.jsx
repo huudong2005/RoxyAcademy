@@ -799,7 +799,7 @@ export default function Schedules() {
         <>
           {/* 1. GIAO DIỆN DESKTOP (lg: >= 1024px) - LƯỚI 7 CỘT CUỘN NGANG KHI THIẾU CHỖ */}
           <div className="hidden lg:block overflow-x-auto pb-2">
-            <div className="grid grid-cols-7 gap-3 items-start min-w-[1320px]">
+            <div className="grid grid-cols-7 gap-2 xl:gap-3 items-start w-full">
               {weekDays.map((dayObj, index) => {
                 const dateKey = formatDateISO(dayObj);
                 const isToday = dateKey === todayISO;
@@ -808,7 +808,7 @@ export default function Schedules() {
                 return (
                   <div
                     key={dateKey}
-                    className={`min-w-[180px] rounded-card border flex flex-col min-h-[480px] transition-colors ${
+                    className={`min-w-0 rounded-card border flex flex-col min-h-[480px] transition-colors ${
                     isToday
                       ? 'border-teal bg-mint-canvas/70 border-t-4 border-t-teal shadow-card'
                       : 'border-line/80 bg-surface-subtle/60'

@@ -812,9 +812,9 @@ export default function LeaveRequests() {
       {/* BỘ LỌC ĐA NĂNG (FILTER TOOLBAR) */}
       <Card className="p-4 space-y-3.5">
         {/* Hàng 1: Search + Dropdown filters */}
-        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-6 gap-3">
+        <div className="flex flex-wrap gap-3">
           {/* Ô Tìm kiếm thông minh */}
-          <div className="lg:col-span-2 relative">
+          <div className="relative w-full sm:flex-[1.5] sm:min-w-[220px]">
             <span className="absolute inset-y-0 left-0 pl-3.5 flex items-center pointer-events-none text-ink-muted">
               <svg className="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}>
                 <path strokeLinecap="round" strokeLinejoin="round" d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z" />
@@ -840,7 +840,7 @@ export default function LeaveRequests() {
           </div>
 
           {/* Lọc theo Đối tượng */}
-          <div>
+          <div className="w-full sm:flex-1 sm:min-w-[165px]">
             <CustomSelect
               value={requesterTypeFilter}
               aria-label="Lọc theo đối tượng"
@@ -857,7 +857,7 @@ export default function LeaveRequests() {
           </div>
 
           {/* Lọc theo Học viên */}
-          <div>
+          <div className="w-full sm:flex-1 sm:min-w-[165px]">
             <CustomSelect
               value={studentFilter}
               aria-label="Lọc theo học viên"
@@ -876,7 +876,7 @@ export default function LeaveRequests() {
           </div>
 
           {/* Lọc theo Lớp học */}
-          <div>
+          <div className="w-full sm:flex-1 sm:min-w-[165px]">
             <CustomSelect
               value={classFilter}
               aria-label="Lọc theo lớp học"
@@ -892,7 +892,7 @@ export default function LeaveRequests() {
           </div>
 
           {/* Lọc theo Chi nhánh */}
-          <div>
+          <div className="w-full sm:flex-1 sm:min-w-[165px]">
             {isBranchManager ? (
               <div
                 title="Chi nhánh bị khóa theo quyền quản lý cơ sở"
@@ -922,9 +922,9 @@ export default function LeaveRequests() {
         </div>
 
         {/* Hàng 2: Segmented Status Pills + Lọc Khoảng ngày */}
-        <div className="flex flex-col md:flex-row md:items-center md:justify-between gap-3 pt-2.5 border-t border-line/60">
+        <div className="flex flex-wrap items-center justify-between gap-3 pt-2.5 border-t border-line/60">
           {/* Pills trạng thái */}
-          <div className="flex items-center gap-1.5 overflow-x-auto pb-1 md:pb-0 scrollbar-none">
+          <div className="flex flex-wrap items-center gap-1.5">
             {[
               { key: 'all', label: 'Tất cả', count: statusCounts.all },
               { key: 'Pending', label: '⏳ Chờ duyệt', count: statusCounts.Pending },
@@ -981,7 +981,7 @@ export default function LeaveRequests() {
                 setCurrentPage(1);
               }}
               title="Từ ngày"
-              className="h-9 min-w-[148px] px-3 text-xs bg-surface border border-line rounded-full text-ink focus:border-gold focus:ring-2 focus:ring-gold/25 focus:outline-none"
+              className="h-9 min-w-[132px] px-3 text-xs bg-surface border border-line rounded-full text-ink focus:border-gold focus:ring-2 focus:ring-gold/25 focus:outline-none"
             />
             <span>đến</span>
             <input
@@ -992,7 +992,7 @@ export default function LeaveRequests() {
                 setCurrentPage(1);
               }}
               title="Đến ngày"
-              className="h-9 min-w-[148px] px-3 text-xs bg-surface border border-line rounded-full text-ink focus:border-gold focus:ring-2 focus:ring-gold/25 focus:outline-none"
+              className="h-9 min-w-[132px] px-3 text-xs bg-surface border border-line rounded-full text-ink focus:border-gold focus:ring-2 focus:ring-gold/25 focus:outline-none"
             />
             {(fromDate || toDate) && (
               <button

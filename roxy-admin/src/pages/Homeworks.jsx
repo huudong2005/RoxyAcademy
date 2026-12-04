@@ -768,9 +768,9 @@ export default function Homeworks() {
 
       {/* 2. Thanh Công Cụ Tìm Kiếm & Lọc Nhanh */}
       <Card className="p-4">
-        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
+        <div className="flex flex-wrap items-center gap-3">
           {/* Ô Tìm kiếm */}
-          <div className="relative">
+          <div className="relative w-full sm:flex-1 sm:min-w-[200px]">
             <span className="pointer-events-none absolute inset-y-0 left-0 flex items-center pl-3.5 text-ink-muted">
               <svg className="h-4 w-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                 <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z" />
@@ -789,7 +789,7 @@ export default function Homeworks() {
           </div>
 
           {/* Lọc theo Lớp học */}
-          <div>
+          <div className="w-full sm:flex-1 sm:min-w-[170px]">
             <CustomSelect
               value={classFilter}
               aria-label="Lọc theo lớp học"
@@ -812,7 +812,7 @@ export default function Homeworks() {
           </div>
 
           {/* Lọc theo Buổi học (Chỉ hiện khi đã chọn lớp) */}
-          <div>
+          <div className="w-full sm:flex-1 sm:min-w-[165px]">
             <CustomSelect
               value={scheduleFilter}
               disabled={!classFilter}
@@ -832,7 +832,7 @@ export default function Homeworks() {
           </div>
 
           {/* Lọc theo Tình trạng Hạn nộp & Nút reset */}
-          <div className="flex gap-2">
+          <div className="flex items-center gap-2 w-full sm:flex-[1.3] sm:min-w-[245px]">
             <CustomSelect
               value={dueStatusFilter}
               aria-label="Lọc theo tình trạng hạn nộp"
@@ -840,7 +840,7 @@ export default function Homeworks() {
                 setDueStatusFilter(v);
                 setCurrentPage(1);
               }}
-              wrapperClassName="flex-1 min-w-0"
+              wrapperClassName="flex-1 min-w-[155px]"
               options={[
                 { value: 'all', label: 'Tất cả hạn nộp' },
                 { value: 'active', label: 'Đang mở / Còn hạn' },
@@ -882,12 +882,12 @@ export default function Homeworks() {
           <table className="min-w-full divide-y divide-line/60 text-left text-xs md:text-sm">
             <thead className="border-b border-line bg-surface-subtle text-[11px] uppercase font-semibold tracking-wider text-ink-muted">
               <tr>
-                <th scope="col" className="px-4 py-3.5">Bài tập &amp; Người giao</th>
-                <th scope="col" className="px-4 py-3.5">Lớp &amp; Buổi học</th>
-                <th scope="col" className="px-4 py-3.5">Hạn nộp bài</th>
-                <th scope="col" className="px-4 py-3.5">Tài liệu đính kèm</th>
-                <th scope="col" className="px-4 py-3.5">Tiến độ nộp &amp; Chấm</th>
-                <th scope="col" className="px-4 py-3.5 text-center whitespace-nowrap">Thao tác</th>
+                <th scope="col" className="px-2 xl:px-3 py-3">Bài tập &amp; Người giao</th>
+                <th scope="col" className="px-2 xl:px-3 py-3">Lớp &amp; Buổi học</th>
+                <th scope="col" className="px-2 xl:px-3 py-3">Hạn nộp bài</th>
+                <th scope="col" className="px-2 xl:px-3 py-3">Tài liệu đính kèm</th>
+                <th scope="col" className="px-2 xl:px-3 py-3">Tiến độ nộp &amp; Chấm</th>
+                <th scope="col" className="px-2 xl:px-3 py-3 text-center whitespace-nowrap">Thao tác</th>
               </tr>
             </thead>
             <tbody className="divide-y divide-line/60 bg-surface">
@@ -928,15 +928,15 @@ export default function Homeworks() {
                   return (
                     <tr key={hw.id} className="hover:bg-mint-canvas/60 transition-colors duration-150 ease-out">
                       {/* Cột 1: Bài tập & Người giao */}
-                      <td className="px-4 py-3">
+                      <td className="px-2 xl:px-3 py-3">
                         <div
                           onClick={() => handleOpenDetail(hw)}
-                          className="font-bold text-ink hover:text-teal cursor-pointer transition-colors max-w-xs truncate"
+                          className="font-bold text-ink hover:text-teal cursor-pointer transition-colors max-w-[165px] xl:max-w-xs truncate"
                           title={hw.title}
                         >
                           {hw.title}
                         </div>
-                        <div className="flex items-center gap-2 mt-0.5 text-[11px] text-ink-muted">
+                        <div className="flex flex-wrap items-center gap-x-1.5 gap-y-0.5 mt-0.5 text-[11px] text-ink-muted">
                           <span className="font-mono">#HW-{hw.id}</span>
                           <span>•</span>
                           <span>👩‍🏫 {hw.createdByName || 'Giáo viên'}</span>
@@ -946,41 +946,41 @@ export default function Homeworks() {
                       </td>
 
                       {/* Cột 2: Lớp học & Buổi học */}
-                      <td className="px-4 py-3 whitespace-nowrap">
-                        <div className="font-semibold text-teal">{hw.className || '—'}</div>
-                        <div className="text-[11px] text-ink-secondary mt-0.5">
+                      <td className="px-2 xl:px-3 py-3 min-w-[105px] max-w-[155px]">
+                        <div className="font-semibold text-teal break-words">{hw.className || '—'}</div>
+                        <div className="text-[11px] text-ink-secondary mt-0.5 break-words">
                           {hw.scheduleId ? `Buổi học #${hw.scheduleId}` : 'Toàn khóa học'}
                           {hw.branchName && ` • ${hw.branchName}`}
                         </div>
                       </td>
 
                       {/* Cột 3: Hạn nộp bài */}
-                      <td className="px-4 py-3 whitespace-nowrap">
-                        <div className="font-medium text-ink">
+                      <td className="px-2 xl:px-3 py-3">
+                        <div className="font-medium text-ink whitespace-nowrap">
                           {hw.dueDate ? formatDateTime(hw.dueDate) : 'Không giới hạn'}
                         </div>
-                        <div className="flex items-center gap-1.5 mt-0.5">
-                          <span className={`inline-flex items-center px-2 py-0.5 text-[10px] rounded-full border ${dueInfo.badgeClass}`}>
+                        <div className="flex flex-wrap items-center gap-1.5 mt-0.5">
+                          <span className={`inline-flex items-center px-2 py-0.5 text-[10px] rounded-full border whitespace-nowrap ${dueInfo.badgeClass}`}>
                             {dueInfo.label}
                           </span>
                           {dueInfo.textNote && (
-                            <span className="text-[11px] text-ink-secondary">{dueInfo.textNote}</span>
+                            <span className="text-[11px] text-ink-secondary whitespace-nowrap">{dueInfo.textNote}</span>
                           )}
                         </div>
                       </td>
 
                       {/* Cột 4: Tài liệu đính kèm */}
-                      <td className="px-4 py-3 whitespace-nowrap">
+                      <td className="px-2 xl:px-3 py-3 whitespace-nowrap">
                         {hw.attachmentUrl ? (
                           <a
                             href={hw.attachmentUrl}
                             target="_blank"
                             rel="noopener noreferrer"
-                            className="inline-flex items-center gap-1.5 text-xs font-semibold text-teal hover:underline bg-gold-soft/70 hover:bg-gold-soft px-3 py-1 rounded-full border border-gold/40"
+                            className="inline-flex items-center gap-1.5 text-xs font-semibold text-teal hover:underline bg-gold-soft/70 hover:bg-gold-soft px-2.5 py-1 rounded-full border border-gold/40"
                             title={hw.attachmentUrl}
                           >
                             <span>📎</span>
-                            <span className="max-w-[120px] truncate">Xem đề bài</span>
+                            <span className="max-w-[100px] truncate">Xem đề bài</span>
                           </a>
                         ) : (
                           <span className="text-ink-muted">—</span>
@@ -988,15 +988,15 @@ export default function Homeworks() {
                       </td>
 
                       {/* Cột 5: Tiến độ nộp & chấm */}
-                      <td className="px-4 py-3 whitespace-nowrap">
-                        <div className="flex items-center justify-between text-xs font-mono font-bold text-ink mb-1">
-                          <span>{hw.submittedCount || 0} / {total} đã nộp</span>
-                          <span className="text-[11px] text-ink-secondary font-normal">
+                      <td className="px-2 xl:px-3 py-3">
+                        <div className="flex flex-wrap items-center justify-between gap-x-2 text-xs font-mono font-bold text-ink mb-1">
+                          <span className="whitespace-nowrap">{hw.submittedCount || 0} / {total} đã nộp</span>
+                          <span className="text-[11px] text-ink-secondary font-normal whitespace-nowrap">
                             ({reviewed} đã chấm)
                           </span>
                         </div>
                         {/* Stacked mini progress bar */}
-                        <div className="w-36 h-2 rounded-full bg-surface-subtle overflow-hidden flex">
+                        <div className="w-24 xl:w-36 h-2 rounded-full bg-surface-subtle overflow-hidden flex">
                           <div
                             style={{ width: `${reviewedPct}%` }}
                             className="bg-emerald-500 h-full"
@@ -1016,7 +1016,7 @@ export default function Homeworks() {
                       </td>
 
                       {/* Cột 6: Thao tác */}
-                      <td className="px-4 py-3 whitespace-nowrap text-center">
+                      <td className="px-2 xl:px-3 py-3 whitespace-nowrap text-center">
                         <div className="inline-flex items-center justify-center gap-1">
                           <IconButton
                             variant="neutral"
