@@ -186,3 +186,36 @@ Kiểm tra trực quan và đo DOM ở cả `1440px` và `1280px`:
 3. **Việc 4 (CORS `:2999`): PASS — Xác nhận `:2999` không có trong repo.**
    - Đã kiểm tra `RoxyAppBE/RoxyAcademy.Api/Program.cs` (dòng 29–48), `appsettings.json`, `appsettings.Development.json`, `Properties/launchSettings.json` và rà soát toàn bộ thư mục `RoxyAppBE/`: không có cấu hình `:2999` nào trong repo (`Program.cs` chỉ fallback 6 origin: `http://localhost:5173`, `http://localhost:3000`, `https://admin.roxy.edu.vn`, `https://roxy.edu.vn`, `https://h5.zdn.vn`, `zbrowser://h5.zdn.vn`).
    - Kết luận cũ của QA về `:2999` trong repo là sai; nếu origin `:2999` từng xuất hiện khi chạy thực tế thì có thể đến từ biến môi trường hoặc User Secrets ngoài repo (chưa kiểm chứng).
+
+
+---
+
+# QA-REPORT — Webhook Zalo `user.revoke.consent` (`POST /api/webhooks/zalo/revoke`)
+
+- **Ngày kiểm thử:** 2026-12-07
+- **Phạm vi:** `RoxyAppBE/RoxyAcademy.Api/Controllers/WebhooksController.cs` (`POST /api/webhooks/zalo/revoke`, `[AllowAnonymous]`).
+- **Kết luận chung:** **PASS (Build Release 0 lỗi, 5/5 test case `curl` đạt, không lộ secret vào git).**
+
+## 1. Build Release
+
+- Lệnh: `dotnet build D:\Job\web-factory\projects\RoxyApp\RoxyAppBE\RoxyAcademy.Api\RoxyAcademy.Api.csproj -c Release --no-restore`
+- Kết quả: **PASS** — `Build succeeded. 0 Error(s)` (chỉ có 1 warning cũ `CS9113` ở `StudentsController.cs`, không phát sinh warning/error ở `WebhooksController.cs`).
+
+## 2. Kiểm thử API bằng `curl.exe`
+
+- Chạy `RoxyAcademy.Api.dll` (bản Release) trên `http://127.0.0.1:5199` với cấu hình `Zalo__AppId` và `Zalo__AppSecret` truyền qua biến môi trường tạm của tiến trình kiểm thử.
+- Công thức chữ ký xác thực: `mac = sha256(appId + rawBody + timestamp + appSecret)`, header `X-ZEvent-Signature: mac=<hex>`.
+
+| STT | Test case | Input / Kịch bản | HTTP Status | Response & Kiểm tra DB | Kết quả |
+| --- | --- | --- | --- | --- | --- |
+| 1 | Sai chữ ký | `X-ZEvent-Signature: mac=0000...` | `401` | Trả 401 Unauthorized, không xử lý DB. | **PASS** |
+| 2 | Đúng chữ ký, sai `appId` | `appId="1111111111111111111"` | `200` | `{"message":"ok"}` — bỏ qua sự kiện. | **PASS** |
+| 3 | Đúng chữ ký, `userId` không tồn tại | `userId="non_existent_zalo_id_999"` | `200` | `{"message":"ok"}` — không lộ thông tin user. | **PASS** |
+| 4 | Đúng chữ ký, `userId` có thật | Tạo user test tạm (`Id=25`, `ZaloId="qa_zalo_test_888777666"`, `IsActive=1`), gửi `user.revoke.consent` | `200` | `{"message":"ok"}`. DB cập nhật: `IsActive=0`, `ZaloId=NULL`, `PhoneNumber="del_25"`, `FullName="Người dùng đã xoá #25"` (giữ nguyên row & không xóa cứng). Đã dọn user test sau kiểm tra. | **PASS** |
+| 5 | Gửi lặp lần 2 (idempotent) | Gửi lại nguyên payload của Case 4 | `200` | `{"message":"ok"}` — không phát sinh lỗi. | **PASS** |
+
+## 3. Kiểm tra bảo mật & Git
+
+- `WebhooksController.cs` đọc `Zalo:AppSecret` và `Zalo:AppId` từ `IConfiguration` (cùng nguồn `AuthController`), không hard-code secret.
+- `appsettings.json` giữ nguyên `"AppId": ""`, `"AppSecret": ""`.
+- Không tạo migration mới, không sửa endpoint nào khác.
