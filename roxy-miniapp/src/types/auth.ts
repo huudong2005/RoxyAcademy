@@ -1,8 +1,20 @@
+export type MiniAppAllowedRole = 'Parent' | 'Teacher';
+
+export const MINIAPP_ROLE_FORBIDDEN_MESSAGE =
+  'Zalo Mini App chỉ dành cho Phụ huynh và Giáo viên.';
+
+export function isMiniAppAllowedRole(
+  role?: string | null
+): role is MiniAppAllowedRole {
+  return role === 'Parent' || role === 'Teacher';
+}
+
 export interface UserInfo {
   id: number;
   fullName: string;
   role: 'SuperAdmin' | 'BranchManager' | 'Teacher' | 'Parent' | 'Student';
   branchId: number | null;
+  branchName?: string | null;
   preferredLanguage: string;
   phoneNumber: string;
   email: string | null;

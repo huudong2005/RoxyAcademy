@@ -7,6 +7,7 @@ import {
   PinOutlineIcon,
   RefreshOutlineIcon,
 } from '@/components/icons';
+import TeacherTopBar from '@/components/TeacherTopBar';
 import TodayTopBar from '@/components/TodayTopBar';
 import { Badge, Card, SecondaryButton } from '@/components/ui';
 import { useAccountBadge } from '@/context/badgeContext';
@@ -23,7 +24,11 @@ function extractApiErrorMessage(err: any, fallback: string): string {
   return fallback;
 }
 
-export default function NewsfeedPage() {
+interface NewsfeedPageProps {
+  topBar?: 'parent' | 'teacher';
+}
+
+export default function NewsfeedPage({ topBar = 'parent' }: NewsfeedPageProps) {
   const { markNewsfeedsSeen } = useAccountBadge();
 
   const [newsfeeds, setNewsfeeds] = useState<NewsfeedDto[]>([]);
@@ -65,7 +70,7 @@ export default function NewsfeedPage() {
 
   return (
     <div className="tab-content mx-auto flex w-full max-w-lg flex-col gap-3 px-4 pb-28 pt-4">
-      <TodayTopBar />
+      {topBar === 'teacher' ? <TeacherTopBar /> : <TodayTopBar />}
 
       <div className="flex items-center justify-between gap-2">
         <h2 className="text-base font-bold text-ink">Bảng tin trung tâm</h2>

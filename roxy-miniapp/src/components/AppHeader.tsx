@@ -2,6 +2,7 @@ import React, { useEffect, useRef, useState } from 'react';
 import logo from '@/assets/logo-roxy-v2.svg';
 import { useAuth } from '@/context/authContext';
 import {
+  BuildingOutlineIcon,
   CheckOutlineIcon,
   ChevronDownOutlineIcon,
   UserOutlineIcon,
@@ -27,6 +28,7 @@ export default function AppHeader() {
     return () => document.removeEventListener('pointerdown', handlePointerDown);
   }, [dropdownOpen]);
 
+  const isTeacher = user?.role === 'Teacher';
   const hasMultipleStudents = students.length > 1;
 
   return (
@@ -38,7 +40,7 @@ export default function AppHeader() {
       }}
     >
       <div className="flex items-center justify-between gap-2">
-        {/* Cụm Logo + Tên phụ huynh / người dùng */}
+        {/* Cụm Logo + Tên phụ huynh / giáo viên */}
         <div className="flex flex-1 items-center gap-2 min-w-0">
           <img
             src={logo}
@@ -47,7 +49,11 @@ export default function AppHeader() {
           />
           <div className="min-w-0">
             <p className="text-[11px] font-medium text-ink-muted truncate">
-              {user?.role === 'Student' ? 'Học viên' : 'Phụ huynh'}
+              {isTeacher
+                ? 'Giáo viên'
+                : user?.role === 'Student'
+                ? 'Học viên'
+                : 'Phụ huynh'}
             </p>
             <h1 className="text-sm font-bold text-ink truncate">
               {user?.fullName || 'Đang đồng bộ...'}
@@ -55,7 +61,17 @@ export default function AppHeader() {
           </div>
         </div>
 
-        {/* Cụm hiển thị / chọn con đang xem */}
+        {/* Cụm bên phải: Giáo viên hiện cơ sở; Phụ huynh giữ nguyên dropdown chọn con */}
+        {isTeacher ? (
+          <div className="shrink-0">
+            <div className="inline-flex items-center gap-1.5 rounded-pill border border-gold/40 bg-gold-soft px-2.5 py-1.5 text-xs font-semibold text-teal shadow-xs">
+              <BuildingOutlineIcon className="h-3.5 w-3.5 text-teal shrink-0" />
+              <span className="max-w-[125px] truncate">
+                {user?.branchName || 'Roxy Academy'}
+              </span>
+            </div>
+          </div>
+        ) : (
         <div className="relative shrink-0" ref={dropdownRef}>
           {studentsLoading ? (
             <div className="inline-flex items-center gap-1.5 rounded-pill border border-line bg-surface-subtle px-2.5 py-1.5 text-xs font-medium text-ink-muted">
@@ -140,6 +156,7 @@ export default function AppHeader() {
             </div>
           )}
         </div>
+        )}
       </div>
     </header>
   );

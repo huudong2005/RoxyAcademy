@@ -27,6 +27,7 @@ export interface ScheduleDto {
   status: 'Scheduled' | 'Completed' | 'Cancelled' | string;
   note?: string | null;
   hasAttendance: boolean;
+  teacherAttendanceStatus?: string | null;
 }
 
 export type AttendanceStatusType =

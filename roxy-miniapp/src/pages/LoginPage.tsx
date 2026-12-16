@@ -16,10 +16,16 @@ import {
 } from '@/components/icons';
 import { Card, PrimaryButton, SecondaryButton } from '@/components/ui';
 import { useAuth } from '@/context/authContext';
-import type { LoginResponse } from '@/types/auth';
+import {
+  isMiniAppAllowedRole,
+  MINIAPP_ROLE_FORBIDDEN_MESSAGE,
+  type LoginResponse,
+  type UserInfo,
+} from '@/types/auth';
+import { clearAuthSession } from '@/utils/storage';
 
 interface LoginPageProps {
-  onLoginSuccess: () => void;
+  onLoginSuccess: (user: UserInfo) => void;
 }
 
 export default function LoginPage({ onLoginSuccess }: LoginPageProps) {
@@ -62,13 +68,23 @@ export default function LoginPage({ onLoginSuccess }: LoginPageProps) {
       });
 
       const { accessToken, expiresAt, user } = response.data;
-      await completeLogin({
+      if (!isMiniAppAllowedRole(user?.role)) {
+        await clearAuthSession();
+        setServerError(MINIAPP_ROLE_FORBIDDEN_MESSAGE);
+        return;
+      }
+
+      const verifiedUser = await completeLogin({
         accessToken,
         expiresAt,
         user,
       });
-      onLoginSuccess();
+      onLoginSuccess(verifiedUser);
     } catch (err: any) {
+      if (err?.message === MINIAPP_ROLE_FORBIDDEN_MESSAGE) {
+        setServerError(MINIAPP_ROLE_FORBIDDEN_MESSAGE);
+        return;
+      }
       const resData = err?.response?.data;
       const apiMsg = resData?.message;
       const validationErrors =
@@ -214,13 +230,23 @@ export default function LoginPage({ onLoginSuccess }: LoginPageProps) {
       );
 
       const { accessToken, expiresAt, user } = response.data;
-      await completeLogin({
+      if (!isMiniAppAllowedRole(user?.role)) {
+        await clearAuthSession();
+        setServerError(MINIAPP_ROLE_FORBIDDEN_MESSAGE);
+        return;
+      }
+
+      const verifiedUser = await completeLogin({
         accessToken,
         expiresAt,
         user,
       });
-      onLoginSuccess();
+      onLoginSuccess(verifiedUser);
     } catch (err: any) {
+      if (err?.message === MINIAPP_ROLE_FORBIDDEN_MESSAGE) {
+        setServerError(MINIAPP_ROLE_FORBIDDEN_MESSAGE);
+        return;
+      }
       const resData = err?.response?.data;
       const apiMsg = resData?.message;
       const validationErrors =

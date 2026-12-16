@@ -11,6 +11,9 @@ import { Routes, Navigate } from 'react-router-dom';
 import logo from '@/assets/logo-roxy-v2.svg';
 import AppHeader from '@/components/AppHeader';
 import BottomNavBar, { type TabKey } from '@/components/BottomNavBar';
+import TeacherBottomNavBar, {
+  type TeacherTabKey,
+} from '@/components/TeacherBottomNavBar';
 import { AuthProvider, useAuth } from '@/context/authContext';
 import { BadgeProvider, useAccountBadge } from '@/context/badgeContext';
 import AccountPage from '@/pages/AccountPage';
@@ -25,6 +28,10 @@ import NotificationsPage from '@/pages/NotificationsPage';
 import SchedulesPage from '@/pages/SchedulesPage';
 import TodayPage from '@/pages/TodayPage';
 import TuitionsPage from '@/pages/TuitionsPage';
+import TeacherAccountPage from '@/pages/teacher/TeacherAccountPage';
+import TeacherPlaceholderPage from '@/pages/teacher/TeacherPlaceholderPage';
+import TeacherSchedulesPage from '@/pages/teacher/TeacherSchedulesPage';
+import TeacherTodayPage from '@/pages/teacher/TeacherTodayPage';
 
 function resolveActiveTab(pathname: string): TabKey {
   if (pathname.startsWith('/schedules')) return '/schedules';
@@ -34,8 +41,16 @@ function resolveActiveTab(pathname: string): TabKey {
   return '/today';
 }
 
+function resolveTeacherActiveTab(pathname: string): TeacherTabKey {
+  if (pathname.startsWith('/teacher/schedules')) return '/teacher/schedules';
+  if (pathname.startsWith('/teacher/homeworks')) return '/teacher/homeworks';
+  if (pathname.startsWith('/teacher/evaluations')) return '/teacher/evaluations';
+  if (pathname.startsWith('/teacher/account')) return '/teacher/account';
+  return '/teacher/today';
+}
+
 function AuthenticatedShell() {
-  const { initializing, isAuthenticated } = useAuth();
+  const { initializing, isAuthenticated, user } = useAuth();
   const { hasNewBadge, refreshBadge } = useAccountBadge();
   const location = useLocation();
   const navigate = useNavigate();
@@ -67,10 +82,67 @@ function AuthenticatedShell() {
   if (!isAuthenticated) {
     return (
       <LoginPage
-        onLoginSuccess={() => {
-          navigate('/today', { replace: true });
+        onLoginSuccess={(loggedInUser) => {
+          navigate(
+            loggedInUser.role === 'Teacher' ? '/teacher/today' : '/today',
+            { replace: true }
+          );
         }}
       />
+    );
+  }
+
+  const isTeacher = user?.role === 'Teacher';
+
+  if (isTeacher) {
+    const teacherActiveTab = resolveTeacherActiveTab(location.pathname);
+
+    return (
+      <div className="flex min-h-dvh w-full flex-col bg-mint-canvas text-ink">
+        <AppHeader />
+
+        <main className="flex-1 overflow-y-auto">
+          <Routes>
+            <Route path="/teacher/today" element={<TeacherTodayPage />} />
+            <Route
+              path="/teacher/schedules"
+              element={<TeacherSchedulesPage />}
+            />
+            <Route
+              path="/teacher/homeworks"
+              element={<TeacherPlaceholderPage section="homeworks" />}
+            />
+            <Route
+              path="/teacher/evaluations"
+              element={<TeacherPlaceholderPage section="evaluations" />}
+            />
+            <Route path="/teacher/account" element={<TeacherAccountPage />} />
+            <Route
+              path="/teacher/newsfeed"
+              element={<NewsfeedPage topBar="teacher" />}
+            />
+            <Route
+              path="/teacher/messages"
+              element={<TeacherPlaceholderPage section="messages" />}
+            />
+            <Route
+              path="/teacher/notifications"
+              element={<NotificationsPage topBar="teacher" />}
+            />
+            <Route
+              path="*"
+              element={<Navigate to="/teacher/today" replace />}
+            />
+          </Routes>
+        </main>
+
+        <TeacherBottomNavBar
+          activeTab={teacherActiveTab}
+          onSelectTab={(tab) => {
+            navigate(tab);
+          }}
+        />
+      </div>
     );
   }
 
@@ -82,54 +154,18 @@ function AuthenticatedShell() {
 
       <main className="flex-1 overflow-y-auto">
         <Routes>
-          <Route
-            path="/"
-            element={<TodayPage />}
-          />
-          <Route
-            path="/today"
-            element={<TodayPage />}
-          />
-          <Route
-            path="/schedules"
-            element={<SchedulesPage />}
-          />
-          <Route
-            path="/homeworks"
-            element={<HomeworksPage />}
-          />
-          <Route
-            path="/tuitions"
-            element={<TuitionsPage />}
-          />
-          <Route
-            path="/account"
-            element={<AccountPage />}
-          />
-          <Route
-            path="/evaluations"
-            element={<EvaluationsPage />}
-          />
-          <Route
-            path="/newsfeed"
-            element={<NewsfeedPage />}
-          />
-          <Route
-            path="/notifications"
-            element={<NotificationsPage />}
-          />
-          <Route
-            path="/courses"
-            element={<CoursesPage />}
-          />
-          <Route
-            path="/courses/:id"
-            element={<CourseDetailPage />}
-          />
-          <Route
-            path="/courses/:id/register"
-            element={<CourseRegisterPage />}
-          />
+          <Route path="/" element={<TodayPage />} />
+          <Route path="/today" element={<TodayPage />} />
+          <Route path="/schedules" element={<SchedulesPage />} />
+          <Route path="/homeworks" element={<HomeworksPage />} />
+          <Route path="/tuitions" element={<TuitionsPage />} />
+          <Route path="/account" element={<AccountPage />} />
+          <Route path="/evaluations" element={<EvaluationsPage />} />
+          <Route path="/newsfeed" element={<NewsfeedPage />} />
+          <Route path="/notifications" element={<NotificationsPage />} />
+          <Route path="/courses" element={<CoursesPage />} />
+          <Route path="/courses/:id" element={<CourseDetailPage />} />
+          <Route path="/courses/:id/register" element={<CourseRegisterPage />} />
           <Route path="*" element={<Navigate to="/today" replace />} />
         </Routes>
       </main>

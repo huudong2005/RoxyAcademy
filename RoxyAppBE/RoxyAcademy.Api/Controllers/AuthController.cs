@@ -30,7 +30,7 @@ public class AuthController(
     public async Task<ActionResult<LoginResponse>> Login(LoginRequest req)
     {
         var phone = req.PhoneNumber.Trim();
-        var user = await db.Users.FirstOrDefaultAsync(u => u.PhoneNumber == phone);
+        var user = await db.Users.Include(u => u.Branch).FirstOrDefaultAsync(u => u.PhoneNumber == phone);
 
         // Một thông báo chung cho mọi trường hợp sai, không tiết lộ số điện thoại có tồn tại hay không
         var fail = Unauthorized(new { message = "Sai số điện thoại hoặc mật khẩu." });
@@ -182,7 +182,7 @@ public class AuthController(
         }
 
         // 4. Tìm Users theo PhoneNumber đã chuẩn hóa
-        var user = await db.Users.FirstOrDefaultAsync(u => u.PhoneNumber == phone);
+        var user = await db.Users.Include(u => u.Branch).FirstOrDefaultAsync(u => u.PhoneNumber == phone);
         if (user is null)
         {
             return NotFound(new { message = "Số điện thoại chưa được đăng ký tại trung tâm, vui lòng liên hệ trung tâm." });
@@ -194,10 +194,10 @@ public class AuthController(
             return Unauthorized(new { message = "Sai số điện thoại hoặc mật khẩu." });
         }
 
-        // 6. Chỉ cho phép role Parent đăng nhập qua Zalo Mini App
-        if (user.Role != "Parent")
+        // 6. Chỉ cho phép role Parent và Teacher đăng nhập qua Zalo Mini App
+        if (user.Role is not ("Parent" or "Teacher"))
         {
-            return StatusCode(StatusCodes.Status403Forbidden, new { message = "Chỉ tài khoản Phụ huynh mới được đăng nhập qua Zalo Mini App." });
+            return StatusCode(StatusCodes.Status403Forbidden, new { message = "Zalo Mini App chỉ dành cho Phụ huynh và Giáo viên." });
         }
 
         // 7. Kiểm tra và liên kết ZaloId
@@ -229,7 +229,7 @@ public class AuthController(
     public async Task<ActionResult<UserInfo>> Me()
     {
         var id = int.Parse(User.FindFirstValue("sub")!);
-        var user = await db.Users.FindAsync(id);
+        var user = await db.Users.Include(u => u.Branch).FirstOrDefaultAsync(u => u.Id == id);
         if (user is null || !user.IsActive) return Unauthorized();
         return ToInfo(user);
     }
@@ -239,7 +239,7 @@ public class AuthController(
     public async Task<ActionResult<UserInfo>> UpdateMe(UpdateMeRequest req)
     {
         var id = int.Parse(User.FindFirstValue("sub")!);
-        var user = await db.Users.FindAsync(id);
+        var user = await db.Users.Include(u => u.Branch).FirstOrDefaultAsync(u => u.Id == id);
         if (user is null || !user.IsActive) return Unauthorized();
 
         var phone = req.PhoneNumber.Trim();
@@ -277,7 +277,7 @@ public class AuthController(
     }
 
     private static UserInfo ToInfo(AppUser u) =>
-        new(u.Id, u.FullName, u.Role, u.BranchId, u.PreferredLanguage, u.PhoneNumber, u.Email, u.AvatarUrl);
+        new(u.Id, u.FullName, u.Role, u.BranchId, u.PreferredLanguage, u.PhoneNumber, u.Email, u.AvatarUrl, u.Branch?.BranchName);
 
     private static bool HasZaloApiError(JsonElement root, out string errorCode)
     {

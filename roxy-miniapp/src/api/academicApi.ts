@@ -81,6 +81,30 @@ export async function fetchStudentSchedules(params: {
 }
 
 /**
+ * Lấy danh sách buổi dạy của giáo viên trong khoảng [fromDate, toDate] ('YYYY-MM-DD').
+ * Backend tự lọc theo giáo viên đang đăng nhập (dạy chính + dạy thay).
+ */
+export async function fetchTeacherSchedules(params: {
+  fromDate: string;
+  toDate: string;
+}): Promise<ScheduleDto[]> {
+  const res = await axiosClient.get('/Schedules', {
+    params: {
+      fromDate: params.fromDate,
+      toDate: params.toDate,
+    },
+  });
+  const list = unwrapArray<ScheduleDto>(res.data);
+  return list
+    .filter((s): s is ScheduleDto => Boolean(s))
+    .sort((a, b) => {
+      const dateCmp = (a.studyDate || '').localeCompare(b.studyDate || '');
+      if (dateCmp !== 0) return dateCmp;
+      return (a.startTime || '').localeCompare(b.startTime || '');
+    });
+}
+
+/**
  * Lấy trạng thái điểm danh của 1 học viên cho 1 buổi học cụ thể.
  * Chỉ gọi GET /Attendances?scheduleId=${scheduleId} khi buổi học có hasAttendance === true.
  */

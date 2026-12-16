@@ -7,7 +7,12 @@ import React, {
 } from 'react';
 import axiosClient, { setOnUnauthorizedHandler } from '@/api/axiosClient';
 import { parseUtcDate } from '@/types/academic';
-import type { StudentSummary, UserInfo } from '@/types/auth';
+import {
+  isMiniAppAllowedRole,
+  MINIAPP_ROLE_FORBIDDEN_MESSAGE,
+  type StudentSummary,
+  type UserInfo,
+} from '@/types/auth';
 import {
   clearAuthSession,
   loadAuthSession,
@@ -29,7 +34,7 @@ interface AuthContextValue {
     accessToken: string;
     expiresAt: string;
     user: UserInfo;
-  }) => Promise<void>;
+  }) => Promise<UserInfo>;
   updateUser: (nextUser: UserInfo) => Promise<void>;
   refreshProfileAndStudents: () => Promise<void>;
   logout: () => Promise<void>;
@@ -96,6 +101,13 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   const refreshProfileAndStudents = useCallback(async () => {
     const meRes = await axiosClient.get<UserInfo>('/Auth/me');
     const verifiedUser = meRes.data;
+    if (!isMiniAppAllowedRole(verifiedUser?.role)) {
+      await clearAuthSession();
+      setUser(null);
+      setStudents([]);
+      setActiveStudentId(null);
+      throw new Error(MINIAPP_ROLE_FORBIDDEN_MESSAGE);
+    }
     setUser(verifiedUser);
 
     const currentSession = await loadAuthSession();
@@ -107,7 +119,13 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       });
     }
 
-    await fetchStudentsList();
+    if (verifiedUser.role === 'Parent') {
+      await fetchStudentsList();
+    } else {
+      setStudents([]);
+      setActiveStudentId(null);
+      setStudentsLoading(false);
+    }
   }, [fetchStudentsList]);
 
   const logout = useCallback(async () => {
@@ -138,19 +156,32 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
           parsedExpiry !== null && parsedExpiry.getTime() > Date.now();
 
         if (session.accessToken && hasValidExpiry) {
-          if (session.user && !ignore) {
+          if (session.user && isMiniAppAllowedRole(session.user.role) && !ignore) {
             setUser(session.user);
           }
           try {
             const meRes = await axiosClient.get<UserInfo>('/Auth/me');
             if (!ignore) {
+              if (!isMiniAppAllowedRole(meRes.data?.role)) {
+                await clearAuthSession();
+                setUser(null);
+                setStudents([]);
+                setActiveStudentId(null);
+                return;
+              }
               setUser(meRes.data);
               await saveAuthSession({
                 accessToken: session.accessToken,
                 expiresAt: session.expiresAt!,
                 user: meRes.data,
               });
-              await fetchStudentsList();
+              if (meRes.data.role === 'Parent') {
+                await fetchStudentsList();
+              } else {
+                setStudents([]);
+                setActiveStudentId(null);
+                setStudentsLoading(false);
+              }
             }
           } catch {
             if (!ignore) {
@@ -187,23 +218,50 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       accessToken: string;
       expiresAt: string;
       user: UserInfo;
-    }) => {
+    }): Promise<UserInfo> => {
+      if (!isMiniAppAllowedRole(payload.user?.role)) {
+        await clearAuthSession();
+        setUser(null);
+        setStudents([]);
+        setActiveStudentId(null);
+        throw new Error(MINIAPP_ROLE_FORBIDDEN_MESSAGE);
+      }
+
       await saveAuthSession(payload);
-      setUser(payload.user);
+      let effectiveUser = payload.user;
       try {
         const meRes = await axiosClient.get<UserInfo>('/Auth/me');
         if (meRes.data) {
-          setUser(meRes.data);
+          if (!isMiniAppAllowedRole(meRes.data.role)) {
+            await clearAuthSession();
+            setUser(null);
+            setStudents([]);
+            setActiveStudentId(null);
+            throw new Error(MINIAPP_ROLE_FORBIDDEN_MESSAGE);
+          }
+          effectiveUser = meRes.data;
           await saveAuthSession({
             accessToken: payload.accessToken,
             expiresAt: payload.expiresAt,
-            user: meRes.data,
+            user: effectiveUser,
           });
         }
-      } catch {
+      } catch (err: any) {
+        if (err?.message === MINIAPP_ROLE_FORBIDDEN_MESSAGE) {
+          throw err;
+        }
         // Keep user from login response if /Auth/me fails transiently
       }
-      await fetchStudentsList();
+
+      setUser(effectiveUser);
+      if (effectiveUser.role === 'Parent') {
+        await fetchStudentsList();
+      } else {
+        setStudents([]);
+        setActiveStudentId(null);
+        setStudentsLoading(false);
+      }
+      return effectiveUser;
     },
     [fetchStudentsList]
   );

@@ -28,7 +28,8 @@ public record UserInfo(
     string PreferredLanguage,
     string PhoneNumber,
     string? Email,
-    string? AvatarUrl
+    string? AvatarUrl,
+    string? BranchName = null
 );
 
 public record LoginResponse(string AccessToken, DateTime ExpiresAt, UserInfo User);
