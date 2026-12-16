@@ -122,7 +122,7 @@ export default function AdminLayout() {
   };
 
   const navItemClass = ({ isActive }) =>
-    `flex items-center gap-3 px-3.5 py-2.5 rounded-xl text-sm transition-[background-color,color,opacity,transform] duration-150 ease-out active:scale-[0.98] ${
+    `flex items-center gap-2.5 min-h-[34px] px-3 py-1.5 rounded-xl text-[13.5px] leading-snug transition-[background-color,color,opacity,transform] duration-150 ease-out active:scale-[0.98] ${
       isActive
         ? 'bg-white/[0.14] text-gold font-semibold'
         : 'text-white/65 font-medium hover:bg-white/[0.08] hover:text-white'
@@ -131,144 +131,100 @@ export default function AdminLayout() {
   const isStaff = user.role === 'SuperAdmin' || user.role === 'BranchManager';
   const isSuperAdmin = user.role === 'SuperAdmin';
   const isParent = user.role === 'Parent';
-  const isStudent = user.role === 'Student';
   const isTeacher = user.role === 'Teacher';
+
+  const navGroups = [
+    {
+      title: 'HẰNG NGÀY',
+      items: [
+        { to: '/', end: true, icon: '📊', label: 'Tổng quan', visible: true },
+        { to: '/course-registrations', icon: '📩', label: 'Đăng ký khóa học', visible: isStaff },
+        { to: '/schedules', icon: '📅', label: 'Lịch học', visible: true },
+        { to: '/attendance', icon: '📋', label: 'Điểm danh', visible: true },
+        { to: '/homeworks', icon: '📚', label: 'Bài tập', visible: true },
+        { to: '/students', icon: '🎓', label: 'Hồ sơ học viên', visible: true },
+        { to: '/classes', icon: '🏫', label: 'Lớp học', visible: true },
+      ],
+    },
+    {
+      title: 'THƯỜNG XUYÊN',
+      items: [
+        { to: '/evaluations', icon: '🌟', label: 'Tổng sao học viên', visible: isStaff || isTeacher },
+        { to: '/grades', icon: '💯', label: 'Điểm kiểm tra', visible: true },
+        { to: '/leave-requests', icon: '📝', label: 'Xin nghỉ phép', visible: true },
+        { to: '/teacher-attendances', icon: '🕒', label: 'Chấm Công', visible: isStaff },
+        { to: '/messages', icon: '💬', label: 'Tin nhắn', visible: true },
+        { to: '/newsfeed', icon: '📰', label: 'Bảng tin', visible: true },
+        { to: '/tuitions', icon: '💰', label: 'Học phí', visible: !isTeacher },
+        {
+          to: '/payments',
+          icon: '💳',
+          label: isParent ? 'Lịch sử thanh toán' : 'Thanh toán',
+          visible: !isTeacher && (isStaff || isParent),
+        },
+        { to: '/teachers', icon: '👥', label: 'Quản lý Nhân sự', visible: isStaff },
+      ],
+    },
+    {
+      title: 'THIẾT LẬP',
+      items: [
+        { to: '/courses', icon: '📖', label: 'Khóa học', visible: isStaff },
+        { to: '/holidays', icon: '🏖️', label: 'Ngày nghỉ lễ', visible: isStaff },
+        { to: '/branches', icon: '🏢', label: 'Quản lý chi nhánh', visible: isSuperAdmin },
+        {
+          key: 'zalo-mini-app',
+          staticBadge: 'Giai đoạn 2',
+          icon: '📱',
+          label: 'Zalo Mini App',
+          visible: true,
+        },
+      ],
+    },
+  ]
+    .map((group) => ({
+      ...group,
+      items: group.items.filter((item) => item.visible),
+    }))
+    .filter((group) => group.items.length > 0);
 
   const renderNavLinks = (onItemClick) => (
     <>
-      <div className="px-3 pb-2 text-[11px] font-semibold uppercase tracking-wider text-white/50">
-        Nghiệp vụ đào tạo
-      </div>
-      <NavLink to="/" end className={navItemClass} onClick={onItemClick}>
-        <span className="text-base">📊</span>
-        <span>Tổng quan</span>
-      </NavLink>
-      {isStaff && (
-        <NavLink to="/courses" className={navItemClass} onClick={onItemClick}>
-          <span className="text-base">📖</span>
-          <span>Khóa học</span>
-        </NavLink>
-      )}
-      {isStaff && (
-        <NavLink to="/course-registrations" className={navItemClass} onClick={onItemClick}>
-          <span className="text-base">📩</span>
-          <span>Đăng ký khóa học</span>
-        </NavLink>
-      )}
-      <NavLink to="/students" className={navItemClass} onClick={onItemClick}>
-        <span className="text-base">🎓</span>
-        <span>Hồ sơ học viên</span>
-      </NavLink>
-      <NavLink to="/classes" className={navItemClass} onClick={onItemClick}>
-        <span className="text-base">🏫</span>
-        <span>Lớp học</span>
-      </NavLink>
-      <NavLink to="/schedules" className={navItemClass} onClick={onItemClick}>
-        <span className="text-base">📅</span>
-        <span>Lịch học</span>
-      </NavLink>
-      {isStaff && (
-        <NavLink to="/holidays" className={navItemClass} onClick={onItemClick}>
-          <span className="text-base">🏖️</span>
-          <span>Ngày nghỉ lễ</span>
-        </NavLink>
-      )}
-      <NavLink to="/attendance" className={navItemClass} onClick={onItemClick}>
-        <span className="text-base">📋</span>
-        <span>Điểm danh</span>
-      </NavLink>
-      <NavLink to="/homeworks" className={navItemClass} onClick={onItemClick}>
-        <span className="text-base">📚</span>
-        <span>Bài tập</span>
-      </NavLink>
-      <NavLink to="/grades" className={navItemClass} onClick={onItemClick}>
-        <span className="text-base">💯</span>
-        <span>Điểm kiểm tra</span>
-      </NavLink>
-      {(isStaff || isTeacher) && (
-        <NavLink to="/evaluations" className={navItemClass} onClick={onItemClick}>
-          <span className="text-base">🌟</span>
-          <span>Tổng sao học viên</span>
-        </NavLink>
-      )}
-      {isStaff && (
-        <NavLink to="/teacher-attendances" className={navItemClass} onClick={onItemClick}>
-          <span className="text-base">🕒</span>
-          <span>Chấm Công</span>
-        </NavLink>
-      )}
-      <NavLink to="/leave-requests" className={navItemClass} onClick={onItemClick}>
-        <span className="text-base">📝</span>
-        <span>Xin nghỉ phép</span>
-      </NavLink>
-
-      {/* GIAO TIẾP & BẢNG TIN: HIỂN THỊ CHO TẤT CẢ VAI TRÒ ĐÃ ĐĂNG NHẬP */}
-      <div className="pt-4 px-3 pb-2 text-[11px] font-semibold uppercase tracking-wider text-white/50">
-        Giao tiếp &amp; Bảng tin
-      </div>
-      <NavLink to="/messages" className={navItemClass} onClick={onItemClick}>
-        <span className="text-base">💬</span>
-        <span>Tin nhắn</span>
-      </NavLink>
-      <NavLink to="/newsfeed" className={navItemClass} onClick={onItemClick}>
-        <span className="text-base">📰</span>
-        <span>Bảng tin</span>
-      </NavLink>
-
-      {/* PHÂN HỆ NHÂN SỰ: CHỈ HIỂN THỊ CHO SUPERADMIN VÀ BRANCHMANAGER (ẨN HOÀN TOÀN VỚI TEACHER) */}
-      {isStaff && (
-        <>
-          <div className="pt-4 px-3 pb-2 text-[11px] font-semibold uppercase tracking-wider text-white/50">
-            Quản lý nhân sự
+      {navGroups.map((group, groupIdx) => (
+        <div key={group.title} className={groupIdx > 0 ? 'pt-2.5' : ''}>
+          <div className="px-3 pb-1 text-[10.5px] font-semibold uppercase tracking-wider text-white/50">
+            {group.title}
           </div>
-          <NavLink to="/teachers" className={navItemClass} onClick={onItemClick}>
-            <span className="text-base">👥</span>
-            <span>Quản lý Nhân sự</span>
-          </NavLink>
-        </>
-      )}
-
-      {/* PHÂN HỆ TÀI CHÍNH: HIỂN THỊ CHO STAFF VÀ PHỤ HUYNH / HỌC VIÊN (ẨN HOÀN TOÀN VỚI TEACHER) */}
-      {!isTeacher && (
-        <>
-          <div className="pt-4 px-3 pb-2 text-[11px] font-semibold uppercase tracking-wider text-white/50">
-            {isParent || isStudent ? 'Học phí & Thanh toán' : 'Tài chính & Sổ quỹ'}
+          <div className="space-y-0.5">
+            {group.items.map((item) =>
+              item.staticBadge ? (
+                <div
+                  key={item.key || item.label}
+                  className="flex items-center justify-between min-h-[32px] px-3 py-1 text-xs font-medium text-white/50"
+                >
+                  <span className="flex items-center gap-2.5">
+                    <span className="text-[15px]">{item.icon}</span>
+                    <span>{item.label}</span>
+                  </span>
+                  <span className="rounded-full bg-white/10 px-2 py-0.5 text-[10px] text-white/75">
+                    {item.staticBadge}
+                  </span>
+                </div>
+              ) : (
+                <NavLink
+                  key={item.to}
+                  to={item.to}
+                  end={item.end}
+                  className={navItemClass}
+                  onClick={onItemClick}
+                >
+                  <span className="text-[15px]">{item.icon}</span>
+                  <span>{item.label}</span>
+                </NavLink>
+              )
+            )}
           </div>
-          <NavLink to="/tuitions" className={navItemClass} onClick={onItemClick}>
-            <span className="text-base">💰</span>
-            <span>Học phí</span>
-          </NavLink>
-          {(isStaff || isParent) && (
-            <NavLink to="/payments" className={navItemClass} onClick={onItemClick}>
-              <span className="text-base">💳</span>
-              <span>{isParent ? 'Lịch sử thanh toán' : 'Thanh toán'}</span>
-            </NavLink>
-          )}
-        </>
-      )}
-
-      {/* PHÂN HỆ HỆ THỐNG: CHỈ HIỂN THỊ CHO SUPERADMIN */}
-      {isSuperAdmin && (
-        <>
-          <div className="pt-4 px-3 pb-2 text-[11px] font-semibold uppercase tracking-wider text-white/50">
-            Hệ thống &amp; Thiết lập
-          </div>
-          <NavLink to="/branches" className={navItemClass} onClick={onItemClick}>
-            <span className="text-base">🏢</span>
-            <span>Quản lý chi nhánh</span>
-          </NavLink>
-        </>
-      )}
-
-      <div className="pt-5 px-3 pb-2 text-[11px] font-semibold uppercase tracking-wider text-white/50">
-        Phân hệ sắp tới
-      </div>
-      <div className="flex items-center justify-between px-3.5 py-2 text-xs font-medium text-white/50">
-        <span className="flex items-center gap-2">
-          <span>📱</span> Zalo Mini App
-        </span>
-        <span className="rounded-full bg-white/10 px-2 py-0.5 text-[10px] text-white/75">Giai đoạn 2</span>
-      </div>
+        </div>
+      ))}
     </>
   );
 
@@ -277,21 +233,21 @@ export default function AdminLayout() {
       {/* SIDEBAR CỐ ĐỊNH TRÊN DESKTOP (>= 768px) */}
       <aside className="hidden md:flex w-64 flex-col bg-teal text-white/80 shadow-card">
         {/* Brand Logo Header */}
-        <div className="flex h-16 items-center gap-3 border-b border-white/10 px-6">
-          <img src={logo} alt="Roxy Academy" className="h-9 w-auto shrink-0" />
+        <div className="flex h-14 items-center gap-3 border-b border-white/10 px-5 shrink-0">
+          <img src={logo} alt="Roxy Academy" className="h-8 w-auto shrink-0" />
           <div>
-            <h1 className="text-base font-bold leading-tight text-white">Roxy Academy</h1>
+            <h1 className="text-sm font-bold leading-tight text-white">Roxy Academy</h1>
             <p className="text-[11px] text-white/60">Quản trị học tập</p>
           </div>
         </div>
 
         {/* Navigation items */}
-        <nav className="flex-1 space-y-1 p-4 overflow-y-auto">
+        <nav className="flex-1 px-3 py-2.5 overflow-y-auto">
           {renderNavLinks()}
         </nav>
 
         {/* Footer Sidebar */}
-        <div className="border-t border-white/10 p-4 space-y-2">
+        <div className="border-t border-white/10 p-3 space-y-1.5 shrink-0">
           <button
             type="button"
             onClick={() => setProfileModalOpen(true)}
@@ -346,11 +302,11 @@ export default function AdminLayout() {
               </button>
             </div>
 
-            <nav className="flex-1 space-y-1 p-4 overflow-y-auto">
+            <nav className="flex-1 px-3 py-2.5 overflow-y-auto">
               {renderNavLinks(() => setMobileMenuOpen(false))}
             </nav>
 
-            <div className="border-t border-white/10 p-4 space-y-2">
+            <div className="border-t border-white/10 p-3 space-y-1.5">
               <button
                 type="button"
                 onClick={() => {
