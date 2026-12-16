@@ -5,9 +5,11 @@ import {
   type AttendanceDto,
   type BranchDto,
   type BulkAttendancePayload,
+  type BulkSessionEvaluationPayload,
+  type BulkSessionEvaluationResponse,
   type ChangePasswordPayload,
   type ClassDto,
-  type ClassStudentEvaluationDto,
+  type ClassMonthlyStarsResponse,
   type CourseDto,
   type CourseRegistrationDto,
   type CreateCourseRegistrationPayload,
@@ -15,7 +17,6 @@ import {
   type CreateHomeworkResponse,
   type CreateLeaveRequestPayload,
   type CreateTeacherLeaveRequestPayload,
-  type EvaluationDto,
   type GradeDto,
   type HomeworkDto,
   type HomeworkSubmissionDto,
@@ -32,14 +33,15 @@ import {
   type ScheduleWithAttendance,
   type SendMessagePayload,
   type SendMessageResponse,
+  type SessionEvaluationItemDto,
   type StudentClassDto,
+  type StudentMonthlyStarsResponse,
   type SubmitHomeworkPayload,
   type SubmitHomeworkResponse,
   type SubmitPaymentPayload,
   type SubmitPaymentResponse,
   type TuitionDto,
   type UpdateMePayload,
-  type UpsertEvaluationPayload,
 } from '@/types/academic';
 import type { UserInfo } from '@/types/auth';
 
@@ -358,21 +360,6 @@ export async function fetchStudentGrades(
       }
       return compareUtcDateDesc(a.createdAt, b.createdAt);
     });
-}
-
-/**
- * Lấy danh sách đánh giá hàng tháng của học viên theo năm:
- * GET /evaluations/student/{studentId}?year=.
- * Giữ nguyên thứ tự từ API (mới nhất lên đầu).
- */
-export async function fetchStudentEvaluations(
-  studentId: number,
-  year: number
-): Promise<EvaluationDto[]> {
-  const res = await axiosClient.get(`/evaluations/student/${studentId}`, {
-    params: { year },
-  });
-  return unwrapArray<EvaluationDto>(res.data);
 }
 
 // ==================== HỌC PHÍ & BÁO THANH TOÁN ====================
@@ -714,43 +701,83 @@ export async function createHomework(
   return res.data;
 }
 
-// ==================== GIÁO VIÊN: ĐÁNH GIÁ, TIN NHẮN, XIN NGHỈ PHÉP ====================
+// ==================== ĐÁNH GIÁ SAO TỪNG BUỔI ====================
 
 /**
- * Lấy danh sách học viên Active của lớp kèm đánh giá tháng:
- * GET /Evaluations/class/{classId}?year={year}&month={month}.
+ * Lấy danh sách đánh giá sao đã chấm của 1 buổi học:
+ * GET /session-evaluations/schedule/{scheduleId}.
  */
-export async function fetchClassEvaluations(
+export async function fetchScheduleSessionEvaluations(
+  scheduleId: number
+): Promise<SessionEvaluationItemDto[]> {
+  const res = await axiosClient.get(`/session-evaluations/schedule/${scheduleId}`);
+  return unwrapArray<SessionEvaluationItemDto>(res.data);
+}
+
+/**
+ * Lưu đánh giá sao hàng loạt cho 1 buổi học: POST /session-evaluations/bulk.
+ * stars = null sẽ xóa đánh giá sao của học viên trong buổi đó.
+ */
+export async function bulkSaveSessionEvaluations(
+  payload: BulkSessionEvaluationPayload
+): Promise<BulkSessionEvaluationResponse> {
+  const res = await axiosClient.post<BulkSessionEvaluationResponse>(
+    '/session-evaluations/bulk',
+    {
+      scheduleId: payload.scheduleId,
+      items: payload.items.map((item) => ({
+        studentId: item.studentId,
+        stars: item.stars,
+        comment: item.stars != null && item.comment?.trim() ? item.comment.trim() : null,
+      })),
+    }
+  );
+  return res.data;
+}
+
+/**
+ * Lấy tổng sao theo tháng của tất cả học viên trong 1 lớp:
+ * GET /session-evaluations/class/{classId}/monthly?year=&month=.
+ */
+export async function fetchClassMonthlyStars(
   classId: number,
   year: number,
   month: number
-): Promise<ClassStudentEvaluationDto[]> {
-  const res = await axiosClient.get(`/Evaluations/class/${classId}`, {
-    params: { year, month },
-  });
-  return unwrapArray<ClassStudentEvaluationDto>(res.data);
+): Promise<ClassMonthlyStarsResponse> {
+  const res = await axiosClient.get<ClassMonthlyStarsResponse>(
+    `/session-evaluations/class/${classId}/monthly`,
+    {
+      params: { year, month },
+    }
+  );
+  return {
+    ...res.data,
+    students: Array.isArray(res.data?.students) ? res.data.students : [],
+  };
 }
 
 /**
- * Lưu nháp hoặc gửi đánh giá tháng cho học viên: POST /Evaluations.
+ * Lấy chi tiết đánh giá sao theo tháng của 1 học viên:
+ * GET /session-evaluations/student/{studentId}?year=&month=.
  */
-export async function upsertEvaluation(
-  payload: UpsertEvaluationPayload
-): Promise<EvaluationDto> {
-  const res = await axiosClient.post<EvaluationDto>('/Evaluations', {
-    studentClassId: payload.studentClassId,
-    year: payload.year,
-    month: payload.month,
-    achievements: payload.achievements?.trim()
-      ? payload.achievements.trim()
-      : null,
-    improvements: payload.improvements?.trim()
-      ? payload.improvements.trim()
-      : null,
-    submit: payload.submit,
-  });
-  return res.data;
+export async function fetchStudentMonthlyStars(
+  studentId: number,
+  year: number,
+  month: number
+): Promise<StudentMonthlyStarsResponse> {
+  const res = await axiosClient.get<StudentMonthlyStarsResponse>(
+    `/session-evaluations/student/${studentId}`,
+    {
+      params: { year, month },
+    }
+  );
+  return {
+    ...res.data,
+    sessions: Array.isArray(res.data?.sessions) ? res.data.sessions : [],
+  };
 }
+
+// ==================== GIÁO VIÊN: TIN NHẮN & XIN NGHỈ PHÉP ====================
 
 /**
  * Lấy danh sách tin nhắn theo loại: GET /Messages?type=inbox|outbox|class.

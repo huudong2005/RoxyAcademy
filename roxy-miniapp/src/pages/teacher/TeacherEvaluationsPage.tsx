@@ -1,31 +1,30 @@
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import {
-  fetchClassEvaluations,
+  fetchClassMonthlyStars,
+  fetchStudentMonthlyStars,
   fetchTeacherClasses,
-  upsertEvaluation,
 } from '@/api/academicApi';
 import {
   AlertTriangleOutlineIcon,
   AwardOutlineIcon,
-  CheckOutlineIcon,
+  CalendarOutlineIcon,
   ChevronLeftOutlineIcon,
   ChevronRightOutlineIcon,
+  ClockOutlineIcon,
   RefreshOutlineIcon,
+  StarIcon,
   UserOutlineIcon,
 } from '@/components/icons';
+import { Badge, Card, SecondaryButton } from '@/components/ui';
 import {
-  Badge,
-  Card,
-  PrimaryButton,
-  SecondaryButton,
-} from '@/components/ui';
-import {
-  formatDateTimeLocalVn,
+  formatDateDdMmYyyy,
+  formatTimeRange,
   type ClassDto,
-  type ClassStudentEvaluationDto,
+  type ClassStudentMonthlyStarsDto,
+  type StudentMonthlyStarsResponse,
 } from '@/types/academic';
 
-const MAX_EVAL_LEN = 2000;
+const STAR_VALUES = [1, 2, 3, 4, 5] as const;
 
 function getCurrentVnYearMonth(): { year: number; month: number } {
   const now = new Date();
@@ -34,8 +33,10 @@ function getCurrentVnYearMonth(): { year: number; month: number } {
     year: 'numeric',
     month: '2-digit',
   }).formatToParts(now);
-  const year = Number(parts.find((p) => p.type === 'year')?.value) || now.getFullYear();
-  const month = Number(parts.find((p) => p.type === 'month')?.value) || now.getMonth() + 1;
+  const year =
+    Number(parts.find((p) => p.type === 'year')?.value) || now.getFullYear();
+  const month =
+    Number(parts.find((p) => p.type === 'month')?.value) || now.getMonth() + 1;
   return { year, month };
 }
 
@@ -44,27 +45,15 @@ function extractApiErrorMessage(err: any, fallback: string): string {
   if (typeof data?.message === 'string' && data.message.trim()) {
     return data.message.trim();
   }
-  if (data?.errors && typeof data.errors === 'object') {
-    const firstKey = Object.keys(data.errors)[0];
-    const firstVal = firstKey ? data.errors[firstKey] : null;
-    if (Array.isArray(firstVal) && typeof firstVal[0] === 'string') {
-      return firstVal[0];
-    }
-  }
   if (typeof err?.message === 'string' && err.message.trim()) {
     return err.message.trim();
   }
   return fallback;
 }
 
-function getEvalStatusMeta(item: ClassStudentEvaluationDto) {
-  if (!item.evaluation) {
-    return { label: 'Chưa viết', variant: 'neutral' as const };
-  }
-  if (item.evaluation.status === 'Submitted') {
-    return { label: 'Đã gửi', variant: 'emerald' as const };
-  }
-  return { label: 'Nháp', variant: 'amber' as const };
+function formatAverage(val?: number | null): string {
+  const num = typeof val === 'number' && Number.isFinite(val) ? val : 0;
+  return num.toFixed(1);
 }
 
 export default function TeacherEvaluationsPage() {
@@ -77,23 +66,17 @@ export default function TeacherEvaluationsPage() {
   const [classesError, setClassesError] = useState<string | null>(null);
   const [selectedClassId, setSelectedClassId] = useState<number | null>(null);
 
-  const [items, setItems] = useState<ClassStudentEvaluationDto[]>([]);
+  const [students, setStudents] = useState<ClassStudentMonthlyStarsDto[]>([]);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
-  // Chi tiết đánh giá học viên đang mở
-  const [activeItem, setActiveItem] =
-    useState<ClassStudentEvaluationDto | null>(null);
-  const [achievements, setAchievements] = useState('');
-  const [improvements, setImprovements] = useState('');
-  const [savingMode, setSavingMode] = useState<'draft' | 'submit' | null>(null);
-  const [formError, setFormError] = useState<string | null>(null);
-  const [formSuccess, setFormSuccess] = useState<string | null>(null);
-  const [confirmSubmitOpen, setConfirmSubmitOpen] = useState(false);
-
-  const isAtCurrentMonth =
-    year > currentVn.year ||
-    (year === currentVn.year && month >= currentVn.month);
+  // Chi tiết 1 học viên trong tháng
+  const [selectedStudent, setSelectedStudent] =
+    useState<ClassStudentMonthlyStarsDto | null>(null);
+  const [studentDetail, setStudentDetail] =
+    useState<StudentMonthlyStarsResponse | null>(null);
+  const [detailLoading, setDetailLoading] = useState(false);
+  const [detailError, setDetailError] = useState<string | null>(null);
 
   const loadClasses = useCallback(async () => {
     setClassesLoading(true);
@@ -118,19 +101,29 @@ export default function TeacherEvaluationsPage() {
     loadClasses();
   }, [loadClasses]);
 
-  const loadEvaluations = useCallback(async () => {
+  const loadClassMonthlyStars = useCallback(async () => {
     if (!selectedClassId) {
-      setItems([]);
+      setStudents([]);
       return;
     }
     setLoading(true);
     setError(null);
     try {
-      const list = await fetchClassEvaluations(selectedClassId, year, month);
-      setItems(list);
+      const data = await fetchClassMonthlyStars(selectedClassId, year, month);
+      const sorted = [...data.students].sort((a, b) => {
+        if (b.totalStars !== a.totalStars) return b.totalStars - a.totalStars;
+        if (b.averageStars !== a.averageStars) {
+          return b.averageStars - a.averageStars;
+        }
+        return (a.studentName || '').localeCompare(b.studentName || '', 'vi');
+      });
+      setStudents(sorted);
     } catch (err: any) {
       setError(
-        extractApiErrorMessage(err, 'Không thể tải danh sách đánh giá tháng.')
+        extractApiErrorMessage(
+          err,
+          'Không thể tải bảng tổng sao học viên của lớp.'
+        )
       );
     } finally {
       setLoading(false);
@@ -139,9 +132,36 @@ export default function TeacherEvaluationsPage() {
 
   useEffect(() => {
     if (selectedClassId) {
-      loadEvaluations();
+      loadClassMonthlyStars();
     }
-  }, [selectedClassId, loadEvaluations]);
+  }, [selectedClassId, loadClassMonthlyStars]);
+
+  const loadStudentDetail = useCallback(
+    async (stu: ClassStudentMonthlyStarsDto) => {
+      setDetailLoading(true);
+      setDetailError(null);
+      try {
+        const data = await fetchStudentMonthlyStars(stu.studentId, year, month);
+        setStudentDetail(data);
+      } catch (err: any) {
+        setDetailError(
+          extractApiErrorMessage(
+            err,
+            'Không thể tải chi tiết sao từng buổi của học viên.'
+          )
+        );
+      } finally {
+        setDetailLoading(false);
+      }
+    },
+    [year, month]
+  );
+
+  useEffect(() => {
+    if (selectedStudent) {
+      loadStudentDetail(selectedStudent);
+    }
+  }, [selectedStudent, loadStudentDetail]);
 
   const handlePrevMonth = () => {
     if (month === 1) {
@@ -153,7 +173,6 @@ export default function TeacherEvaluationsPage() {
   };
 
   const handleNextMonth = () => {
-    if (isAtCurrentMonth) return;
     if (month === 12) {
       setYear((y) => y + 1);
       setMonth(1);
@@ -162,118 +181,49 @@ export default function TeacherEvaluationsPage() {
     }
   };
 
-  const openStudentForm = (item: ClassStudentEvaluationDto) => {
-    setActiveItem(item);
-    setAchievements(item.evaluation?.achievements || '');
-    setImprovements(item.evaluation?.improvements || '');
-    setFormError(null);
-    setFormSuccess(null);
-    setConfirmSubmitOpen(false);
-  };
-
-  const closeStudentForm = () => {
-    setActiveItem(null);
-    setFormError(null);
-    setFormSuccess(null);
-    setConfirmSubmitOpen(false);
-  };
-
-  const handleSaveEvaluation = async (submit: boolean) => {
-    if (!activeItem) return;
-    setFormError(null);
-    setFormSuccess(null);
-
-    const trimmedAch = achievements.trim();
-    const trimmedImp = improvements.trim();
-
-    if (submit && !trimmedAch && !trimmedImp) {
-      setFormError(
-        'Vui lòng nhập ít nhất Thành tựu hoặc Cần cải thiện trước khi gửi đánh giá.'
-      );
-      setConfirmSubmitOpen(false);
-      return;
-    }
-
-    setSavingMode(submit ? 'submit' : 'draft');
-    try {
-      const updatedEval = await upsertEvaluation({
-        studentClassId: activeItem.studentClassId,
-        year,
-        month,
-        achievements: trimmedAch || null,
-        improvements: trimmedImp || null,
-        submit,
-      });
-
-      const updatedItem: ClassStudentEvaluationDto = {
-        ...activeItem,
-        evaluation: updatedEval,
-      };
-      setActiveItem(updatedItem);
-      setItems((prev) =>
-        prev.map((it) =>
-          it.studentClassId === activeItem.studentClassId ? updatedItem : it
-        )
-      );
-      setConfirmSubmitOpen(false);
-      setFormSuccess(
-        submit
-          ? 'Đã gửi đánh giá thành công! Phụ huynh đã có thể xem nhận xét này.'
-          : 'Đã lưu nháp đánh giá thành công.'
-      );
-    } catch (err: any) {
-      setConfirmSubmitOpen(false);
-      setFormError(
-        extractApiErrorMessage(
-          err,
-          submit
-            ? 'Không thể gửi đánh giá. Vui lòng thử lại.'
-            : 'Không thể lưu nháp đánh giá. Vui lòng thử lại.'
-        )
-      );
-    } finally {
-      setSavingMode(null);
-    }
-  };
-
-  const handleRequestSubmit = () => {
-    setFormError(null);
-    setFormSuccess(null);
-    if (!achievements.trim() && !improvements.trim()) {
-      setFormError(
-        'Vui lòng nhập ít nhất Thành tựu hoặc Cần cải thiện trước khi gửi đánh giá.'
-      );
-      return;
-    }
-    setConfirmSubmitOpen(true);
-  };
-
   const selectedClass = classes.find((c) => c.id === selectedClassId) || null;
+  const monthLabel = `${String(month).padStart(2, '0')}/${year}`;
 
-  // ==================== CHẾ ĐỘ CHI TIẾT / FORM ĐÁNH GIÁ ====================
-  if (activeItem) {
-    const isSubmitted = activeItem.evaluation?.status === 'Submitted';
-    const statusMeta = getEvalStatusMeta(activeItem);
-
+  // ==================== CHI TIẾT SAO TỪNG BUỔI CỦA 1 HỌC VIÊN ====================
+  if (selectedStudent) {
+    const sessions = studentDetail?.sessions || [];
     return (
       <div className="tab-content mx-auto flex w-full max-w-lg flex-col gap-4 px-4 pb-28 pt-4">
-        <button
-          type="button"
-          onClick={closeStudentForm}
-          className="inline-flex w-fit items-center gap-1.5 text-xs font-semibold text-teal hover:underline cursor-pointer"
-        >
-          <ChevronLeftOutlineIcon className="h-4 w-4" />
-          <span>Quay lại danh sách lớp</span>
-        </button>
+        <div className="flex items-center justify-between gap-2">
+          <button
+            type="button"
+            onClick={() => {
+              setSelectedStudent(null);
+              setStudentDetail(null);
+              setDetailError(null);
+            }}
+            className="inline-flex items-center gap-1.5 text-xs font-semibold text-teal hover:underline cursor-pointer"
+          >
+            <ChevronLeftOutlineIcon className="h-4 w-4" />
+            <span>Quay lại bảng tổng sao</span>
+          </button>
 
-        <Card large className="p-5 space-y-2">
-          <div className="flex items-start justify-between gap-2">
+          <button
+            type="button"
+            onClick={() => loadStudentDetail(selectedStudent)}
+            disabled={detailLoading}
+            className="inline-flex items-center gap-1 text-xs font-semibold text-teal hover:underline disabled:opacity-60 cursor-pointer"
+          >
+            <RefreshOutlineIcon
+              className={`h-3.5 w-3.5 ${detailLoading ? 'animate-spin' : ''}`}
+            />
+            Làm mới
+          </button>
+        </div>
+
+        <Card large className="p-5 space-y-4">
+          <div className="flex items-start justify-between gap-3">
             <div className="min-w-0">
               <p className="text-[11px] font-semibold uppercase tracking-[0.12em] text-ink-muted">
-                ĐÁNH GIÁ THÁNG {String(month).padStart(2, '0')}/{year}
+                CHI TIẾT SAO THÁNG {monthLabel}
               </p>
-              <h2 className="mt-1 text-lg font-bold text-ink">
-                {activeItem.studentName}
+              <h2 className="mt-1 text-lg font-bold text-ink truncate">
+                {selectedStudent.studentName}
               </h2>
               {selectedClass && (
                 <p className="mt-0.5 text-xs text-ink-secondary">
@@ -281,206 +231,144 @@ export default function TeacherEvaluationsPage() {
                 </p>
               )}
             </div>
-            <Badge variant={statusMeta.variant} className="shrink-0">
-              {statusMeta.label}
-            </Badge>
+            <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full border border-gold/40 bg-gold-soft text-[#D9A441]">
+              <StarIcon filled className="h-5 w-5" />
+            </div>
           </div>
-          {activeItem.evaluation?.updatedAt && (
-            <p className="text-[11px] text-ink-muted">
-              Cập nhật lúc: {formatDateTimeLocalVn(activeItem.evaluation.updatedAt)}
-            </p>
-          )}
+
+          {/* 3 chỉ số tổng kết tháng */}
+          <div className="grid grid-cols-3 gap-2.5">
+            <div className="rounded-card border border-gold/40 bg-gold-soft/50 p-3 text-center">
+              <p className="text-[11px] font-medium text-teal">Tổng sao</p>
+              <p className="mt-1 text-base font-bold text-teal tabular-nums">
+                {studentDetail?.totalStars ?? selectedStudent.totalStars}
+              </p>
+            </div>
+            <div className="rounded-card border border-line/80 bg-surface-subtle p-3 text-center">
+              <p className="text-[11px] font-medium text-ink-muted">Số buổi</p>
+              <p className="mt-1 text-base font-bold text-ink tabular-nums">
+                {studentDetail?.evaluatedSessions ??
+                  selectedStudent.evaluatedSessions}
+              </p>
+            </div>
+            <div className="rounded-card border border-line/80 bg-surface-subtle p-3 text-center">
+              <p className="text-[11px] font-medium text-ink-muted">Trung bình</p>
+              <p className="mt-1 text-base font-bold text-ink tabular-nums">
+                {formatAverage(
+                  studentDetail?.averageStars ?? selectedStudent.averageStars
+                )}
+              </p>
+            </div>
+          </div>
         </Card>
 
-        {isSubmitted ? (
-          <Card className="p-5 space-y-4">
-            <div className="rounded-xl border border-emerald-200 bg-emerald-50/70 px-3.5 py-2.5 text-xs font-medium text-emerald-800">
-              Đánh giá này đã được gửi đến phụ huynh và đang ở chế độ chỉ xem (không thể chỉnh sửa).
-            </div>
-
-            <div>
-              <h3 className="text-xs font-bold uppercase tracking-wider text-teal">
-                Thành tựu
-              </h3>
-              <p className="mt-1.5 whitespace-pre-line rounded-xl border border-line/70 bg-surface-subtle p-3.5 text-sm leading-relaxed text-ink">
-                {activeItem.evaluation?.achievements?.trim() || 'Không có ghi nhận.'}
-              </p>
-            </div>
-
-            <div>
-              <h3 className="text-xs font-bold uppercase tracking-wider text-teal">
-                Cần cải thiện
-              </h3>
-              <p className="mt-1.5 whitespace-pre-line rounded-xl border border-line/70 bg-surface-subtle p-3.5 text-sm leading-relaxed text-ink">
-                {activeItem.evaluation?.improvements?.trim() || 'Không có ghi nhận.'}
-              </p>
-            </div>
-
-            {formSuccess && (
-              <div
-                role="status"
-                className="flex items-start gap-2 rounded-xl border border-emerald-200 bg-emerald-50 p-3 text-xs font-medium text-emerald-700"
-              >
-                <CheckOutlineIcon className="mt-0.5 h-4 w-4 shrink-0 text-emerald-600" />
-                <span>{formSuccess}</span>
-              </div>
-            )}
+        {detailLoading ? (
+          <div className="space-y-2.5 animate-pulse">
+            <Card className="p-4 space-y-2">
+              <div className="h-4 w-1/2 rounded bg-surface-subtle" />
+              <div className="h-3 w-full rounded bg-surface-subtle" />
+            </Card>
+            <Card className="p-4 space-y-2">
+              <div className="h-4 w-2/5 rounded bg-surface-subtle" />
+              <div className="h-3 w-4/5 rounded bg-surface-subtle" />
+            </Card>
+          </div>
+        ) : detailError ? (
+          <Card className="p-5 text-center">
+            <AlertTriangleOutlineIcon className="mx-auto h-8 w-8 text-rose-500" />
+            <p className="mt-2 text-sm font-semibold text-ink">
+              Không tải được chi tiết buổi học
+            </p>
+            <p className="mt-1 text-xs text-ink-secondary">{detailError}</p>
+            <SecondaryButton
+              onClick={() => loadStudentDetail(selectedStudent)}
+              className="mt-4 min-h-[38px] px-4 py-1.5 text-xs"
+            >
+              <RefreshOutlineIcon className="h-3.5 w-3.5" />
+              Thử lại
+            </SecondaryButton>
+          </Card>
+        ) : sessions.length === 0 ? (
+          <Card className="p-8 text-center">
+            <StarIcon className="mx-auto h-9 w-9 text-ink-muted" />
+            <p className="mt-2 text-sm font-semibold text-ink">
+              Chưa có buổi học nào được chấm sao trong tháng {monthLabel}
+            </p>
           </Card>
         ) : (
-          <Card className="p-4 space-y-4">
-            {/* Thành tựu */}
-            <div>
-              <div className="mb-1 flex items-center justify-between gap-2">
-                <label
-                  htmlFor="eval-achievements"
-                  className="text-xs font-semibold text-ink-secondary"
-                >
-                  Thành tựu
-                </label>
-                <span className="text-[11px] text-ink-muted tabular-nums">
-                  {achievements.length}/{MAX_EVAL_LEN}
-                </span>
-              </div>
-              <textarea
-                id="eval-achievements"
-                rows={4}
-                maxLength={MAX_EVAL_LEN}
-                value={achievements}
-                disabled={savingMode !== null}
-                onChange={(e) => {
-                  setAchievements(e.target.value);
-                  setFormError(null);
-                  setFormSuccess(null);
-                }}
-                placeholder="Ghi nhận điểm mạnh, tiến bộ nổi bật của học viên trong tháng..."
-                className="w-full resize-none rounded-xl border border-line bg-surface px-3.5 py-2.5 text-sm text-ink outline-none focus:border-teal focus:ring-2 focus:ring-teal/15 disabled:bg-surface-subtle"
-              />
-            </div>
-
-            {/* Cần cải thiện */}
-            <div>
-              <div className="mb-1 flex items-center justify-between gap-2">
-                <label
-                  htmlFor="eval-improvements"
-                  className="text-xs font-semibold text-ink-secondary"
-                >
-                  Cần cải thiện
-                </label>
-                <span className="text-[11px] text-ink-muted tabular-nums">
-                  {improvements.length}/{MAX_EVAL_LEN}
-                </span>
-              </div>
-              <textarea
-                id="eval-improvements"
-                rows={4}
-                maxLength={MAX_EVAL_LEN}
-                value={improvements}
-                disabled={savingMode !== null}
-                onChange={(e) => {
-                  setImprovements(e.target.value);
-                  setFormError(null);
-                  setFormSuccess(null);
-                }}
-                placeholder="Ghi nhận kỹ năng, thói quen học tập cần rèn luyện thêm..."
-                className="w-full resize-none rounded-xl border border-line bg-surface px-3.5 py-2.5 text-sm text-ink outline-none focus:border-teal focus:ring-2 focus:ring-teal/15 disabled:bg-surface-subtle"
-              />
-            </div>
-
-            {formError && (
-              <div
-                role="alert"
-                className="flex items-start gap-2 rounded-xl border border-rose-200 bg-rose-50 px-3 py-2.5 text-xs font-medium text-rose-700"
-              >
-                <AlertTriangleOutlineIcon className="mt-0.5 h-4 w-4 shrink-0 text-rose-600" />
-                <span>{formError}</span>
-              </div>
-            )}
-
-            {formSuccess && (
-              <div
-                role="status"
-                className="flex items-start gap-2 rounded-xl border border-emerald-200 bg-emerald-50 px-3 py-2.5 text-xs font-medium text-emerald-700"
-              >
-                <CheckOutlineIcon className="mt-0.5 h-4 w-4 shrink-0 text-emerald-600" />
-                <span>{formSuccess}</span>
-              </div>
-            )}
-
-            {/* Hộp thoại xác nhận trước khi gửi đánh giá */}
-            {confirmSubmitOpen ? (
-              <div
-                role="dialog"
-                aria-label="Xác nhận gửi đánh giá"
-                className="space-y-3 rounded-card border border-amber-300 bg-gold-soft/80 p-4"
-              >
-                <div className="flex items-start gap-2 text-xs text-ink">
-                  <AlertTriangleOutlineIcon className="mt-0.5 h-4 w-4 shrink-0 text-amber-700" />
-                  <div>
-                    <p className="font-bold text-teal">
-                      Xác nhận gửi đánh giá cho {activeItem.studentName}?
+          <div className="space-y-3">
+            {sessions.map((s) => (
+              <Card key={s.id} className="p-4 space-y-2.5">
+                <div className="flex items-start justify-between gap-2">
+                  <div className="min-w-0">
+                    <p className="text-sm font-bold text-teal truncate">
+                      {s.className}
                     </p>
-                    <p className="mt-1 leading-relaxed text-ink-secondary">
-                      Gửi đánh giá là <strong>phụ huynh sẽ thấy ngay</strong> và{' '}
-                      <strong>không thể sửa lại được</strong>. Bạn có chắc chắn muốn gửi?
-                    </p>
+                    <div className="mt-1 flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-ink-secondary">
+                      <span className="inline-flex items-center gap-1 tabular-nums">
+                        <CalendarOutlineIcon className="h-3.5 w-3.5 text-teal" />
+                        {formatDateDdMmYyyy(s.studyDate)}
+                      </span>
+                      <span className="inline-flex items-center gap-1 tabular-nums">
+                        <ClockOutlineIcon className="h-3.5 w-3.5 text-teal" />
+                        {formatTimeRange(s.startTime, s.endTime)}
+                      </span>
+                    </div>
                   </div>
+                  <Badge variant="gold" className="shrink-0 tabular-nums">
+                    {s.stars}/5 sao
+                  </Badge>
                 </div>
-                <div className="grid grid-cols-2 gap-2.5">
-                  <SecondaryButton
-                    type="button"
-                    disabled={savingMode !== null}
-                    onClick={() => setConfirmSubmitOpen(false)}
-                    className="w-full min-h-[40px] py-2 text-xs"
-                  >
-                    Hủy
-                  </SecondaryButton>
-                  <PrimaryButton
-                    type="button"
-                    disabled={savingMode !== null}
-                    onClick={() => handleSaveEvaluation(true)}
-                    className="w-full min-h-[40px] py-2 text-xs"
-                  >
-                    {savingMode === 'submit' ? 'Đang gửi...' : 'Xác nhận gửi'}
-                  </PrimaryButton>
+
+                {/* Hàng 5 sao */}
+                <div
+                  className="flex items-center gap-1"
+                  aria-label={`${s.stars} trên 5 sao`}
+                >
+                  {STAR_VALUES.map((v) => {
+                    const filled = v <= s.stars;
+                    return (
+                      <StarIcon
+                        key={v}
+                        filled={filled}
+                        className={`h-4 w-4 ${
+                          filled ? 'text-[#D9A441]' : 'text-gray-300'
+                        }`}
+                      />
+                    );
+                  })}
                 </div>
-              </div>
-            ) : (
-              <div className="grid grid-cols-2 gap-2.5">
-                <SecondaryButton
-                  type="button"
-                  disabled={savingMode !== null}
-                  onClick={() => handleSaveEvaluation(false)}
-                  className="w-full text-xs font-semibold"
-                >
-                  {savingMode === 'draft' ? 'Đang lưu...' : 'Lưu nháp'}
-                </SecondaryButton>
-                <PrimaryButton
-                  type="button"
-                  disabled={savingMode !== null}
-                  onClick={handleRequestSubmit}
-                  className="w-full text-xs"
-                >
-                  Gửi đánh giá
-                </PrimaryButton>
-              </div>
-            )}
-          </Card>
+
+                {s.comment && (
+                  <p className="whitespace-pre-line rounded-xl border border-line/70 bg-surface-subtle p-3 text-xs leading-relaxed text-ink">
+                    {s.comment}
+                  </p>
+                )}
+
+                {s.teacherName && (
+                  <p className="text-[11px] text-ink-muted">
+                    Giáo viên chấm: <strong className="text-ink-secondary">{s.teacherName}</strong>
+                  </p>
+                )}
+              </Card>
+            ))}
+          </div>
         )}
       </div>
     );
   }
 
-  // ==================== DANH SÁCH HỌC VIÊN THEO LỚP & THÁNG ====================
+  // ==================== BẢNG TỔNG SAO HỌC VIÊN THEO LỚP & THÁNG ====================
   return (
     <div className="tab-content mx-auto flex w-full max-w-lg flex-col gap-4 px-4 pb-28 pt-4">
       <Card large className="p-5 space-y-4">
         <div className="flex items-start justify-between gap-3">
           <div className="min-w-0">
             <p className="text-[11px] font-semibold uppercase tracking-[0.12em] text-ink-muted">
-              ĐÁNH GIÁ ĐỊNH KỲ
+              ĐÁNH GIÁ SAO TỪNG BUỔI
             </p>
             <h2 className="mt-1 text-xl font-bold tracking-[-0.02em] text-ink">
-              Đánh giá tháng
+              Tổng sao học viên
             </h2>
           </div>
           <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full border border-gold/40 bg-gold-soft text-teal">
@@ -491,7 +379,7 @@ export default function TeacherEvaluationsPage() {
         {/* Chọn lớp */}
         <div>
           <label
-            htmlFor="eval-class-select"
+            htmlFor="stars-class-select"
             className="mb-1 block text-xs font-semibold text-ink-secondary"
           >
             Chọn lớp học
@@ -510,7 +398,7 @@ export default function TeacherEvaluationsPage() {
             </div>
           ) : (
             <select
-              id="eval-class-select"
+              id="stars-class-select"
               value={selectedClassId ?? ''}
               disabled={classesLoading || classes.length === 0}
               onChange={(e) => {
@@ -546,15 +434,14 @@ export default function TeacherEvaluationsPage() {
           </button>
 
           <p className="text-xs font-bold text-ink tabular-nums">
-            Tháng {String(month).padStart(2, '0')} / {year}
+            Tháng {monthLabel}
           </p>
 
           <button
             type="button"
             onClick={handleNextMonth}
-            disabled={isAtCurrentMonth}
             aria-label="Tháng sau"
-            className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl text-teal hover:bg-surface active:scale-95 transition-transform disabled:opacity-35 disabled:pointer-events-none cursor-pointer"
+            className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl text-teal hover:bg-surface active:scale-95 transition-transform cursor-pointer"
           >
             <ChevronRightOutlineIcon className="h-4 w-4" />
           </button>
@@ -575,11 +462,11 @@ export default function TeacherEvaluationsPage() {
         <Card className="p-5 text-center">
           <AlertTriangleOutlineIcon className="mx-auto h-8 w-8 text-rose-500" />
           <p className="mt-2 text-sm font-semibold text-ink">
-            Không tải được danh sách đánh giá
+            Không tải được bảng tổng sao
           </p>
           <p className="mt-1 text-xs text-ink-secondary">{error}</p>
           <SecondaryButton
-            onClick={loadEvaluations}
+            onClick={loadClassMonthlyStars}
             className="mt-4 min-h-[38px] px-4 py-1.5 text-xs"
           >
             <RefreshOutlineIcon className="h-3.5 w-3.5" />
@@ -593,57 +480,63 @@ export default function TeacherEvaluationsPage() {
             Bạn chưa phụ trách lớp học nào
           </p>
         </Card>
-      ) : items.length === 0 ? (
+      ) : students.length === 0 ? (
         <Card className="p-8 text-center">
           <UserOutlineIcon className="mx-auto h-9 w-9 text-ink-muted" />
           <p className="mt-2 text-sm font-semibold text-ink">
-            Chưa có học viên đang học trong lớp này
+            Chưa có học viên nào trong lớp này
           </p>
         </Card>
       ) : (
         <div className="space-y-2.5">
-          {items.map((item, idx) => {
-            const meta = getEvalStatusMeta(item);
-            return (
-              <Card
-                key={item.studentClassId}
-                interactive
-                role="button"
-                tabIndex={0}
-                onClick={() => openStudentForm(item)}
-                onKeyDown={(e) => {
-                  if (e.key === 'Enter' || e.key === ' ') {
-                    e.preventDefault();
-                    openStudentForm(item);
-                  }
-                }}
-                className="flex items-center justify-between gap-3 p-4 cursor-pointer"
-              >
-                <div className="flex min-w-0 items-center gap-2.5">
-                  <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-teal/10 text-xs font-bold text-teal tabular-nums">
-                    {idx + 1}
-                  </span>
-                  <div className="min-w-0">
-                    <p className="truncate text-sm font-bold text-ink">
-                      {item.studentName}
-                    </p>
-                    <p className="mt-0.5 text-[11px] text-ink-muted">
-                      {item.evaluation?.status === 'Submitted'
-                        ? 'Nhấn để xem đánh giá đã gửi'
-                        : item.evaluation
-                        ? 'Nhấn để tiếp tục viết & gửi'
-                        : 'Nhấn để viết đánh giá'}
-                    </p>
-                  </div>
+          {students.map((stu, idx) => (
+            <Card
+              key={stu.studentId}
+              interactive
+              role="button"
+              tabIndex={0}
+              onClick={() => setSelectedStudent(stu)}
+              onKeyDown={(e) => {
+                if (e.key === 'Enter' || e.key === ' ') {
+                  e.preventDefault();
+                  setSelectedStudent(stu);
+                }
+              }}
+              className="flex items-center justify-between gap-3 p-4 cursor-pointer"
+            >
+              <div className="flex min-w-0 items-center gap-3">
+                <span
+                  className={`flex h-8 w-8 shrink-0 items-center justify-center rounded-full text-xs font-bold tabular-nums ${
+                    idx === 0 && stu.totalStars > 0
+                      ? 'bg-[#D9A441] text-white'
+                      : 'bg-teal/10 text-teal'
+                  }`}
+                >
+                  {idx + 1}
+                </span>
+                <div className="min-w-0">
+                  <p className="truncate text-sm font-bold text-ink">
+                    {stu.studentName}
+                  </p>
+                  <p className="mt-0.5 text-[11px] text-ink-secondary tabular-nums">
+                    {stu.evaluatedSessions} buổi chấm • TB{' '}
+                    <strong className="text-ink">
+                      {formatAverage(stu.averageStars)}
+                    </strong>{' '}
+                    sao
+                  </p>
                 </div>
+              </div>
 
-                <div className="flex shrink-0 items-center gap-2">
-                  <Badge variant={meta.variant}>{meta.label}</Badge>
-                  <ChevronRightOutlineIcon className="h-4 w-4 text-ink-muted" />
-                </div>
-              </Card>
-            );
-          })}
+              <div className="flex shrink-0 items-center gap-2">
+                <span className="inline-flex items-center gap-1 rounded-pill border border-gold/40 bg-gold-soft px-2.5 py-1 text-xs font-bold text-teal tabular-nums">
+                  <StarIcon filled className="h-3.5 w-3.5 text-[#D9A441]" />
+                  {stu.totalStars}
+                </span>
+                <ChevronRightOutlineIcon className="h-4 w-4 text-ink-muted" />
+              </div>
+            </Card>
+          ))}
         </div>
       )}
     </div>

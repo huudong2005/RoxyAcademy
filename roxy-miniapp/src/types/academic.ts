@@ -131,24 +131,6 @@ export interface GradeDto {
   updatedAt?: string | null;
 }
 
-export interface EvaluationDto {
-  id: number;
-  studentClassId: number;
-  studentId: number;
-  studentName: string;
-  classId: number;
-  className: string;
-  teacherId: number;
-  teacherName: string;
-  year: number;
-  month: number;
-  achievements?: string | null;
-  improvements?: string | null;
-  status: string;
-  createdAt: string;
-  updatedAt: string;
-}
-
 export type TuitionStatus =
   | 'Unpaid'
   | 'PartiallyPaid'
@@ -687,20 +669,76 @@ export interface CreateHomeworkResponse {
   id: number;
 }
 
-export interface ClassStudentEvaluationDto {
-  studentClassId: number;
+// ==================== ĐÁNH GIÁ SAO TỪNG BUỔI ====================
+
+export interface SessionEvaluationItemDto {
   studentId: number;
   studentName: string;
-  evaluation: EvaluationDto | null;
+  attendanceStatus?: AttendanceStatusType;
+  stars: number | null;
+  comment?: string | null;
+  teacherId?: number | null;
+  teacherName?: string | null;
+  updatedAt?: string | null;
 }
 
-export interface UpsertEvaluationPayload {
-  studentClassId: number;
+export interface BulkSessionEvaluationItemPayload {
+  studentId: number;
+  stars: number | null;
+  comment?: string | null;
+}
+
+export interface BulkSessionEvaluationPayload {
+  scheduleId: number;
+  items: BulkSessionEvaluationItemPayload[];
+}
+
+export interface BulkSessionEvaluationResponse {
+  message?: string;
+  savedCount: number;
+  deletedCount: number;
+}
+
+export interface ClassStudentMonthlyStarsDto {
+  studentId: number;
+  studentName: string;
+  totalStars: number;
+  evaluatedSessions: number;
+  averageStars: number;
+}
+
+export interface ClassMonthlyStarsResponse {
+  classId: number;
+  className: string;
   year: number;
   month: number;
-  achievements?: string | null;
-  improvements?: string | null;
-  submit: boolean;
+  students: ClassStudentMonthlyStarsDto[];
+}
+
+export interface StudentSessionEvaluationDto {
+  id: number;
+  scheduleId: number;
+  studyDate: string;
+  startTime: string;
+  endTime: string;
+  classId: number;
+  className: string;
+  stars: number;
+  comment?: string | null;
+  teacherId?: number | null;
+  teacherName?: string | null;
+  updatedAt?: string | null;
+}
+
+export interface StudentMonthlyStarsResponse {
+  studentId: number;
+  studentName: string;
+  year: number;
+  month: number;
+  totalStars: number;
+  evaluatedSessions: number;
+  averageStars: number;
+  sessions: StudentSessionEvaluationDto[];
 }
 
 export type MessageBoxType = 'inbox' | 'outbox' | 'class';

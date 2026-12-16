@@ -1,31 +1,39 @@
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { fetchStudentEvaluations } from '@/api/academicApi';
+import { fetchStudentMonthlyStars } from '@/api/academicApi';
 import {
   AlertTriangleOutlineIcon,
   AwardOutlineIcon,
+  CalendarOutlineIcon,
   ChevronLeftOutlineIcon,
+  ChevronRightOutlineIcon,
+  ClockOutlineIcon,
   RefreshOutlineIcon,
+  StarIcon,
   UserOutlineIcon,
 } from '@/components/icons';
 import { Badge, Card, SecondaryButton } from '@/components/ui';
 import { useAuth } from '@/context/authContext';
 import {
-  formatUtcDateDdMmYyyyVn,
-  type EvaluationDto,
+  formatDateDdMmYyyy,
+  formatTimeRange,
+  type StudentMonthlyStarsResponse,
 } from '@/types/academic';
 
-const MIN_EVALUATION_YEAR = 2024;
+const STAR_VALUES = [1, 2, 3, 4, 5] as const;
 
-function getCurrentVnYear(): number {
-  const vnYearStr = new Intl.DateTimeFormat('en-CA', {
+function getCurrentVnYearMonth(): { year: number; month: number } {
+  const now = new Date();
+  const parts = new Intl.DateTimeFormat('en-CA', {
     timeZone: 'Asia/Ho_Chi_Minh',
     year: 'numeric',
-  }).format(new Date());
-  const parsed = Number(vnYearStr);
-  return Number.isFinite(parsed) && parsed >= MIN_EVALUATION_YEAR
-    ? parsed
-    : MIN_EVALUATION_YEAR;
+    month: '2-digit',
+  }).formatToParts(now);
+  const year =
+    Number(parts.find((p) => p.type === 'year')?.value) || now.getFullYear();
+  const month =
+    Number(parts.find((p) => p.type === 'month')?.value) || now.getMonth() + 1;
+  return { year, month };
 }
 
 function extractApiErrorMessage(err: any, fallback: string): string {
@@ -36,28 +44,27 @@ function extractApiErrorMessage(err: any, fallback: string): string {
   return fallback;
 }
 
+function formatAverage(val?: number | null): string {
+  const num = typeof val === 'number' && Number.isFinite(val) ? val : 0;
+  return num.toFixed(1);
+}
+
 export default function EvaluationsPage() {
   const navigate = useNavigate();
   const { activeStudent, studentsLoading } = useAuth();
-  const currentVnYear = useMemo(() => getCurrentVnYear(), []);
-  const yearOptions = useMemo(() => {
-    const years: number[] = [];
-    for (let y = currentVnYear; y >= MIN_EVALUATION_YEAR; y -= 1) {
-      years.push(y);
-    }
-    return years;
-  }, [currentVnYear]);
+  const currentVn = useMemo(() => getCurrentVnYearMonth(), []);
 
-  const [selectedYear, setSelectedYear] = useState<number>(currentVnYear);
-  const [evaluations, setEvaluations] = useState<EvaluationDto[]>([]);
+  const [year, setYear] = useState<number>(currentVn.year);
+  const [month, setMonth] = useState<number>(currentVn.month);
+  const [data, setData] = useState<StudentMonthlyStarsResponse | null>(null);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState('');
 
   const studentId = activeStudent?.id;
 
-  const loadEvaluations = useCallback(async () => {
+  const loadStars = useCallback(async () => {
     if (!studentId) {
-      setEvaluations([]);
+      setData(null);
       setError('');
       return;
     }
@@ -65,28 +72,46 @@ export default function EvaluationsPage() {
     setLoading(true);
     setError('');
     try {
-      const list = await fetchStudentEvaluations(studentId, selectedYear);
-      setEvaluations(list);
+      const res = await fetchStudentMonthlyStars(studentId, year, month);
+      setData(res);
     } catch (err: any) {
       setError(
         extractApiErrorMessage(
           err,
-          'Không thể tải danh sách đánh giá tháng. Vui lòng thử lại.'
+          'Không thể tải đánh giá sao của bé. Vui lòng thử lại.'
         )
       );
     } finally {
       setLoading(false);
     }
-  }, [studentId, selectedYear]);
+  }, [studentId, year, month]);
 
   useEffect(() => {
     if (!studentsLoading && studentId) {
-      loadEvaluations();
+      loadStars();
     } else if (!studentsLoading && !studentId) {
-      setEvaluations([]);
+      setData(null);
       setError('');
     }
-  }, [studentsLoading, studentId, loadEvaluations]);
+  }, [studentsLoading, studentId, loadStars]);
+
+  const handlePrevMonth = () => {
+    if (month === 1) {
+      setYear((y) => y - 1);
+      setMonth(12);
+    } else {
+      setMonth((m) => m - 1);
+    }
+  };
+
+  const handleNextMonth = () => {
+    if (month === 12) {
+      setYear((y) => y + 1);
+      setMonth(1);
+    } else {
+      setMonth((m) => m + 1);
+    }
+  };
 
   if (studentsLoading) {
     return (
@@ -122,39 +147,56 @@ export default function EvaluationsPage() {
           </div>
           <Badge variant="neutral">Chưa liên kết học viên</Badge>
           <h2 className="text-base font-bold text-ink">
-            Chưa có hồ sơ học viên để xem đánh giá
+            Tài khoản chưa liên kết hồ sơ học viên
           </h2>
           <p className="mx-auto max-w-xs text-xs leading-relaxed text-ink-secondary">
-            Vui lòng chọn hoặc liên kết hồ sơ học viên với bộ phận giáo vụ Roxy Academy (Hotline: 0326 538 824) để xem nhận xét hàng tháng của bé.
+            Vui lòng liên hệ bộ phận giáo vụ Roxy Academy (Hotline: 0326 538 824) để liên kết số điện thoại Zalo với hồ sơ học tập của bé.
           </p>
         </Card>
       </div>
     );
   }
 
+  const monthLabel = `${String(month).padStart(2, '0')}/${year}`;
+  const sessions = data?.sessions || [];
+
   return (
     <div className="tab-content mx-auto w-full max-w-lg space-y-4 px-4 pt-4 pb-28">
-      <button
-        type="button"
-        onClick={() => navigate('/today')}
-        className="inline-flex items-center gap-1.5 text-xs font-semibold text-teal hover:underline cursor-pointer"
-      >
-        <ChevronLeftOutlineIcon className="h-4 w-4" />
-        <span>Quay lại hôm nay</span>
-      </button>
+      <div className="flex items-center justify-between gap-2">
+        <button
+          type="button"
+          onClick={() => navigate('/today')}
+          className="inline-flex items-center gap-1.5 text-xs font-semibold text-teal hover:underline cursor-pointer"
+        >
+          <ChevronLeftOutlineIcon className="h-4 w-4" />
+          <span>Quay lại hôm nay</span>
+        </button>
 
-      {/* Header & bộ lọc năm */}
+        <button
+          type="button"
+          onClick={loadStars}
+          disabled={loading}
+          className="inline-flex items-center gap-1 text-xs font-semibold text-teal hover:underline disabled:opacity-60 cursor-pointer"
+        >
+          <RefreshOutlineIcon
+            className={`h-3.5 w-3.5 ${loading ? 'animate-spin' : ''}`}
+          />
+          Làm mới
+        </button>
+      </div>
+
+      {/* Header + Chọn tháng/năm + Tổng kết sao tháng */}
       <Card large className="p-5 space-y-4">
         <div className="flex items-start justify-between gap-3">
           <div className="min-w-0">
             <p className="text-[11px] font-semibold uppercase tracking-[0.12em] text-ink-muted">
-              NHẬN XÉT HỌC TẬP
+              ĐÁNH GIÁ SAO CỦA BÉ
             </p>
-            <h2 className="mt-1 text-xl font-bold tracking-[-0.02em] text-ink">
-              Đánh giá tháng của {activeStudent.fullName}
+            <h2 className="mt-1 text-xl font-bold tracking-[-0.02em] text-ink truncate">
+              {activeStudent.fullName}
             </h2>
-            <p className="mt-1 text-xs leading-relaxed text-ink-secondary">
-              Tổng hợp nhận xét định kỳ hằng tháng từ giáo viên phụ trách lớp.
+            <p className="mt-0.5 text-xs text-ink-secondary">
+              Tổng hợp sao và nhận xét giáo viên từng buổi học trong tháng.
             </p>
           </div>
           <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full border border-gold/40 bg-gold-soft text-teal">
@@ -162,120 +204,157 @@ export default function EvaluationsPage() {
           </div>
         </div>
 
-        <div className="flex flex-wrap items-center justify-between gap-2 border-t border-line/70 pt-3">
-          <span className="text-xs font-semibold text-ink-secondary">
-            Năm học:
-          </span>
-          <div className="flex flex-wrap items-center gap-2">
-            {yearOptions.map((yearOption) => {
-              const isSelected = yearOption === selectedYear;
-              return (
-                <button
-                  key={yearOption}
-                  type="button"
-                  onClick={() => setSelectedYear(yearOption)}
-                  className={`min-h-[34px] rounded-pill border px-3.5 py-1 text-xs font-semibold transition-colors cursor-pointer ${
-                    isSelected
-                      ? 'border-teal bg-teal text-white shadow-xs'
-                      : 'border-line bg-surface-subtle text-ink-secondary hover:border-line-strong hover:text-ink'
-                  }`}
-                >
-                  Năm {yearOption}
-                </button>
-              );
-            })}
+        {/* Bộ chuyển tháng/năm */}
+        <div className="flex items-center justify-between gap-2 rounded-card border border-line bg-surface-subtle p-1.5">
+          <button
+            type="button"
+            onClick={handlePrevMonth}
+            aria-label="Tháng trước"
+            className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl text-teal hover:bg-surface active:scale-95 transition-transform cursor-pointer"
+          >
+            <ChevronLeftOutlineIcon className="h-4 w-4" />
+          </button>
+
+          <p className="text-xs font-bold text-ink tabular-nums">
+            Tháng {monthLabel}
+          </p>
+
+          <button
+            type="button"
+            onClick={handleNextMonth}
+            aria-label="Tháng sau"
+            className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl text-teal hover:bg-surface active:scale-95 transition-transform cursor-pointer"
+          >
+            <ChevronRightOutlineIcon className="h-4 w-4" />
+          </button>
+        </div>
+
+        {/* Thẻ tổng kết tháng: Tổng sao tháng, Số buổi được chấm, Sao trung bình */}
+        <div className="grid grid-cols-3 gap-2.5">
+          <div className="rounded-card border border-gold/40 bg-gold-soft/50 p-3 text-center">
+            <p className="text-[11px] font-medium text-teal">Tổng sao tháng</p>
+            <p className="mt-1 inline-flex items-center justify-center gap-1 text-base font-bold text-teal tabular-nums">
+              <StarIcon filled className="h-4 w-4 text-[#D9A441]" />
+              {loading ? '—' : data?.totalStars ?? 0}
+            </p>
+          </div>
+
+          <div className="rounded-card border border-line/80 bg-surface-subtle p-3 text-center">
+            <p className="text-[11px] font-medium text-ink-muted">
+              Buổi được chấm
+            </p>
+            <p className="mt-1 text-base font-bold text-ink tabular-nums">
+              {loading ? '—' : data?.evaluatedSessions ?? 0}
+            </p>
+          </div>
+
+          <div className="rounded-card border border-line/80 bg-surface-subtle p-3 text-center">
+            <p className="text-[11px] font-medium text-ink-muted">
+              Sao trung bình
+            </p>
+            <p className="mt-1 text-base font-bold text-ink tabular-nums">
+              {loading ? '—' : formatAverage(data?.averageStars)}
+            </p>
           </div>
         </div>
       </Card>
 
-      {/* Thông báo lỗi nếu có */}
-      {error && (
-        <Card className="border-rose-200 bg-rose-50 p-4 text-xs text-rose-800 space-y-3">
-          <div className="flex items-start gap-2.5">
-            <AlertTriangleOutlineIcon className="h-4 w-4 shrink-0 mt-0.5 text-rose-600" />
-            <div className="min-w-0 flex-1">
-              <p className="font-semibold text-rose-900">
-                Không thể tải đánh giá tháng
-              </p>
-              <p className="mt-0.5 leading-relaxed">{error}</p>
-            </div>
-          </div>
-          <SecondaryButton
-            onClick={loadEvaluations}
-            disabled={loading}
-            className="w-full min-h-[38px] py-2 text-xs border-rose-200 text-rose-700 hover:bg-rose-100"
-          >
-            <RefreshOutlineIcon className="h-3.5 w-3.5" />
-            <span>Thử lại</span>
-          </SecondaryButton>
-        </Card>
-      )}
-
-      {/* Danh sách đánh giá */}
+      {/* Danh sách đánh giá từng buổi trong tháng */}
       {loading ? (
-        <div className="space-y-3">
-          <Card className="p-5 animate-pulse space-y-3">
-            <div className="h-4 w-48 rounded bg-line" />
-            <div className="h-3 w-56 rounded bg-line" />
-            <div className="h-20 w-full rounded-card bg-surface-subtle" />
+        <div className="space-y-3 animate-pulse">
+          <Card className="p-4 space-y-2.5">
+            <div className="h-4 w-1/2 rounded bg-surface-subtle" />
+            <div className="h-3 w-1/3 rounded bg-surface-subtle" />
+            <div className="h-12 w-full rounded-xl bg-surface-subtle" />
           </Card>
-          <Card className="p-5 animate-pulse space-y-3">
-            <div className="h-4 w-44 rounded bg-line" />
-            <div className="h-3 w-52 rounded bg-line" />
-            <div className="h-20 w-full rounded-card bg-surface-subtle" />
+          <Card className="p-4 space-y-2.5">
+            <div className="h-4 w-2/5 rounded bg-surface-subtle" />
+            <div className="h-3 w-1/4 rounded bg-surface-subtle" />
           </Card>
         </div>
-      ) : evaluations.length === 0 && !error ? (
-        <Card className="p-6 text-center space-y-2">
-          <div className="mx-auto flex h-11 w-11 items-center justify-center rounded-full border border-line bg-surface-subtle text-ink-muted">
-            <AwardOutlineIcon className="h-5 w-5" />
-          </div>
-          <p className="text-xs font-medium text-ink-secondary">
-            Chưa có đánh giá nào cho bé trong năm {selectedYear}.
+      ) : error ? (
+        <Card className="p-5 text-center">
+          <AlertTriangleOutlineIcon className="mx-auto h-8 w-8 text-rose-500" />
+          <p className="mt-2 text-sm font-semibold text-ink">
+            Không thể tải đánh giá sao
+          </p>
+          <p className="mt-1 text-xs text-ink-secondary">{error}</p>
+          <SecondaryButton
+            onClick={loadStars}
+            className="mt-4 min-h-[38px] px-4 py-1.5 text-xs"
+          >
+            <RefreshOutlineIcon className="h-3.5 w-3.5" />
+            Thử lại
+          </SecondaryButton>
+        </Card>
+      ) : sessions.length === 0 ? (
+        <Card className="p-8 text-center">
+          <StarIcon className="mx-auto h-9 w-9 text-ink-muted" />
+          <p className="mt-2 text-sm font-semibold text-ink">
+            Chưa có buổi học nào được chấm sao trong tháng {monthLabel}
+          </p>
+          <p className="mt-1 text-xs text-ink-muted">
+            Khi giáo viên chấm sao sau buổi học, kết quả và nhận xét sẽ hiển thị tại đây.
           </p>
         </Card>
       ) : (
         <div className="space-y-3">
-          {evaluations.map((item) => {
-            const achievementsText = item.achievements?.trim() || '';
-            const improvementsText = item.improvements?.trim() || '';
-
-            return (
-              <Card key={item.id} className="p-5 space-y-3.5">
-                <div className="border-b border-line/70 pb-3">
-                  <h3 className="text-sm font-bold text-teal">
-                    Tháng {item.month}/{item.year} – Lớp {item.className}
-                  </h3>
-                  <p className="mt-1 text-xs text-ink-secondary">
-                    Giáo viên: {item.teacherName} · Gửi ngày{' '}
-                    {formatUtcDateDdMmYyyyVn(item.updatedAt)}
+          {sessions.map((s) => (
+            <Card key={s.id} className="p-4 space-y-2.5">
+              <div className="flex items-start justify-between gap-2">
+                <div className="min-w-0">
+                  <p className="text-sm font-bold text-teal truncate">
+                    {s.className}
                   </p>
+                  <div className="mt-1 flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-ink-secondary">
+                    <span className="inline-flex items-center gap-1 font-medium text-ink tabular-nums">
+                      <CalendarOutlineIcon className="h-3.5 w-3.5 text-teal" />
+                      {formatDateDdMmYyyy(s.studyDate)}
+                    </span>
+                    <span className="inline-flex items-center gap-1 tabular-nums">
+                      <ClockOutlineIcon className="h-3.5 w-3.5 text-teal" />
+                      {formatTimeRange(s.startTime, s.endTime)}
+                    </span>
+                  </div>
                 </div>
+                <Badge variant="gold" className="shrink-0 tabular-nums">
+                  {s.stars}/5 sao
+                </Badge>
+              </div>
 
-                {achievementsText && (
-                  <div className="rounded-card border border-emerald-200/80 bg-emerald-50/60 p-3.5 space-y-1.5">
-                    <p className="text-xs font-bold text-emerald-800">
-                      Thành tựu của bé
-                    </p>
-                    <p className="text-xs leading-relaxed text-ink whitespace-pre-line">
-                      {achievementsText}
-                    </p>
-                  </div>
-                )}
+              {/* Hàng 5 sao gold */}
+              <div
+                className="flex items-center gap-1"
+                aria-label={`${s.stars} trên 5 sao`}
+              >
+                {STAR_VALUES.map((v) => {
+                  const filled = v <= s.stars;
+                  return (
+                    <StarIcon
+                      key={v}
+                      filled={filled}
+                      className={`h-4 w-4 ${
+                        filled ? 'text-[#D9A441]' : 'text-gray-300'
+                      }`}
+                    />
+                  );
+                })}
+              </div>
 
-                {improvementsText && (
-                  <div className="rounded-card border border-amber-200/80 bg-amber-50/60 p-3.5 space-y-1.5">
-                    <p className="text-xs font-bold text-amber-800">
-                      Bé cần cải thiện
-                    </p>
-                    <p className="text-xs leading-relaxed text-ink whitespace-pre-line">
-                      {improvementsText}
-                    </p>
-                  </div>
-                )}
-              </Card>
-            );
-          })}
+              {s.comment && (
+                <p className="whitespace-pre-line rounded-xl border border-line/70 bg-surface-subtle p-3 text-xs leading-relaxed text-ink">
+                  {s.comment}
+                </p>
+              )}
+
+              {s.teacherName && (
+                <p className="text-[11px] text-ink-muted">
+                  Giáo viên chấm:{' '}
+                  <strong className="text-ink-secondary">{s.teacherName}</strong>
+                </p>
+              )}
+            </Card>
+          ))}
         </div>
       )}
     </div>
