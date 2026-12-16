@@ -39,6 +39,8 @@ public partial class User
 
     public virtual ICollection<Class> Classes { get; set; } = new List<Class>();
 
+    public virtual ICollection<CourseRegistrationRequest> CourseRegistrationRequests { get; set; } = new List<CourseRegistrationRequest>();
+
     public virtual ICollection<Grade> Grades { get; set; } = new List<Grade>();
 
     public virtual ICollection<Holiday> Holidays { get; set; } = new List<Holiday>();

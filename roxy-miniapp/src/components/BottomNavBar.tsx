@@ -30,7 +30,6 @@ const NAV_TABS: Array<{
 export default function BottomNavBar({
   activeTab,
   onSelectTab,
-  hasAccountBadge = false,
 }: BottomNavBarProps) {
   return (
     <nav
@@ -48,27 +47,19 @@ export default function BottomNavBar({
               key={key}
               type="button"
               onClick={() => onSelectTab(key)}
+              aria-label={label}
               aria-current={isActive ? 'page' : undefined}
-              className={`flex min-h-[48px] flex-col items-center justify-center gap-1 rounded-xl px-1 py-1.5 text-[11px] transition-[color,background-color,transform] duration-150 ease-out active:scale-[0.96] cursor-pointer ${
+              className={`flex min-h-[48px] items-center justify-center rounded-xl px-1 py-2 transition-[color,background-color,transform] duration-150 ease-out active:scale-[0.96] cursor-pointer ${
                 isActive
-                  ? 'bg-gold-soft/75 font-bold text-teal'
-                  : 'font-medium text-ink-muted hover:text-ink-secondary'
+                  ? 'bg-gold-soft/80 text-teal'
+                  : 'text-ink-muted hover:text-ink-secondary'
               }`}
             >
-              <span className="relative inline-flex items-center justify-center">
-                <Icon
-                  className={`h-5 w-5 transition-colors duration-150 ${
-                    isActive ? 'text-teal' : 'text-ink-muted'
-                  }`}
-                />
-                {key === '/account' && hasAccountBadge && (
-                  <span
-                    aria-hidden="true"
-                    className="absolute -right-0.5 -top-0.5 h-2 w-2 rounded-full bg-rose-500"
-                  />
-                )}
-              </span>
-              <span className="truncate leading-none">{label}</span>
+              <Icon
+                className={`h-6 w-6 transition-colors duration-150 ${
+                  isActive ? 'text-teal' : 'text-ink-muted'
+                }`}
+              />
             </button>
           );
         })}

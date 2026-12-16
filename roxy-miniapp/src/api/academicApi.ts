@@ -5,6 +5,9 @@ import {
   type AttendanceDto,
   type BranchDto,
   type ChangePasswordPayload,
+  type CourseDto,
+  type CourseRegistrationDto,
+  type CreateCourseRegistrationPayload,
   type CreateLeaveRequestPayload,
   type EvaluationDto,
   type GradeDto,
@@ -544,6 +547,46 @@ export async function changePassword(
     {
       currentPassword: payload.currentPassword,
       newPassword: payload.newPassword,
+    }
+  );
+  return res.data;
+}
+
+// ==================== KHÓA HỌC & ĐĂNG KÝ KHÓA HỌC ====================
+
+/**
+ * Lấy danh sách khóa học: GET /Courses (role Parent chỉ trả khóa isActive === true).
+ */
+export async function fetchCourses(): Promise<CourseDto[]> {
+  const res = await axiosClient.get('/Courses');
+  const list = unwrapArray<CourseDto>(res.data);
+  return list.filter((c) => c && c.isActive !== false);
+}
+
+/**
+ * Lấy chi tiết 1 khóa học: GET /Courses/{id}.
+ */
+export async function fetchCourseById(id: number): Promise<CourseDto> {
+  const res = await axiosClient.get<CourseDto>(`/Courses/${id}`);
+  return res.data;
+}
+
+/**
+ * Phụ huynh gửi yêu cầu đăng ký khóa học: POST /course-registrations.
+ */
+export async function createCourseRegistration(
+  payload: CreateCourseRegistrationPayload
+): Promise<CourseRegistrationDto> {
+  const res = await axiosClient.post<CourseRegistrationDto>(
+    '/course-registrations',
+    {
+      parentName: payload.parentName.trim(),
+      parentPhone: payload.parentPhone.trim(),
+      studentName: payload.studentName.trim(),
+      studentDob: payload.studentDob?.trim() ? payload.studentDob.trim() : null,
+      courseId: payload.courseId,
+      branchId: payload.branchId,
+      note: payload.note?.trim() ? payload.note.trim() : null,
     }
   );
   return res.data;

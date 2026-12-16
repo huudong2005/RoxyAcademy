@@ -14,9 +14,14 @@ import BottomNavBar, { type TabKey } from '@/components/BottomNavBar';
 import { AuthProvider, useAuth } from '@/context/authContext';
 import { BadgeProvider, useAccountBadge } from '@/context/badgeContext';
 import AccountPage from '@/pages/AccountPage';
+import CourseDetailPage from '@/pages/CourseDetailPage';
+import CourseRegisterPage from '@/pages/CourseRegisterPage';
+import CoursesPage from '@/pages/CoursesPage';
 import EvaluationsPage from '@/pages/EvaluationsPage';
 import HomeworksPage from '@/pages/HomeworksPage';
 import LoginPage from '@/pages/LoginPage';
+import NewsfeedPage from '@/pages/NewsfeedPage';
+import NotificationsPage from '@/pages/NotificationsPage';
 import SchedulesPage from '@/pages/SchedulesPage';
 import TodayPage from '@/pages/TodayPage';
 import TuitionsPage from '@/pages/TuitionsPage';
@@ -104,6 +109,26 @@ function AuthenticatedShell() {
           <Route
             path="/evaluations"
             element={<EvaluationsPage />}
+          />
+          <Route
+            path="/newsfeed"
+            element={<NewsfeedPage />}
+          />
+          <Route
+            path="/notifications"
+            element={<NotificationsPage />}
+          />
+          <Route
+            path="/courses"
+            element={<CoursesPage />}
+          />
+          <Route
+            path="/courses/:id"
+            element={<CourseDetailPage />}
+          />
+          <Route
+            path="/courses/:id/register"
+            element={<CourseRegisterPage />}
           />
           <Route path="*" element={<Navigate to="/today" replace />} />
         </Routes>

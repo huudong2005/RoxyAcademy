@@ -55,6 +55,8 @@ function getNotificationIcon(type) {
       return '🏫';
     case 'Newsfeed':
       return '📰';
+    case 'CourseRegistration':
+      return '📩';
     default:
       return '🔔';
   }
@@ -229,6 +231,9 @@ export default function NotificationBell() {
         break;
       case 'Newsfeed':
         navigate('/newsfeed');
+        break;
+      case 'CourseRegistration':
+        navigate(notif.refId ? `/course-registrations?id=${notif.refId}` : '/course-registrations');
         break;
       default:
         // Không xác định thì không chuyển trang

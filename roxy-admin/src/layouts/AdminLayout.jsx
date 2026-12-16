@@ -149,6 +149,12 @@ export default function AdminLayout() {
           <span>Khóa học</span>
         </NavLink>
       )}
+      {isStaff && (
+        <NavLink to="/course-registrations" className={navItemClass} onClick={onItemClick}>
+          <span className="text-base">📩</span>
+          <span>Đăng ký khóa học</span>
+        </NavLink>
+      )}
       <NavLink to="/students" className={navItemClass} onClick={onItemClick}>
         <span className="text-base">🎓</span>
         <span>Hồ sơ học viên</span>
@@ -402,7 +408,9 @@ export default function AdminLayout() {
 
             <div>
               <h2 className="text-sm md:text-base font-semibold text-ink">
-                {location.pathname.startsWith('/courses')
+                {location.pathname.startsWith('/course-registrations')
+                  ? 'Đăng ký khóa học'
+                  : location.pathname.startsWith('/courses')
                   ? 'Quản lý Khóa học'
                   : location.pathname.startsWith('/students')
                   ? 'Quản lý Học viên'

@@ -20,6 +20,8 @@ public partial class RoxyDbContext : DbContext
 
     public virtual DbSet<Course> Courses { get; set; }
 
+    public virtual DbSet<CourseRegistrationRequest> CourseRegistrationRequests { get; set; }
+
     public virtual DbSet<Grade> Grades { get; set; }
 
     public virtual DbSet<Holiday> Holidays { get; set; }
@@ -736,6 +738,42 @@ public partial class RoxyDbContext : DbContext
                 .HasForeignKey(d => d.CreatedBy)
                 .OnDelete(DeleteBehavior.ClientSetNull)
                 .HasConstraintName("FK_Holidays_CreatedBy");
+        });
+
+        modelBuilder.Entity<CourseRegistrationRequest>(entity =>
+        {
+            entity.ToTable("CourseRegistrationRequests");
+
+            entity.HasIndex(e => new { e.BranchId, e.CreatedAt }, "IX_CourseRegistrationRequests_Branch_Created")
+                .IsDescending(false, true);
+
+            entity.HasIndex(e => e.ParentUserId, "IX_CourseRegistrationRequests_ParentUserId");
+
+            entity.Property(e => e.ParentName).HasMaxLength(150);
+            entity.Property(e => e.ParentPhone).HasMaxLength(20);
+            entity.Property(e => e.StudentName).HasMaxLength(150);
+            entity.Property(e => e.Note).HasMaxLength(1000);
+            entity.Property(e => e.Status)
+                .HasMaxLength(20)
+                .HasDefaultValue("New");
+            entity.Property(e => e.CreatedAt)
+                .HasPrecision(0)
+                .HasDefaultValueSql("(sysutcdatetime())");
+
+            entity.HasOne(d => d.ParentUser).WithMany(p => p.CourseRegistrationRequests)
+                .HasForeignKey(d => d.ParentUserId)
+                .OnDelete(DeleteBehavior.ClientSetNull)
+                .HasConstraintName("FK_CourseRegistrationRequests_ParentUser");
+
+            entity.HasOne(d => d.Course).WithMany(p => p.CourseRegistrationRequests)
+                .HasForeignKey(d => d.CourseId)
+                .OnDelete(DeleteBehavior.ClientSetNull)
+                .HasConstraintName("FK_CourseRegistrationRequests_Courses");
+
+            entity.HasOne(d => d.Branch).WithMany(p => p.CourseRegistrationRequests)
+                .HasForeignKey(d => d.BranchId)
+                .OnDelete(DeleteBehavior.ClientSetNull)
+                .HasConstraintName("FK_CourseRegistrationRequests_Branches");
         });
 
         modelBuilder.Entity<VwTuitionSummary>(entity =>

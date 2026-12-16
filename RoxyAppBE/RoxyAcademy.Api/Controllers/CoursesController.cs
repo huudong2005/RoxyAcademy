@@ -3,6 +3,7 @@ using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
 using RoxyAcademy.Api.Data;
 using RoxyAcademy.Api.Dtos;
+using RoxyAcademy.Api.Extensions;
 using RoxyAcademy.Api.Models;
 
 namespace RoxyAcademy.Api.Controllers;
@@ -15,7 +16,13 @@ public class CoursesController(RoxyDbContext db) : ControllerBase
     [HttpGet]
     public async Task<ActionResult<IEnumerable<CourseDto>>> GetCourses()
     {
-        var courses = await db.Courses
+        var query = db.Courses.AsQueryable();
+        if (User.GetRole() == "Parent")
+        {
+            query = query.Where(c => c.IsActive);
+        }
+
+        var courses = await query
             .Select(c => new CourseDto(c.Id, c.CourseCode, c.CourseName, c.Description, c.TotalSessions, c.DefaultFee, c.IsActive, c.CreatedAt))
             .ToListAsync();
 

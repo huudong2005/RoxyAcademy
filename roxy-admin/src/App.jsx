@@ -2,6 +2,7 @@ import { BrowserRouter, Routes, Route, Navigate } from 'react-router-dom';
 import Login from './pages/Login';
 import Dashboard from './pages/Dashboard';
 import Courses from './pages/Courses';
+import CourseRegistrations from './pages/CourseRegistrations';
 import Students from './pages/Students';
 import ClassList from './pages/ClassList';
 import Schedules from './pages/Schedules';
@@ -55,6 +56,7 @@ export default function App() {
 
               <Route element={<ProtectedRoute allowedRoles={STAFF_ROLES} />}>
                 <Route path="/courses" element={<Courses />} />
+                <Route path="/course-registrations" element={<CourseRegistrations />} />
                 <Route path="/holidays" element={<Holidays />} />
                 <Route path="/teachers" element={<Teachers />} />
                 <Route path="/teacher-attendances" element={<TeacherAttendances />} />

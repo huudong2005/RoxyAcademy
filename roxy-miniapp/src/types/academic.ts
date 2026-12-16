@@ -602,6 +602,43 @@ export interface BranchDto {
   isActive: boolean;
 }
 
+export interface CourseDto {
+  id: number;
+  courseCode?: string | null;
+  courseName: string;
+  description?: string | null;
+  totalSessions?: number | null;
+  defaultFee?: number | null;
+  isActive: boolean;
+  createdAt?: string | null;
+}
+
+export interface CreateCourseRegistrationPayload {
+  parentName: string;
+  parentPhone: string;
+  studentName: string;
+  studentDob?: string | null;
+  courseId: number;
+  branchId: number;
+  note?: string | null;
+}
+
+export interface CourseRegistrationDto {
+  id: number;
+  parentUserId: number;
+  parentName: string;
+  parentPhone: string;
+  studentName: string;
+  studentDob?: string | null;
+  courseId: number;
+  courseName: string;
+  branchId: number;
+  branchName: string;
+  note?: string | null;
+  status: string;
+  createdAt: string;
+}
+
 export interface UpdateMePayload {
   phoneNumber: string;
   email?: string | null;

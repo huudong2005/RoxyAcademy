@@ -21,6 +21,7 @@ import {
   WalletOutlineIcon,
 } from '@/components/icons';
 import { Badge, Card, SecondaryButton } from '@/components/ui';
+import TodayTopBar from '@/components/TodayTopBar';
 import { useAuth } from '@/context/authContext';
 import {
   addDays,
@@ -128,6 +129,7 @@ export default function TodayPage() {
   if (studentsLoading) {
     return (
       <div className="tab-content mx-auto w-full max-w-lg space-y-4 px-4 pt-4 pb-28">
+        <TodayTopBar />
         <Card large className="p-5 animate-pulse space-y-3">
           <div className="h-3 w-28 rounded bg-line" />
           <div className="h-6 w-48 rounded bg-line" />
@@ -144,6 +146,7 @@ export default function TodayPage() {
   if (!activeStudent) {
     return (
       <div className="tab-content mx-auto w-full max-w-lg space-y-4 px-4 pt-4 pb-28">
+        <TodayTopBar />
         <Card large className="p-6 text-center space-y-3">
           <div className="mx-auto flex h-12 w-12 items-center justify-center rounded-full border border-gold/40 bg-gold-soft text-teal">
             <UserOutlineIcon className="h-6 w-6" />
@@ -162,6 +165,8 @@ export default function TodayPage() {
 
   return (
     <div className="tab-content mx-auto w-full max-w-lg space-y-4 px-4 pt-4 pb-28">
+      <TodayTopBar />
+
       {/* Khối Header tổng quan ngày hôm nay */}
       <Card large className="p-5">
         <div className="flex items-start justify-between gap-3">

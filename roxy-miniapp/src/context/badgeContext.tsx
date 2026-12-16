@@ -14,6 +14,8 @@ export const LAST_SEEN_NEWS_ID_KEY = 'roxy_miniapp_last_seen_news_id';
 
 interface BadgeContextValue {
   hasNewBadge: boolean;
+  unreadNotificationsCount: number;
+  hasNewNewsfeed: boolean;
   refreshBadge: () => Promise<void>;
   markNewsfeedsSeen: (newsfeeds?: NewsfeedDto[]) => Promise<void>;
 }
@@ -54,14 +56,14 @@ function writeSavedNewsWatermark(id: number): void {
 
 export function BadgeProvider({ children }: { children: React.ReactNode }) {
   const { initializing, isAuthenticated } = useAuth();
-  const [hasUnreadNotifications, setHasUnreadNotifications] = useState(false);
+  const [unreadNotificationsCount, setUnreadNotificationsCount] = useState(0);
   const [hasNewNewsfeed, setHasNewNewsfeed] = useState(false);
   const requestSeqRef = useRef(0);
 
   useEffect(() => {
     if (!isAuthenticated) {
       requestSeqRef.current += 1;
-      setHasUnreadNotifications(false);
+      setUnreadNotificationsCount(0);
       setHasNewNewsfeed(false);
     }
   }, [isAuthenticated]);
@@ -82,7 +84,7 @@ export function BadgeProvider({ children }: { children: React.ReactNode }) {
     if (seq !== requestSeqRef.current) return;
 
     if (notifResult.ok) {
-      setHasUnreadNotifications(notifResult.value.length > 0);
+      setUnreadNotificationsCount(notifResult.value.length);
     }
 
     if (newsResult.ok) {
@@ -116,12 +118,15 @@ export function BadgeProvider({ children }: { children: React.ReactNode }) {
     [refreshBadge]
   );
 
-  const hasNewBadge = isAuthenticated && (hasUnreadNotifications || hasNewNewsfeed);
+  const hasNewBadge =
+    isAuthenticated && (unreadNotificationsCount > 0 || hasNewNewsfeed);
 
   return (
     <BadgeContext.Provider
       value={{
         hasNewBadge,
+        unreadNotificationsCount: isAuthenticated ? unreadNotificationsCount : 0,
+        hasNewNewsfeed: isAuthenticated && hasNewNewsfeed,
         refreshBadge,
         markNewsfeedsSeen,
       }}

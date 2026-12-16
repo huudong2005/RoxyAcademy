@@ -435,7 +435,7 @@ CREATE TABLE Notifications (
     ReadAt     DATETIME2(0)   NULL,
     CreatedAt  DATETIME2(0)   NOT NULL CONSTRAINT DF_Notif_CreatedAt DEFAULT SYSUTCDATETIME(),
     CONSTRAINT FK_Notif_Users FOREIGN KEY (UserId) REFERENCES Users(Id) ON DELETE CASCADE,  -- CASCADE #2
-    CONSTRAINT CK_Notif_Type CHECK (Type IN ('Newsfeed','Attendance','Tuition','Payment','Leave','Grade','Homework','Message','Schedule','Evaluation','System'))
+    CONSTRAINT CK_Notif_Type CHECK (Type IN ('Newsfeed','Attendance','Tuition','Payment','Leave','Grade','Homework','Message','Schedule','Evaluation','System','CourseRegistration'))
 );
 CREATE INDEX IX_Notif_User_Read ON Notifications(UserId, IsRead, CreatedAt DESC);
 GO
@@ -517,4 +517,26 @@ CREATE TABLE Holidays (
     CONSTRAINT CK_Holidays_Dates     CHECK (EndDate >= StartDate)
 );
 CREATE INDEX IX_Holidays_Dates ON Holidays(StartDate, EndDate);
+GO
+
+-- Yêu cầu đăng ký khóa học từ phụ huynh
+CREATE TABLE CourseRegistrationRequests (
+    Id           INT IDENTITY(1,1) CONSTRAINT PK_CourseRegistrationRequests PRIMARY KEY,
+    ParentUserId INT            NOT NULL,
+    ParentName   NVARCHAR(150)  NOT NULL,
+    ParentPhone  NVARCHAR(20)   NOT NULL,
+    StudentName  NVARCHAR(150)  NOT NULL,
+    StudentDob   DATE           NULL,
+    CourseId     INT            NOT NULL,
+    BranchId     INT            NOT NULL,
+    Note         NVARCHAR(1000) NULL,
+    Status       NVARCHAR(20)   NOT NULL CONSTRAINT DF_CourseRegistrationRequests_Status DEFAULT 'New',
+    CreatedAt    DATETIME2(0)   NOT NULL CONSTRAINT DF_CourseRegistrationRequests_CreatedAt DEFAULT SYSUTCDATETIME(),
+    CONSTRAINT FK_CourseRegistrationRequests_ParentUser FOREIGN KEY (ParentUserId) REFERENCES Users(Id),
+    CONSTRAINT FK_CourseRegistrationRequests_Courses    FOREIGN KEY (CourseId)     REFERENCES Courses(Id),
+    CONSTRAINT FK_CourseRegistrationRequests_Branches   FOREIGN KEY (BranchId)     REFERENCES Branches(Id),
+    CONSTRAINT CK_CourseRegistrationRequests_Status     CHECK (Status IN ('New','Contacted','Registered'))
+);
+CREATE INDEX IX_CourseRegistrationRequests_Branch_Created ON CourseRegistrationRequests(BranchId, CreatedAt DESC);
+CREATE INDEX IX_CourseRegistrationRequests_ParentUserId ON CourseRegistrationRequests(ParentUserId);
 GO
