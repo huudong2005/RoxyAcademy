@@ -1,4 +1,4 @@
-import { useState, useEffect, useCallback } from 'react';
+import { useState, useEffect } from 'react';
 import { Link } from 'react-router-dom';
 import axiosClient from '../api/axiosClient';
 import { PrimaryButton, SecondaryButton, InputPill } from './ui';
@@ -57,7 +57,7 @@ function DeactivationBlockedAlert({ branchId, message, reasons = [], onNavigate 
  * Modal Thêm mới / Chỉnh sửa thông tin Chi nhánh.
  * Mobile: Bottom sheet; Desktop: Centered modal.
  */
-export function CreateEditBranchModal({ branch, onClose, onBranchSaved, onSuccess }) {
+export function CreateEditBranchModal({ branch, onClose, onSuccess }) {
   const isEdit = Boolean(branch);
 
   const [branchName, setBranchName] = useState(branch?.branchName || '');
@@ -65,25 +65,16 @@ export function CreateEditBranchModal({ branch, onClose, onBranchSaved, onSucces
   const [phone, setPhone] = useState(branch?.phone || '');
   const [isActive, setIsActive] = useState(branch ? Boolean(branch.isActive) : true);
 
-  // Giữ ID chi nhánh vừa tạo nếu bước tạo tài khoản quản lý bị lỗi để tránh tạo trùng khi thử lại
-  const [createdBranchId, setCreatedBranchId] = useState(null);
-
-  // Thông tin quản lý hiện tại (khi sửa) & form tạo tài khoản quản lý (tùy chọn)
+  // Thông tin quản lý hiện tại của chi nhánh (chỉ đọc khi sửa)
   const [loadingManager, setLoadingManager] = useState(isEdit);
   const [managerLoadError, setManagerLoadError] = useState('');
   const [existingManagers, setExistingManagers] = useState([]);
-  const [managerFullName, setManagerFullName] = useState('');
-  const [managerPhone, setManagerPhone] = useState('');
-  const [managerPassword, setManagerPassword] = useState('');
-  const [showPassword, setShowPassword] = useState(false);
 
   const [fieldErrors, setFieldErrors] = useState({});
   const [submitError, setSubmitError] = useState('');
   const [isDeactivationBlocked, setIsDeactivationBlocked] = useState(false);
   const [blockedReasons, setBlockedReasons] = useState([]);
   const [isSubmitting, setIsSubmitting] = useState(false);
-
-  const hasExistingManager = isEdit && existingManagers.length > 0;
 
   // Tải danh sách quản lý hiện tại của chi nhánh khi mở modal sửa
   useEffect(() => {
@@ -122,21 +113,16 @@ export function CreateEditBranchModal({ branch, onClose, onBranchSaved, onSucces
     };
   }, [isEdit, branch?.id]);
 
-  const handleClose = useCallback(() => {
-    setShowPassword(false);
-    onClose();
-  }, [onClose]);
-
   // Đóng modal bằng phím Escape
   useEffect(() => {
     const handleKeyDown = (e) => {
       if (e.key === 'Escape' && !isSubmitting) {
-        handleClose();
+        onClose();
       }
     };
     window.addEventListener('keydown', handleKeyDown);
     return () => window.removeEventListener('keydown', handleKeyDown);
-  }, [isSubmitting, handleClose]);
+  }, [isSubmitting, onClose]);
 
   const validate = () => {
     const errors = {};
@@ -163,32 +149,6 @@ export function CreateEditBranchModal({ branch, onClose, onBranchSaved, onSucces
       }
     }
 
-    const trimmedManagerName = managerFullName.trim();
-    const trimmedManagerPhone = managerPhone.trim();
-    const hasAnyManagerField =
-      !hasExistingManager &&
-      !loadingManager &&
-      !managerLoadError &&
-      (trimmedManagerName.length > 0 ||
-        trimmedManagerPhone.length > 0 ||
-        managerPassword.length > 0);
-
-    if (hasAnyManagerField) {
-      if (!trimmedManagerName) {
-        errors.managerFullName = 'Vui lòng nhập họ tên quản lý.';
-      }
-      if (!trimmedManagerPhone) {
-        errors.managerPhone = 'Vui lòng nhập số điện thoại quản lý.';
-      } else if (!/^0\d{9}$/.test(trimmedManagerPhone)) {
-        errors.managerPhone = 'Số điện thoại quản lý phải gồm 10 chữ số và bắt đầu bằng 0.';
-      }
-      if (!managerPassword) {
-        errors.managerPassword = 'Vui lòng nhập mật khẩu cho tài khoản quản lý.';
-      } else if (managerPassword.length < 8) {
-        errors.managerPassword = 'Mật khẩu phải có tối thiểu 8 ký tự.';
-      }
-    }
-
     setFieldErrors(errors);
     return Object.keys(errors).length === 0;
   };
@@ -204,20 +164,9 @@ export function CreateEditBranchModal({ branch, onClose, onBranchSaved, onSucces
     if (!validate()) return;
 
     const trimmedPhone = phone.trim();
-    const trimmedManagerName = managerFullName.trim();
-    const trimmedManagerPhone = managerPhone.trim();
-    const shouldCreateManager =
-      !hasExistingManager &&
-      !loadingManager &&
-      !managerLoadError &&
-      (trimmedManagerName.length > 0 ||
-        trimmedManagerPhone.length > 0 ||
-        managerPassword.length > 0);
 
     setIsSubmitting(true);
     try {
-      let targetBranchId = isEdit ? branch.id : createdBranchId;
-
       if (isEdit) {
         await axiosClient.put(`/Branches/${branch.id}`, {
           branchName: branchName.trim(),
@@ -225,62 +174,18 @@ export function CreateEditBranchModal({ branch, onClose, onBranchSaved, onSucces
           phone: trimmedPhone || null,
           isActive,
         });
-      } else if (targetBranchId) {
-        await axiosClient.put(`/Branches/${targetBranchId}`, {
-          branchName: branchName.trim(),
-          address: address.trim(),
-          phone: trimmedPhone || null,
-          isActive: true,
-        });
       } else {
-        const branchRes = await axiosClient.post('/Branches', {
+        await axiosClient.post('/Branches', {
           branchName: branchName.trim(),
           address: address.trim(),
           phone: trimmedPhone || null,
         });
-        targetBranchId = branchRes.data?.id;
-        if (!targetBranchId) {
-          throw new Error('Không nhận được mã chi nhánh mới từ máy chủ.');
-        }
-        setCreatedBranchId(targetBranchId);
-      }
-
-      onBranchSaved?.();
-
-      if (shouldCreateManager) {
-        try {
-          await axiosClient.post('/Users', {
-            phoneNumber: trimmedManagerPhone,
-            fullName: trimmedManagerName,
-            role: 'BranchManager',
-            branchId: targetBranchId,
-            password: managerPassword,
-          });
-          onSuccess(
-            isEdit
-              ? 'Cập nhật chi nhánh và tạo tài khoản quản lý thành công.'
-              : 'Thêm chi nhánh mới và tạo tài khoản quản lý thành công.'
-          );
-        } catch (userErr) {
-          console.error('Lỗi tạo tài khoản quản lý chi nhánh:', userErr);
-          const userErrMsg =
-            userErr.response?.data?.message ||
-            'Không thể tạo tài khoản quản lý. Vui lòng thử lại.';
-          setSubmitError(
-            isEdit
-              ? `Đã cập nhật thông tin chi nhánh, nhưng chưa tạo được tài khoản quản lý: ${userErrMsg} Bạn có thể sửa lại thông tin để thử lại.`
-              : `Chi nhánh đã được tạo thành công (#BR-${targetBranchId}), nhưng chưa tạo được tài khoản quản lý: ${userErrMsg} Bạn có thể sửa lại số điện thoại để thử lại hoặc thêm sau ở mục Chỉnh sửa chi nhánh.`
-          );
-        }
-        return;
       }
 
       onSuccess(
         isEdit
           ? 'Cập nhật thông tin chi nhánh thành công.'
-          : createdBranchId
-            ? 'Đã lưu thông tin chi nhánh.'
-            : 'Thêm chi nhánh mới thành công.'
+          : 'Thêm chi nhánh mới thành công.'
       );
     } catch (err) {
       console.error('Lỗi lưu chi nhánh:', err);
@@ -477,146 +382,41 @@ export function CreateEditBranchModal({ branch, onClose, onBranchSaved, onSucces
             </div>
           )}
 
-          {/* Tài khoản quản lý (BranchManager) */}
-          {isEdit && loadingManager ? (
+          {/* Thông tin quản lý chi nhánh (CHỈ ĐỌC KHI SỬA) */}
+          {isEdit && (
             <div className="pt-2 border-t border-line/60">
-              <div className="flex items-center gap-2 text-xs text-ink-muted py-2">
-                <span className="w-3.5 h-3.5 border-2 border-teal/30 border-t-teal rounded-full animate-spin" />
-                <span>Đang tải thông tin tài khoản quản lý...</span>
-              </div>
-            </div>
-          ) : isEdit && managerLoadError ? (
-            <div className="pt-2 border-t border-line/60">
-              <div className="bg-amber-50 border border-amber-200 text-amber-800 text-xs rounded-card p-3">
-                {managerLoadError}
-              </div>
-            </div>
-          ) : hasExistingManager ? (
-            <div className="pt-2 border-t border-line/60">
-              <div className="bg-surface-subtle border border-line rounded-card p-3 space-y-1">
-                <p className="text-[11px] font-semibold uppercase tracking-wider text-ink-muted">
-                  Tài khoản quản lý
-                </p>
-                {existingManagers.map((m) => (
-                  <p key={m.id} className="text-sm text-ink">
-                    Quản lý hiện tại:{' '}
-                    <span className="font-semibold text-teal">{m.fullName}</span> —{' '}
-                    <span className="font-mono">{m.phoneNumber}</span>
-                  </p>
-                ))}
-              </div>
-            </div>
-          ) : (
-            <div className="pt-2 border-t border-line/60 space-y-3">
-              <div>
-                <h4 className="text-xs font-bold uppercase tracking-wider text-teal">
-                  Tài khoản quản lý (tùy chọn)
-                </h4>
-                <p className="text-xs text-ink-muted mt-0.5">
-                  Để trống cả 3 ô nếu chưa cần tạo tài khoản quản lý cho chi nhánh này.
-                </p>
-              </div>
-
-              {/* Họ tên quản lý */}
-              <div>
-                <label className="block text-xs font-semibold text-ink mb-1.5">
-                  Họ tên quản lý
-                </label>
-                <InputPill
-                  type="text"
-                  maxLength={100}
-                  value={managerFullName}
-                  onChange={(e) => {
-                    setManagerFullName(e.target.value);
-                    if (fieldErrors.managerFullName) {
-                      setFieldErrors((prev) => ({ ...prev, managerFullName: '' }));
-                    }
-                  }}
-                  placeholder="VD: Nguyễn Văn A"
-                  className={
-                    fieldErrors.managerFullName
-                      ? '!border-rose-400 bg-rose-50/40 focus:!border-rose-500 focus:!ring-rose-500/20'
-                      : ''
-                  }
-                />
-                {fieldErrors.managerFullName && (
-                  <p className="mt-1 text-xs text-rose-600">{fieldErrors.managerFullName}</p>
-                )}
-              </div>
-
-              {/* Số điện thoại quản lý */}
-              <div>
-                <label className="block text-xs font-semibold text-ink mb-1.5">
-                  Số điện thoại quản lý
-                </label>
-                <InputPill
-                  type="tel"
-                  maxLength={10}
-                  value={managerPhone}
-                  onChange={(e) => {
-                    setManagerPhone(e.target.value);
-                    if (fieldErrors.managerPhone) {
-                      setFieldErrors((prev) => ({ ...prev, managerPhone: '' }));
-                    }
-                  }}
-                  placeholder="VD: 0912345678"
-                  className={
-                    fieldErrors.managerPhone
-                      ? '!border-rose-400 bg-rose-50/40 focus:!border-rose-500 focus:!ring-rose-500/20'
-                      : ''
-                  }
-                />
-                {fieldErrors.managerPhone && (
-                  <p className="mt-1 text-xs text-rose-600">{fieldErrors.managerPhone}</p>
-                )}
-              </div>
-
-              {/* Mật khẩu quản lý */}
-              <div>
-                <label className="block text-xs font-semibold text-ink mb-1.5">
-                  Mật khẩu
-                </label>
-                <div className="relative">
-                  <InputPill
-                    type={showPassword ? 'text' : 'password'}
-                    autoComplete="new-password"
-                    value={managerPassword}
-                    onChange={(e) => {
-                      setManagerPassword(e.target.value);
-                      if (fieldErrors.managerPassword) {
-                        setFieldErrors((prev) => ({ ...prev, managerPassword: '' }));
-                      }
-                    }}
-                    placeholder="Tối thiểu 8 ký tự"
-                    className={`pr-11 ${
-                      fieldErrors.managerPassword
-                        ? '!border-rose-400 bg-rose-50/40 focus:!border-rose-500 focus:!ring-rose-500/20'
-                        : ''
-                    }`}
-                  />
-                  <button
-                    type="button"
-                    onClick={() => setShowPassword((prev) => !prev)}
-                    className="absolute inset-y-0 right-0 flex items-center pr-3.5 text-ink-muted hover:text-ink-secondary focus:outline-none cursor-pointer"
-                    tabIndex={-1}
-                    aria-label={showPassword ? 'Ẩn mật khẩu' : 'Hiện mật khẩu'}
-                  >
-                    {showPassword ? (
-                      <svg className="h-4 w-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                        <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M13.875 18.825A10.05 10.05 0 0112 19c-4.478 0-8.268-2.943-9.543-7a9.97 9.97 0 011.563-3.029m5.858.908a3 3 0 114.243 4.243M9.878 9.878l4.242 4.242M9.88 9.88l-3.29-3.29m7.532 7.532l3.29 3.29M3 3l18 18" />
-                      </svg>
-                    ) : (
-                      <svg className="h-4 w-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                        <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M15 12a3 3 0 11-6 0 3 3 0 016 0z" />
-                        <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M2.458 12C3.732 7.943 7.523 5 12 5c4.478 0 8.268 2.943 9.542 7-1.274 4.057-5.064 7-9.542 7-4.477 0-8.268-2.943-9.542-7z" />
-                      </svg>
-                    )}
-                  </button>
+              {loadingManager ? (
+                <div className="flex items-center gap-2 text-xs text-ink-muted py-2">
+                  <span className="w-3.5 h-3.5 border-2 border-teal/30 border-t-teal rounded-full animate-spin" />
+                  <span>Đang tải thông tin quản lý chi nhánh...</span>
                 </div>
-                {fieldErrors.managerPassword && (
-                  <p className="mt-1 text-xs text-rose-600">{fieldErrors.managerPassword}</p>
-                )}
-              </div>
+              ) : managerLoadError ? (
+                <div className="bg-amber-50 border border-amber-200 text-amber-800 text-xs rounded-card p-3 space-y-1">
+                  <p>{managerLoadError}</p>
+                  <p className="text-ink-muted">
+                    Tạo và sửa tài khoản quản lý tại Quản lý Nhân sự.
+                  </p>
+                </div>
+              ) : (
+                <div className="bg-surface-subtle border border-line rounded-card p-3 space-y-1">
+                  {existingManagers.length > 0 ? (
+                    existingManagers.map((m) => (
+                      <p key={m.id} className="text-sm text-ink">
+                        Quản lý chi nhánh:{' '}
+                        <span className="font-semibold text-teal">{m.fullName}</span>{' '}
+                        (<span className="font-mono">{m.phoneNumber}</span>)
+                      </p>
+                    ))
+                  ) : (
+                    <p className="text-sm font-medium text-ink-secondary">
+                      Chưa có quản lý chi nhánh
+                    </p>
+                  )}
+                  <p className="text-xs text-ink-muted">
+                    Tạo và sửa tài khoản quản lý tại Quản lý Nhân sự.
+                  </p>
+                </div>
+              )}
             </div>
           )}
 
@@ -625,7 +425,7 @@ export function CreateEditBranchModal({ branch, onClose, onBranchSaved, onSucces
             <SecondaryButton
               type="button"
               disabled={isSubmitting}
-              onClick={handleClose}
+              onClick={onClose}
             >
               Hủy bỏ
             </SecondaryButton>
