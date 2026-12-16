@@ -8,12 +8,32 @@ import { getStoredUser } from '../utils/authStorage';
 import {
   PageHeader,
   Card,
+  Badge,
   PrimaryButton,
   SecondaryButton,
   IconButton,
   InputPill,
   CustomSelect,
 } from '../components/ui';
+import { getPositionMeta } from '../utils/personnelPositions';
+
+const REQUESTER_FILTER_OPTIONS = [
+  { value: 'all', label: 'Tất cả đối tượng' },
+  { value: 'Student', label: 'Học viên' },
+  { value: 'Teacher', label: 'Giáo viên' },
+  { value: 'Staff:BranchManager', label: 'Admin chi nhánh' },
+  { value: 'Staff:Staff', label: 'Nhân viên' },
+  { value: 'Staff:CivilServant', label: 'Công chức viên chức' },
+  { value: 'Staff:Accountant', label: 'Kế toán' },
+];
+
+const STAFF_POSITION_FILTER_OPTIONS = [
+  { value: '', label: 'Tất cả chức vụ nhân sự' },
+  { value: 'BranchManager', label: 'Admin chi nhánh' },
+  { value: 'Staff', label: 'Nhân viên' },
+  { value: 'CivilServant', label: 'Công chức viên chức' },
+  { value: 'Accountant', label: 'Kế toán' },
+];
 
 // Helper: Định dạng ngày kèm thứ tiếng Việt (VD: "Thứ Sáu, 14/11/2026")
 function formatDateWithWeekday(dateString) {
@@ -68,6 +88,11 @@ export default function LeaveRequests() {
   const [classes, setClasses] = useState([]);
   const [students, setStudents] = useState([]);
   const [teachers, setTeachers] = useState([]);
+  const [staffList, setStaffList] = useState([]);
+
+  // Bộ lọc nhanh khi chọn Nhân sự trong modal tạo đơn
+  const [staffPositionQuickFilter, setStaffPositionQuickFilter] = useState('');
+  const [staffBranchQuickFilter, setStaffBranchQuickFilter] = useState('');
 
   // Bộ lọc
   const [searchParams] = useSearchParams();
@@ -177,21 +202,37 @@ export default function LeaveRequests() {
           }
         }
 
-        // Tải danh sách giáo viên (chỉ staff cần để duyệt hoặc chọn)
+        // Tải danh sách giáo viên & nhân sự (chỉ staff cần để tạo hộ hoặc duyệt)
         if (isStaff) {
-          try {
-            const teacherRes = await axiosClient.get('/Users?role=Teacher&pageSize=100');
-            if (!ignore) {
-              const rawT = teacherRes.data;
+          const todayParts = getLocalTodayISO().split('-');
+          const curYear = Number(todayParts[0]);
+          const curMonth = Number(todayParts[1]);
+
+          const [teacherRes, staffRes] = await Promise.allSettled([
+            axiosClient.get('/Users?role=Teacher&pageSize=100'),
+            axiosClient.get('/staff-daily-attendances/summary', {
+              params: { year: curYear, month: curMonth },
+            }),
+          ]);
+
+          if (!ignore) {
+            if (teacherRes.status === 'fulfilled') {
+              const rawT = teacherRes.value.data;
               const tList = Array.isArray(rawT?.items) ? rawT.items : Array.isArray(rawT) ? rawT : [];
               if (isBranchManager && currentUser.branchId) {
                 setTeachers(tList.filter((t) => t.branchId === currentUser.branchId));
               } else {
                 setTeachers(tList);
               }
+            } else {
+              console.warn('Lỗi tải danh sách giáo viên:', teacherRes.reason);
             }
-          } catch (tErr) {
-            console.warn('Lỗi tải danh sách giáo viên:', tErr);
+
+            if (staffRes.status === 'fulfilled') {
+              setStaffList(Array.isArray(staffRes.value.data) ? staffRes.value.data : []);
+            } else {
+              console.warn('Lỗi tải danh sách nhân sự:', staffRes.reason);
+            }
           }
         }
       } catch (err) {
@@ -217,7 +258,14 @@ export default function LeaveRequests() {
       setError('');
       try {
         const params = {};
-        if (requesterTypeFilter !== 'all') params.requesterType = requesterTypeFilter;
+        if (requesterTypeFilter !== 'all') {
+          if (requesterTypeFilter.startsWith('Staff:')) {
+            params.requesterType = 'Staff';
+            params.position = requesterTypeFilter.slice('Staff:'.length);
+          } else {
+            params.requesterType = requesterTypeFilter;
+          }
+        }
         if (studentFilter) params.studentId = studentFilter;
         if (classFilter) params.classId = classFilter;
         if (isSuperAdmin && branchFilter) params.branchId = branchFilter;
@@ -293,6 +341,8 @@ export default function LeaveRequests() {
     return leaveRequests.filter((lr) => {
       const stuName = (lr.studentName || '').toLowerCase();
       const teaName = (lr.teacherName || '').toLowerCase();
+      const staffName = (lr.staffName || '').toLowerCase();
+      const posLabel = lr.position ? getPositionMeta(lr.position).label.toLowerCase() : '';
       const reqName = (lr.requestedByName || '').toLowerCase();
       const clsName = (lr.className || '').toLowerCase();
       const reason = (lr.reason || '').toLowerCase();
@@ -301,6 +351,8 @@ export default function LeaveRequests() {
       return (
         stuName.includes(kw) ||
         teaName.includes(kw) ||
+        staffName.includes(kw) ||
+        posLabel.includes(kw) ||
         reqName.includes(kw) ||
         clsName.includes(kw) ||
         reason.includes(kw) ||
@@ -340,11 +392,22 @@ export default function LeaveRequests() {
     requesterType: isTeacher ? 'Teacher' : 'Student',
     studentId: '',
     teacherId: isTeacher ? String(currentUser.id) : '',
+    staffId: '',
     classId: '',
     scheduleId: '',
     leaveDate: '',
     reason: '',
   });
+
+  const filteredStaffForForm = useMemo(() => {
+    return staffList.filter((s) => {
+      if (staffPositionQuickFilter && s.position !== staffPositionQuickFilter) return false;
+      if (isSuperAdmin && staffBranchQuickFilter && String(s.branchId) !== String(staffBranchQuickFilter)) {
+        return false;
+      }
+      return true;
+    });
+  }, [staffList, staffPositionQuickFilter, staffBranchQuickFilter, isSuperAdmin]);
 
   // Danh sách buổi học khi chọn class & leaveDate trong modal tạo đơn
   const [availableSchedules, setAvailableSchedules] = useState([]);
@@ -374,11 +437,14 @@ export default function LeaveRequests() {
       requesterType: initialRequesterType,
       studentId: initialStudentId,
       teacherId: initialTeacherId,
+      staffId: '',
       classId: '',
       scheduleId: '',
       leaveDate: today,
       reason: '',
     });
+    setStaffPositionQuickFilter('');
+    setStaffBranchQuickFilter('');
     setAvailableSchedules([]);
     setIsCreateModalOpen(true);
   };
@@ -432,7 +498,7 @@ export default function LeaveRequests() {
     e.preventDefault();
     setCreateError('');
 
-    const { requesterType, studentId, teacherId, classId, scheduleId, leaveDate, reason } = createFormData;
+    const { requesterType, studentId, teacherId, staffId, classId, scheduleId, leaveDate, reason } = createFormData;
 
     // Validation
     if (!leaveDate) {
@@ -458,19 +524,32 @@ export default function LeaveRequests() {
         setCreateError('Vui lòng chọn giáo viên xin nghỉ dạy.');
         return;
       }
+    } else if (requesterType === 'Staff') {
+      if (!staffId) {
+        setCreateError('Vui lòng chọn nhân sự xin nghỉ.');
+        return;
+      }
     }
 
     setCreateSubmitting(true);
     try {
-      const payload = {
-        requesterType,
-        studentId: requesterType === 'Student' ? Number(studentId) : null,
-        teacherId: requesterType === 'Teacher' ? Number(teacherId || currentUser.id) : null,
-        classId: classId ? Number(classId) : null,
-        scheduleId: scheduleId ? Number(scheduleId) : null,
-        leaveDate,
-        reason: reason.trim(),
-      };
+      const payload =
+        requesterType === 'Staff'
+          ? {
+              requesterType: 'Staff',
+              staffId: Number(staffId),
+              leaveDate,
+              reason: reason.trim(),
+            }
+          : {
+              requesterType,
+              studentId: requesterType === 'Student' ? Number(studentId) : null,
+              teacherId: requesterType === 'Teacher' ? Number(teacherId || currentUser.id) : null,
+              classId: classId ? Number(classId) : null,
+              scheduleId: scheduleId ? Number(scheduleId) : null,
+              leaveDate,
+              reason: reason.trim(),
+            };
 
       await axiosClient.post('/LeaveRequests', payload);
 
@@ -575,7 +654,7 @@ export default function LeaveRequests() {
     setConfirmModal({
       mode: 'confirm',
       title: 'Xác nhận phê duyệt',
-      message: `Xác nhận phê duyệt đơn xin nghỉ #${req.id} cho ${req.studentName || req.teacherName}?`,
+      message: `Xác nhận phê duyệt đơn xin nghỉ #${req.id} cho ${getRequesterDisplayName(req)}?`,
       onConfirm: async () => {
         try {
           const res = await axiosClient.put(`/LeaveRequests/${req.id}/review`, {
@@ -717,18 +796,61 @@ export default function LeaveRequests() {
     }
   };
 
-  const renderRequesterBadge = (type) => {
-    if (type === 'Teacher') {
+  const getRequesterDisplayName = (req) => {
+    if (!req) return 'Chưa cập nhật tên';
+    if (req.requesterType === 'Student') return req.studentName || 'Chưa cập nhật tên';
+    if (req.requesterType === 'Staff') return req.staffName || req.teacherName || 'Chưa cập nhật tên';
+    return req.teacherName || 'Chưa cập nhật tên';
+  };
+
+  const isCreatedOnBehalf = (req) => {
+    if (!req || !req.requestedByName) return false;
+    if (req.requesterType === 'Staff') {
+      return Boolean(req.requestedBy && req.staffId && Number(req.requestedBy) !== Number(req.staffId));
+    }
+    if (req.requesterType === 'Teacher') {
+      return Boolean(req.requestedBy && req.teacherId && Number(req.requestedBy) !== Number(req.teacherId));
+    }
+    if (req.requesterType === 'Student') {
+      return req.requestedByName !== req.studentName;
+    }
+    return false;
+  };
+
+  const isOwnBranchManagerLeave = (req) =>
+    Boolean(
+      isBranchManager &&
+        req &&
+        req.requesterType === 'Staff' &&
+        Number(req.staffId) === Number(currentUser.id)
+    );
+
+  const canReviewRequest = (req) => canReview && !isOwnBranchManagerLeave(req);
+
+  const renderRequesterBadge = (reqOrType) => {
+    const type = typeof reqOrType === 'string' ? reqOrType : reqOrType?.requesterType;
+    const position = typeof reqOrType === 'object' ? reqOrType?.position : null;
+
+    if (type === 'Staff') {
+      const meta = getPositionMeta(position || 'Staff');
       return (
-        <span className="inline-flex items-center gap-1 rounded-full border border-indigo-200 bg-indigo-50 px-2 py-0.5 text-[11px] font-semibold text-indigo-700">
-          <span>👩‍🏫</span> Giáo viên
-        </span>
+        <Badge variant={meta.badgeVariant} className="normal-case tracking-normal">
+          {meta.label}
+        </Badge>
+      );
+    }
+    if (type === 'Teacher') {
+      const meta = getPositionMeta('Teacher');
+      return (
+        <Badge variant={meta.badgeVariant} className="normal-case tracking-normal">
+          {meta.label}
+        </Badge>
       );
     }
     return (
-      <span className="inline-flex items-center gap-1 rounded-full border border-sky-200 bg-sky-50 px-2 py-0.5 text-[11px] font-semibold text-sky-700">
-        <span>🎓</span> Học viên
-      </span>
+      <Badge variant="blue" className="normal-case tracking-normal">
+        Học viên
+      </Badge>
     );
   };
 
@@ -765,7 +887,7 @@ export default function LeaveRequests() {
       <PageHeader
         eyebrow="Nghỉ phép & Chuyên cần"
         title="Quản lý Đơn xin nghỉ phép"
-        description="Theo dõi, tiếp nhận và xét duyệt đơn xin nghỉ học của học viên và nghỉ dạy của giáo viên tại các chi nhánh."
+        description="Theo dõi, tiếp nhận và xét duyệt đơn xin nghỉ học của học viên, nghỉ dạy của giáo viên và nghỉ phép của nhân sự tại các chi nhánh."
         actions={
           <PrimaryButton type="button" onClick={handleOpenCreateModal}>
             <svg className="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2.5}>
@@ -839,20 +961,16 @@ export default function LeaveRequests() {
             )}
           </div>
 
-          {/* Lọc theo Đối tượng */}
-          <div className="w-full sm:flex-1 sm:min-w-[165px]">
+          {/* Lọc theo Đối tượng / Chức vụ (7 lựa chọn) */}
+          <div className="w-full sm:flex-1 sm:min-w-[185px]">
             <CustomSelect
               value={requesterTypeFilter}
-              aria-label="Lọc theo đối tượng"
+              aria-label="Lọc theo đối tượng và chức vụ"
               onChange={(v) => {
                 setRequesterTypeFilter(v);
                 setCurrentPage(1);
               }}
-              options={[
-                { value: 'all', label: 'Tất cả đối tượng' },
-                { value: 'Student', label: '🎓 Học viên xin nghỉ' },
-                { value: 'Teacher', label: '👩‍🏫 Giáo viên xin nghỉ' },
-              ]}
+              options={REQUESTER_FILTER_OPTIONS}
             />
           </div>
 
@@ -1080,8 +1198,12 @@ export default function LeaveRequests() {
                   {paginatedRequests.map((req) => {
                     const isPending = req.status === 'Pending';
                     const isStudentReq = req.requesterType === 'Student';
-                    const displayName = isStudentReq ? req.studentName : req.teacherName;
-                    const canCancelThis = isPending && (req.requestedBy === currentUser.id || canReview);
+                    const isStaffReq = req.requesterType === 'Staff';
+                    const displayName = getRequesterDisplayName(req);
+                    const onBehalf = isCreatedOnBehalf(req);
+                    const isOwnBm = isOwnBranchManagerLeave(req);
+                    const canReviewThis = canReviewRequest(req);
+                    const canCancelThis = isPending && (req.requestedBy === currentUser.id || canReviewThis);
 
                     return (
                       <tr
@@ -1104,21 +1226,29 @@ export default function LeaveRequests() {
                             <div className="min-w-0">
                               <div className="flex items-center gap-1.5 flex-wrap">
                                 <span className="font-semibold text-ink truncate">
-                                  {displayName || 'Chưa cập nhật tên'}
+                                  {displayName}
                                 </span>
-                                {renderRequesterBadge(req.requesterType)}
+                                {renderRequesterBadge(req)}
                               </div>
                               <div className="text-xs text-ink-secondary mt-0.5 space-x-1">
                                 {isStudentReq && req.studentId && (
-                                  <span className="font-mono text-[11px] font-semibold text-ink-secondary">
-                                    #STU-{req.studentId}
+                                  <>
+                                    <span className="font-mono text-[11px] font-semibold text-ink-secondary">
+                                      #STU-{req.studentId}
+                                    </span>
+                                    <span>•</span>
+                                  </>
+                                )}
+                                {onBehalf ? (
+                                  <span className="italic text-teal font-medium">
+                                    Tạo hộ bởi: {req.requestedByName}
+                                  </span>
+                                ) : (
+                                  <span className="italic">
+                                    Gửi bởi:{' '}
+                                    {req.requestedByName || (req.requestedBy === currentUser.id ? 'Tôi' : 'Phụ huynh')}
                                   </span>
                                 )}
-                                <span>•</span>
-                                <span className="italic">
-                                  Gửi bởi:{' '}
-                                  {req.requestedByName || (req.requestedBy === currentUser.id ? 'Tôi' : 'Phụ huynh')}
-                                </span>
                               </div>
                             </div>
                           </div>
@@ -1128,7 +1258,11 @@ export default function LeaveRequests() {
                         <td className="px-4 py-3.5">
                           <div>
                             <div className="font-medium text-ink">
-                              {req.className || (
+                              {isStaffReq ? (
+                                <span className="text-ink-secondary">Nghỉ phép theo ngày công</span>
+                              ) : req.className ? (
+                                req.className
+                              ) : (
                                 <span className="text-ink-muted italic">Nghỉ cả ngày — tất cả các lớp đang học</span>
                               )}
                             </div>
@@ -1136,7 +1270,11 @@ export default function LeaveRequests() {
                               📅 {formatDateWithWeekday(req.leaveDate)}
                             </div>
                             <div className="text-[11px] text-ink-secondary mt-0.5">
-                              {req.scheduleId ? (
+                              {isStaffReq ? (
+                                <span className="inline-block rounded-full bg-surface-subtle px-2 py-0.2 text-[10px] text-ink-secondary font-medium">
+                                  Nghỉ cả ngày
+                                </span>
+                              ) : req.scheduleId ? (
                                 <span className="inline-flex items-center gap-1 text-ink-secondary">
                                   <span>⏰ Buổi #{req.scheduleId}</span>
                                 </span>
@@ -1165,14 +1303,24 @@ export default function LeaveRequests() {
                         {/* Cột 4: Trạng thái */}
                         <td className="px-4 py-3.5 whitespace-nowrap">
                           {renderStatusBadge(req.status)}
+                          {isOwnBm && isPending && (
+                            <div className="text-[10px] font-semibold text-amber-800 mt-1">
+                              Chờ Admin tổng duyệt
+                            </div>
+                          )}
                           {req.status === 'Approved' && isStudentReq && (
                             <div className="text-[10px] font-medium text-emerald-700 mt-1 flex items-center gap-0.5">
                               <span>✓</span> Đã đồng bộ điểm danh
                             </div>
                           )}
-                          {req.status === 'Approved' && !isStudentReq && (
+                          {req.status === 'Approved' && req.requesterType === 'Teacher' && (
                             <div className="text-[10px] font-medium text-emerald-700 mt-1 flex items-center gap-0.5">
                               <span>✓</span> Đã xử lý lịch dạy
+                            </div>
+                          )}
+                          {req.status === 'Approved' && isStaffReq && (
+                            <div className="text-[10px] font-medium text-emerald-700 mt-1 flex items-center gap-0.5">
+                              <span>✓</span> Đã đồng bộ ngày công
                             </div>
                           )}
                         </td>
@@ -1200,7 +1348,7 @@ export default function LeaveRequests() {
                             </div>
                           ) : req.status === 'Pending' ? (
                             <span className="text-xs text-ink-muted italic">
-                              — (Đang chờ xét duyệt)
+                              {isOwnBm ? '— (Chờ Admin tổng duyệt)' : '— (Đang chờ xét duyệt)'}
                             </span>
                           ) : (
                             <div className="text-xs">
@@ -1227,8 +1375,8 @@ export default function LeaveRequests() {
                         {/* Cột 6: Thao tác */}
                         <td className="px-4 py-3.5 text-center whitespace-nowrap" onClick={(e) => e.stopPropagation()}>
                           <div className="inline-flex items-center justify-center gap-1">
-                            {/* Phím duyệt nhanh cho SuperAdmin & BranchManager khi Pending */}
-                            {canReview && isPending && (
+                            {/* Phím duyệt nhanh cho SuperAdmin & BranchManager (trừ đơn của chính BranchManager) */}
+                            {canReviewThis && isPending && (
                               <>
                                 <IconButton
                                   variant="neutral"
@@ -1253,7 +1401,7 @@ export default function LeaveRequests() {
                             )}
 
                             {/* Hủy đơn khi Pending */}
-                            {canCancelThis && !canReview && (
+                            {canCancelThis && !canReviewThis && (
                               <IconButton
                                 variant="danger"
                                 onClick={(e) => handleCancelRequest(req, e)}
@@ -1265,8 +1413,8 @@ export default function LeaveRequests() {
                               </IconButton>
                             )}
 
-                            {/* Hủy đơn đã duyệt (dành cho SuperAdmin & BranchManager khi Approved) */}
-                            {canReview && req.status === 'Approved' && (
+                            {/* Hủy đơn đã duyệt (dành cho SuperAdmin & BranchManager khi Approved, trừ đơn tự duyệt) */}
+                            {canReviewThis && req.status === 'Approved' && (
                               <IconButton
                                 variant="danger"
                                 onClick={(e) => handleCancelRequest(req, e)}
@@ -1303,8 +1451,12 @@ export default function LeaveRequests() {
               {paginatedRequests.map((req) => {
                 const isPending = req.status === 'Pending';
                 const isStudentReq = req.requesterType === 'Student';
-                const displayName = isStudentReq ? req.studentName : req.teacherName;
-                const canCancelThis = isPending && (req.requestedBy === currentUser.id || canReview);
+                const isStaffReq = req.requesterType === 'Staff';
+                const displayName = getRequesterDisplayName(req);
+                const onBehalf = isCreatedOnBehalf(req);
+                const isOwnBm = isOwnBranchManagerLeave(req);
+                const canReviewThis = canReviewRequest(req);
+                const canCancelThis = isPending && (req.requestedBy === currentUser.id || canReviewThis);
 
                 return (
                   <div
@@ -1324,15 +1476,22 @@ export default function LeaveRequests() {
                         </div>
                         <div>
                           <div className="font-semibold text-ink text-sm">
-                            {displayName || 'Chưa cập nhật tên'}
+                            {displayName}
                           </div>
-                          <div className="flex items-center gap-1 text-[11px] text-ink-secondary">
-                            {renderRequesterBadge(req.requesterType)}
+                          <div className="flex items-center gap-1 text-[11px] text-ink-secondary flex-wrap mt-0.5">
+                            {renderRequesterBadge(req)}
                             {isStudentReq && req.studentId && <span>• #STU-{req.studentId}</span>}
                           </div>
                         </div>
                       </div>
-                      <div>{renderStatusBadge(req.status)}</div>
+                      <div className="text-right">
+                        {renderStatusBadge(req.status)}
+                        {isOwnBm && isPending && (
+                          <div className="text-[10px] font-semibold text-amber-800 mt-1">
+                            Chờ Admin tổng duyệt
+                          </div>
+                        )}
+                      </div>
                     </div>
 
                     {/* Chi tiết ngày nghỉ & lớp */}
@@ -1341,8 +1500,9 @@ export default function LeaveRequests() {
                         📅 {formatDateWithWeekday(req.leaveDate)}
                       </div>
                       <div className="text-ink">
-                        🏫 {req.className || 'Nghỉ cả ngày — tất cả các lớp đang học'}
-                        {req.scheduleId && ` • Buổi #${req.scheduleId}`}
+                        {isStaffReq
+                          ? `🏢 ${req.branchName || 'Nghỉ phép theo ngày công'}`
+                          : `🏫 ${req.className || 'Nghỉ cả ngày — tất cả các lớp đang học'}${req.scheduleId ? ` • Buổi #${req.scheduleId}` : ''}`}
                       </div>
                       <div className="text-ink-secondary italic line-clamp-2">
                         💬 &ldquo;{req.reason}&rdquo;
@@ -1351,13 +1511,17 @@ export default function LeaveRequests() {
 
                     {/* Dòng phụ người gửi */}
                     <div className="flex items-center justify-between text-[11px] text-ink-muted">
-                      <span>Gửi bởi: {req.requestedByName || 'Phụ huynh'}</span>
+                      <span className={onBehalf ? 'text-teal font-medium' : ''}>
+                        {onBehalf
+                          ? `Tạo hộ bởi: ${req.requestedByName}`
+                          : `Gửi bởi: ${req.requestedByName || 'Phụ huynh'}`}
+                      </span>
                       <span>Mã: #LR-{req.id}</span>
                     </div>
 
                     {/* Nút hành động đạt chuẩn touch Apple HIG >= 44px */}
                     <div className="flex items-center gap-2 pt-1" onClick={(e) => e.stopPropagation()}>
-                      {canReview && isPending && (
+                      {canReviewThis && isPending && (
                         <>
                           <button
                             type="button"
@@ -1386,7 +1550,7 @@ export default function LeaveRequests() {
                         type="button"
                         onClick={() => handleOpenDetail(req)}
                         className={`flex-1 min-h-[44px] !text-xs ${
-                          canReview && isPending ? '' : 'w-full'
+                          canReviewThis && isPending ? '' : 'w-full'
                         }`}
                       >
                         <svg className="w-4 h-4 shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}>
@@ -1396,7 +1560,7 @@ export default function LeaveRequests() {
                         <span>Chi tiết</span>
                       </SecondaryButton>
 
-                      {canCancelThis && !canReview && (
+                      {canCancelThis && !canReviewThis && (
                         <button
                           type="button"
                           onClick={(e) => handleCancelRequest(req, e)}
@@ -1409,7 +1573,7 @@ export default function LeaveRequests() {
                         </button>
                       )}
 
-                      {canReview && req.status === 'Approved' && (
+                      {canReviewThis && req.status === 'Approved' && (
                         <button
                           type="button"
                           onClick={(e) => handleCancelRequest(req, e)}
@@ -1507,52 +1671,77 @@ export default function LeaveRequests() {
 
               {/* 1. ROLE-ADAPTIVE: Phân loại đối tượng xin nghỉ */}
               {isStaff ? (
-                /* SuperAdmin / BranchManager: Được chọn Học viên hoặc Giáo viên */
-                <div className="space-y-2">
-                  <label className="block text-xs font-semibold text-ink">
-                    Loại đối tượng xin nghỉ: <span className="text-rose-500">*</span>
-                  </label>
-                  <div className="grid grid-cols-2 gap-3">
-                    <button
-                      type="button"
-                      onClick={() =>
-                        setCreateFormData((prev) => ({
-                          ...prev,
-                          requesterType: 'Student',
-                          teacherId: '',
-                        }))
-                      }
-                      className={`flex items-center justify-center gap-2 py-2.5 px-3 rounded-full border text-xs font-semibold transition-[background-color,border-color,color,box-shadow] duration-150 ease-out cursor-pointer ${
-                        createFormData.requesterType === 'Student'
-                          ? 'border-teal bg-gold-soft text-teal shadow-xs'
-                          : 'border-line bg-surface text-ink-secondary hover:bg-mint-canvas'
-                      }`}
-                    >
-                      Học viên xin nghỉ
-                    </button>
-                    <button
-                      type="button"
-                      onClick={() =>
-                        setCreateFormData((prev) => ({
-                          ...prev,
-                          requesterType: 'Teacher',
-                          studentId: '',
-                        }))
-                      }
-                      className={`flex items-center justify-center gap-2 py-2.5 px-3 rounded-full border text-xs font-semibold transition-[background-color,border-color,color,box-shadow] duration-150 ease-out cursor-pointer ${
-                        createFormData.requesterType === 'Teacher'
-                          ? 'border-teal bg-gold-soft text-teal shadow-xs'
-                          : 'border-line bg-surface text-ink-secondary hover:bg-mint-canvas'
-                      }`}
-                    >
-                      Giáo viên xin nghỉ
-                    </button>
+                /* SuperAdmin / BranchManager: Được chọn Học viên, Giáo viên hoặc Nhân sự */
+                <div className="space-y-3">
+                  <div>
+                    <label className="block text-xs font-semibold text-ink mb-1.5">
+                      Loại đối tượng xin nghỉ: <span className="text-rose-500">*</span>
+                    </label>
+                    <div className="grid grid-cols-3 gap-2">
+                      <button
+                        type="button"
+                        onClick={() =>
+                          setCreateFormData((prev) => ({
+                            ...prev,
+                            requesterType: 'Student',
+                            teacherId: '',
+                            staffId: '',
+                          }))
+                        }
+                        className={`flex items-center justify-center gap-1.5 py-2.5 px-2 rounded-full border text-xs font-semibold transition-[background-color,border-color,color,box-shadow] duration-150 ease-out cursor-pointer ${
+                          createFormData.requesterType === 'Student'
+                            ? 'border-teal bg-gold-soft text-teal shadow-xs'
+                            : 'border-line bg-surface text-ink-secondary hover:bg-mint-canvas'
+                        }`}
+                      >
+                        Học viên
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() =>
+                          setCreateFormData((prev) => ({
+                            ...prev,
+                            requesterType: 'Teacher',
+                            studentId: '',
+                            staffId: '',
+                          }))
+                        }
+                        className={`flex items-center justify-center gap-1.5 py-2.5 px-2 rounded-full border text-xs font-semibold transition-[background-color,border-color,color,box-shadow] duration-150 ease-out cursor-pointer ${
+                          createFormData.requesterType === 'Teacher'
+                            ? 'border-teal bg-gold-soft text-teal shadow-xs'
+                            : 'border-line bg-surface text-ink-secondary hover:bg-mint-canvas'
+                        }`}
+                      >
+                        Giáo viên
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setCreateFormData((prev) => ({
+                            ...prev,
+                            requesterType: 'Staff',
+                            studentId: '',
+                            teacherId: '',
+                            classId: '',
+                            scheduleId: '',
+                          }));
+                          setAvailableSchedules([]);
+                        }}
+                        className={`flex items-center justify-center gap-1.5 py-2.5 px-2 rounded-full border text-xs font-semibold transition-[background-color,border-color,color,box-shadow] duration-150 ease-out cursor-pointer ${
+                          createFormData.requesterType === 'Staff'
+                            ? 'border-teal bg-gold-soft text-teal shadow-xs'
+                            : 'border-line bg-surface text-ink-secondary hover:bg-mint-canvas'
+                        }`}
+                      >
+                        Nhân sự
+                      </button>
+                    </div>
                   </div>
 
                   {/* Dropdown chọn Người xin tương ứng */}
                   {createFormData.requesterType === 'Student' ? (
                     <div>
-                      <label className="block text-xs font-semibold text-ink mt-2 mb-1">
+                      <label className="block text-xs font-semibold text-ink mb-1">
                         Chọn học viên: <span className="text-rose-500">*</span>
                       </label>
                       {studentsLoadError && (
@@ -1574,9 +1763,9 @@ export default function LeaveRequests() {
                         ]}
                       />
                     </div>
-                  ) : (
+                  ) : createFormData.requesterType === 'Teacher' ? (
                     <div>
-                      <label className="block text-xs font-semibold text-ink mt-2 mb-1">
+                      <label className="block text-xs font-semibold text-ink mb-1">
                         Chọn giáo viên: <span className="text-rose-500">*</span>
                       </label>
                       <CustomSelect
@@ -1592,6 +1781,74 @@ export default function LeaveRequests() {
                           })),
                         ]}
                       />
+                    </div>
+                  ) : (
+                    <div className="space-y-2.5 rounded-card border border-line bg-surface-subtle/60 p-3.5">
+                      <div className={`grid grid-cols-1 ${isSuperAdmin ? 'sm:grid-cols-2' : ''} gap-2.5`}>
+                        <div>
+                          <label className="block text-[11px] font-semibold text-ink-secondary mb-1">
+                            Lọc nhanh chức vụ
+                          </label>
+                          <CustomSelect
+                            value={staffPositionQuickFilter}
+                            onChange={(v) => {
+                              setStaffPositionQuickFilter(v);
+                              setCreateFormData((prev) => ({ ...prev, staffId: '' }));
+                            }}
+                            options={STAFF_POSITION_FILTER_OPTIONS}
+                          />
+                        </div>
+                        {isSuperAdmin && (
+                          <div>
+                            <label className="block text-[11px] font-semibold text-ink-secondary mb-1">
+                              Lọc nhanh chi nhánh
+                            </label>
+                            <CustomSelect
+                              value={staffBranchQuickFilter}
+                              onChange={(v) => {
+                                setStaffBranchQuickFilter(v);
+                                setCreateFormData((prev) => ({ ...prev, staffId: '' }));
+                              }}
+                              options={[
+                                { value: '', label: 'Tất cả chi nhánh' },
+                                ...branches.map((b) => ({
+                                  value: String(b.id),
+                                  label: b.branchName,
+                                })),
+                              ]}
+                            />
+                          </div>
+                        )}
+                      </div>
+
+                      <div>
+                        <label className="block text-xs font-semibold text-ink mb-1">
+                          Chọn nhân sự: <span className="text-rose-500">*</span>
+                        </label>
+                        <CustomSelect
+                          value={createFormData.staffId}
+                          onChange={(v) =>
+                            setCreateFormData((prev) => ({ ...prev, staffId: v }))
+                          }
+                          options={[
+                            {
+                              value: '',
+                              label:
+                                filteredStaffForForm.length === 0
+                                  ? '-- Không có nhân sự phù hợp --'
+                                  : '-- Chọn nhân sự --',
+                            },
+                            ...filteredStaffForForm.map((s) => {
+                              const posLabel = getPositionMeta(s.position).label;
+                              const branchSuffix = s.branchName ? ` (${s.branchName})` : '';
+                              return {
+                                value: String(s.userId),
+                                label: `${s.fullName} — ${posLabel}${branchSuffix}`,
+                              };
+                            }),
+                          ]}
+                        />
+                      </div>
                     </div>
                   )}
                 </div>
@@ -1642,7 +1899,8 @@ export default function LeaveRequests() {
                 </div>
               )}
 
-              {/* 2. Lớp học liên quan (Tùy chọn) */}
+              {/* 2. Lớp học liên quan (chỉ hiện cho Học viên / Giáo viên) */}
+              {createFormData.requesterType !== 'Staff' && (
               <div>
                 <label className="block text-xs font-semibold text-ink mb-1">
                   Lớp học liên quan: <span className="text-ink-muted font-normal">(Khuyên dùng)</span>
@@ -1671,6 +1929,7 @@ export default function LeaveRequests() {
                   Chọn lớp học để hệ thống tự động đồng bộ điểm danh khi đơn được duyệt.
                 </p>
               </div>
+              )}
 
               {/* 3. Ngày xin nghỉ */}
               <div>
@@ -1688,8 +1947,8 @@ export default function LeaveRequests() {
                 />
               </div>
 
-              {/* 4. Buổi học trong ngày (nếu đã chọn lớp) */}
-              {createFormData.classId && (
+              {/* 4. Buổi học trong ngày (nếu đã chọn lớp và không phải Staff) */}
+              {createFormData.requesterType !== 'Staff' && createFormData.classId && (
                 <div>
                   <label className="block text-xs font-semibold text-ink mb-1">
                     Buổi học cụ thể:{' '}
@@ -1853,15 +2112,15 @@ export default function LeaveRequests() {
                 </div>
                 <div className="grid grid-cols-2 gap-3 text-xs">
                   <div>
-                    <span className="text-ink-secondary">Đối tượng:</span>{' '}
-                    <span className="font-semibold text-ink">
-                      {selectedRequest.requesterType === 'Teacher' ? '👩‍🏫 Giáo viên' : '🎓 Học viên'}
+                    <span className="text-ink-secondary">Đối tượng / Chức vụ:</span>{' '}
+                    <span className="inline-block ml-1">
+                      {renderRequesterBadge(selectedRequest)}
                     </span>
                   </div>
                   <div>
                     <span className="text-ink-secondary">Họ và tên:</span>{' '}
                     <span className="font-semibold text-ink">
-                      {selectedRequest.studentName || selectedRequest.teacherName || '—'}
+                      {getRequesterDisplayName(selectedRequest)}
                     </span>
                     {selectedRequest.studentId && (
                       <span className="ml-1 font-mono text-[11px] text-ink-muted">
@@ -1870,7 +2129,9 @@ export default function LeaveRequests() {
                     )}
                   </div>
                   <div>
-                    <span className="text-ink-secondary">Người gửi đơn:</span>{' '}
+                    <span className="text-ink-secondary">
+                      {isCreatedOnBehalf(selectedRequest) ? 'Tạo hộ bởi:' : 'Người gửi đơn:'}
+                    </span>{' '}
                     <span className="font-medium text-ink">
                       {selectedRequest.requestedByName || 'Phụ huynh / Học viên'}
                     </span>
@@ -1881,12 +2142,14 @@ export default function LeaveRequests() {
                       {selectedRequest.branchName || 'Trung tâm'}
                     </span>
                   </div>
-                  <div>
-                    <span className="text-ink-secondary">Lớp học:</span>{' '}
-                    <span className="font-medium text-ink">
-                      {selectedRequest.className || 'Nghỉ cả ngày — tất cả các lớp đang học'}
-                    </span>
-                  </div>
+                  {selectedRequest.requesterType !== 'Staff' && (
+                    <div>
+                      <span className="text-ink-secondary">Lớp học:</span>{' '}
+                      <span className="font-medium text-ink">
+                        {selectedRequest.className || 'Nghỉ cả ngày — tất cả các lớp đang học'}
+                      </span>
+                    </div>
+                  )}
                   <div>
                     <span className="text-ink-secondary">Ngày xin nghỉ:</span>{' '}
                     <span className="font-semibold text-teal">
@@ -1967,8 +2230,30 @@ export default function LeaveRequests() {
                 </div>
               )}
 
-              {/* KHU VỰC PHÊ DUYỆT (CHỈ DÀNH CHO SUPERADMIN & BRANCHMANAGER KHI STATUS == 'PENDING') */}
-              {canReview && selectedRequest.status === 'Pending' && (
+              {/* KHỐI LƯU Ý ĐỒNG BỘ NGÀY CÔNG KHI DUYỆT ĐƠN NGHỈ CỦA NHÂN SỰ */}
+              {selectedRequest.requesterType === 'Staff' && (
+                <div className="rounded-card border border-line bg-mint-canvas/70 p-3.5 text-xs text-teal space-y-1 leading-relaxed">
+                  <div className="font-semibold flex items-center gap-1.5">
+                    <span>⚡</span> Đồng bộ Chấm Công nhân sự tự động:
+                  </div>
+                  <p className="text-[11px] text-ink-secondary">
+                    Khi đơn nghỉ của nhân sự được <strong>&ldquo;DUYỆT&rdquo; (Approved)</strong>, hệ thống tự động đánh dấu ngày nghỉ này là <em>Nghỉ có phép (ExcusedAbsent)</em> trong bảng Chấm Công tháng.
+                  </p>
+                </div>
+              )}
+
+              {/* THÔNG BÁO CHỜ ADMIN TỔNG DUYỆT CHO ĐƠN CỦA CHÍNH BRANCHMANAGER */}
+              {isOwnBranchManagerLeave(selectedRequest) && selectedRequest.status === 'Pending' && (
+                <div className="rounded-card border border-amber-200 bg-amber-50 p-3.5 text-xs text-amber-900 flex items-center gap-2">
+                  <span>⏳</span>
+                  <span>
+                    <strong>Chờ Admin tổng duyệt:</strong> Bạn không thể tự phê duyệt đơn xin nghỉ của chính mình.
+                  </span>
+                </div>
+              )}
+
+              {/* KHU VỰC PHÊ DUYỆT (CHỈ DÀNH CHO SUPERADMIN & BRANCHMANAGER KHI CÓ QUYỀN DUYỆT & PENDING) */}
+              {canReviewRequest(selectedRequest) && selectedRequest.status === 'Pending' && (
                 <div className="rounded-card border border-amber-200 bg-amber-50/50 p-4 space-y-3">
                   <div className="text-xs font-bold text-amber-900 flex items-center gap-1.5">
                     <span>✍️</span> Xét duyệt đơn xin nghỉ phép
@@ -2013,9 +2298,9 @@ export default function LeaveRequests() {
             {/* Footer Modal: Các nút hành động */}
             <div className="border-t border-line/60 px-6 py-3.5 bg-surface-subtle flex items-center justify-between gap-2">
               <div>
-                {/* Cho phép người tạo hoặc staff hủy đơn khi Pending */}
+                {/* Cho phép người tạo hoặc staff có quyền duyệt hủy đơn khi Pending */}
                 {selectedRequest.status === 'Pending' &&
-                  (selectedRequest.requestedBy === currentUser.id || canReview) && (
+                  (selectedRequest.requestedBy === currentUser.id || canReviewRequest(selectedRequest)) && (
                     <button
                       type="button"
                       onClick={() => handleCancelRequest(selectedRequest)}
@@ -2025,8 +2310,8 @@ export default function LeaveRequests() {
                     </button>
                   )}
 
-                {/* Cho phép SuperAdmin / BranchManager hủy đơn đã duyệt */}
-                {selectedRequest.status === 'Approved' && canReview && (
+                {/* Cho phép SuperAdmin / BranchManager hủy đơn đã duyệt (trừ đơn của chính BranchManager) */}
+                {selectedRequest.status === 'Approved' && canReviewRequest(selectedRequest) && (
                   <button
                     type="button"
                     onClick={() => handleCancelRequest(selectedRequest)}
@@ -2046,7 +2331,7 @@ export default function LeaveRequests() {
                   Đóng
                 </SecondaryButton>
 
-                {canReview && selectedRequest.status === 'Pending' && (
+                {canReviewRequest(selectedRequest) && selectedRequest.status === 'Pending' && (
                   <>
                     <button
                       type="button"
@@ -2103,7 +2388,7 @@ export default function LeaveRequests() {
                   Hủy đơn nghỉ phép đã duyệt (#{cancelApprovedModal.req.id})
                 </h3>
                 <p className="text-xs text-ink-secondary mt-0.5">
-                  {cancelApprovedModal.req.studentName || cancelApprovedModal.req.teacherName} •{' '}
+                  {getRequesterDisplayName(cancelApprovedModal.req)} •{' '}
                   {formatDateWithWeekday(cancelApprovedModal.req.leaveDate)}
                 </p>
               </div>
@@ -2132,6 +2417,10 @@ export default function LeaveRequests() {
                   <p>
                     🔄 Các buổi học bị tạm hoãn từ đơn này sẽ được khôi phục lại trạng thái{' '}
                     <strong>&ldquo;Sắp tới (Scheduled)&rdquo;</strong>.
+                  </p>
+                ) : cancelApprovedModal.req.requesterType === 'Staff' ? (
+                  <p>
+                    🔄 Dữ liệu chấm ngày công <strong>&ldquo;Nghỉ có phép (ExcusedAbsent)&rdquo;</strong> đã đồng bộ từ đơn này sẽ được hoàn tác.
                   </p>
                 ) : (
                   <p>

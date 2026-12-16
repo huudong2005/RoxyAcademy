@@ -286,7 +286,8 @@ CREATE TABLE LeaveRequests (
     Id            INT IDENTITY(1,1) CONSTRAINT PK_LeaveRequests PRIMARY KEY,
     StudentId     INT            NULL,
     TeacherId     INT            NULL,
-    RequestedBy   INT            NOT NULL,            -- Người tạo đơn (phụ huynh hoặc chính giáo viên)
+    StaffId       INT            NULL,
+    RequestedBy   INT            NOT NULL,            -- Người tạo đơn (phụ huynh, giáo viên, hoặc quản lý tạo hộ nhân sự)
     ClassId       INT            NULL,
     ScheduleId    INT            NULL,                -- Nghỉ đúng buổi nào (nếu chọn)
     LeaveDate     DATE           NOT NULL,
@@ -296,22 +297,24 @@ CREATE TABLE LeaveRequests (
     ReviewedAt    DATETIME2(0)   NULL,
     ReviewNote    NVARCHAR(500)  NULL,
     CreatedAt     DATETIME2(0)   NOT NULL CONSTRAINT DF_Leave_CreatedAt DEFAULT SYSUTCDATETIME(),
-    RequesterType AS (CASE WHEN StudentId IS NOT NULL THEN 'Student' ELSE 'Teacher' END) PERSISTED,
+    RequesterType AS (CASE WHEN StudentId IS NOT NULL THEN N'Student' WHEN TeacherId IS NOT NULL THEN N'Teacher' ELSE N'Staff' END) PERSISTED,
     TeacherRole   AS CAST('Teacher' AS VARCHAR(20)) PERSISTED,
     CONSTRAINT FK_Leave_Students  FOREIGN KEY (StudentId)   REFERENCES Students(Id),
     CONSTRAINT FK_Leave_Teacher   FOREIGN KEY (TeacherId, TeacherRole) REFERENCES Users(Id, Role),
+    CONSTRAINT FK_LeaveRequests_Staff FOREIGN KEY (StaffId) REFERENCES Users(Id),
     CONSTRAINT FK_Leave_Enrolled  FOREIGN KEY (StudentId, ClassId) REFERENCES StudentClasses(StudentId, ClassId),  -- bỏ qua khi ClassId NULL
     CONSTRAINT FK_Leave_Requester FOREIGN KEY (RequestedBy) REFERENCES Users(Id),
     CONSTRAINT FK_Leave_Classes   FOREIGN KEY (ClassId)     REFERENCES Classes(Id),
     CONSTRAINT FK_Leave_Schedules FOREIGN KEY (ScheduleId, ClassId) REFERENCES Schedules(Id, ClassId),
     CONSTRAINT FK_Leave_Reviewer  FOREIGN KEY (ReviewedBy)  REFERENCES Users(Id),
-    CONSTRAINT CK_Leave_OneRequester CHECK ((StudentId IS NOT NULL AND TeacherId IS NULL) OR (StudentId IS NULL AND TeacherId IS NOT NULL)),
+    CONSTRAINT CK_Leave_OneRequester CHECK ((CASE WHEN StudentId IS NOT NULL THEN 1 ELSE 0 END + CASE WHEN TeacherId IS NOT NULL THEN 1 ELSE 0 END + CASE WHEN StaffId IS NOT NULL THEN 1 ELSE 0 END) = 1),
     CONSTRAINT CK_Leave_ScheduleNeedsClass CHECK (ScheduleId IS NULL OR ClassId IS NOT NULL),
     CONSTRAINT CK_Leave_Status CHECK (Status IN ('Pending','Approved','Rejected','Cancelled'))
 );
 CREATE INDEX IX_Leave_Status ON LeaveRequests(Status, LeaveDate);
 CREATE INDEX IX_Leave_StudentId ON LeaveRequests(StudentId);
 CREATE INDEX IX_Leave_TeacherId ON LeaveRequests(TeacherId);
+CREATE INDEX IX_LeaveRequests_StaffId ON LeaveRequests(StaffId);
 GO
 
 /* =====================================================================

@@ -11,6 +11,8 @@ public partial class LeaveRequest
 
     public int? TeacherId { get; set; }
 
+    public int? StaffId { get; set; }
+
     public int RequestedBy { get; set; }
 
     public int? ClassId { get; set; }
@@ -48,4 +50,6 @@ public partial class LeaveRequest
     public virtual StudentClass? StudentClass { get; set; }
 
     public virtual User? User { get; set; }
+
+    public virtual User? Staff { get; set; }
 }

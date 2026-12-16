@@ -14,6 +14,14 @@ namespace RoxyAcademy.Api.Controllers;
 [Authorize]
 public class LeaveRequestsController(RoxyDbContext db) : ControllerBase
 {
+    private static readonly HashSet<string> StaffLeavePositions = new(StringComparer.Ordinal)
+    {
+        "BranchManager",
+        "Staff",
+        "CivilServant",
+        "Accountant"
+    };
+
     private string Role => User.GetRole();
     private int UserId => User.GetUserId();
 
@@ -34,11 +42,13 @@ public class LeaveRequestsController(RoxyDbContext db) : ControllerBase
         [FromQuery] string? status,
         [FromQuery] DateOnly? fromDate,
         [FromQuery] DateOnly? toDate,
-        [FromQuery] string? requesterType)
+        [FromQuery] string? requesterType,
+        [FromQuery] string? position)
     {
         var q = db.LeaveRequests
             .Include(lr => lr.Student).ThenInclude(s => s!.Branch)
             .Include(lr => lr.User).ThenInclude(u => u!.Branch) // Teacher navigation
+            .Include(lr => lr.Staff).ThenInclude(u => u!.Branch) // Staff / BranchManager navigation
             .Include(lr => lr.Class).ThenInclude(c => c!.Branch)
             .Include(lr => lr.RequestedByNavigation)
             .Include(lr => lr.ReviewedByNavigation)
@@ -64,11 +74,11 @@ public class LeaveRequestsController(RoxyDbContext db) : ControllerBase
         else if (Role == "BranchManager")
         {
             var userBranchId = User.GetBranchId() ?? -1;
-            // Không làm mất đơn GV khi ClassId == null: kiểm tra cả Class, Student và Teacher
+            // Xem đơn học viên chi nhánh mình + GV chi nhánh mình + nhân sự Staff chi nhánh mình + đơn của chính mình
             q = q.Where(lr =>
-                (lr.Class != null && lr.Class.BranchId == userBranchId) ||
-                (lr.Student != null && lr.Student.BranchId == userBranchId) ||
-                (lr.User != null && lr.User.BranchId == userBranchId)
+                (lr.RequesterType == "Student" && ((lr.Class != null && lr.Class.BranchId == userBranchId) || (lr.Student != null && lr.Student.BranchId == userBranchId))) ||
+                (lr.RequesterType == "Teacher" && ((lr.Class != null && lr.Class.BranchId == userBranchId) || (lr.User != null && lr.User.BranchId == userBranchId))) ||
+                (lr.RequesterType == "Staff" && (lr.StaffId == UserId || (lr.Staff != null && lr.Staff.Role == "Staff" && lr.Staff.BranchId == userBranchId)))
             );
         }
         else if (Role != "SuperAdmin")
@@ -102,7 +112,8 @@ public class LeaveRequestsController(RoxyDbContext db) : ControllerBase
                 q = q.Where(lr =>
                     (lr.Class != null && lr.Class.BranchId == branchId.Value) ||
                     (lr.Student != null && lr.Student.BranchId == branchId.Value) ||
-                    (lr.User != null && lr.User.BranchId == branchId.Value)
+                    (lr.User != null && lr.User.BranchId == branchId.Value) ||
+                    (lr.Staff != null && lr.Staff.BranchId == branchId.Value)
                 );
             }
         }
@@ -129,6 +140,23 @@ public class LeaveRequestsController(RoxyDbContext db) : ControllerBase
             q = q.Where(lr => lr.RequesterType == rt);
         }
 
+        if (!string.IsNullOrWhiteSpace(position))
+        {
+            var pos = position.Trim();
+            if (pos == "Teacher")
+            {
+                q = q.Where(lr => lr.TeacherId != null);
+            }
+            else if (StaffLeavePositions.Contains(pos))
+            {
+                q = q.Where(lr => lr.StaffId != null && lr.Staff != null && lr.Staff.Position == pos);
+            }
+            else
+            {
+                return Ok(Array.Empty<LeaveRequestDto>());
+            }
+        }
+
         var list = await q.OrderByDescending(lr => lr.CreatedAt)
             .Select(lr => new LeaveRequestDto(
                 lr.Id,
@@ -139,8 +167,8 @@ public class LeaveRequestsController(RoxyDbContext db) : ControllerBase
                 lr.User != null ? lr.User.FullName : null,
                 lr.ClassId,
                 lr.Class != null ? lr.Class.ClassName : null,
-                lr.Class != null ? (int?)lr.Class.BranchId : (lr.Student != null ? (int?)lr.Student.BranchId : (lr.User != null ? lr.User.BranchId : null)),
-                lr.Class != null && lr.Class.Branch != null ? lr.Class.Branch.BranchName : (lr.Student != null && lr.Student.Branch != null ? lr.Student.Branch.BranchName : (lr.User != null && lr.User.Branch != null ? lr.User.Branch.BranchName : null)),
+                lr.Class != null ? (int?)lr.Class.BranchId : (lr.Student != null ? (int?)lr.Student.BranchId : (lr.User != null ? lr.User.BranchId : (lr.Staff != null ? lr.Staff.BranchId : null))),
+                lr.Class != null && lr.Class.Branch != null ? lr.Class.Branch.BranchName : (lr.Student != null && lr.Student.Branch != null ? lr.Student.Branch.BranchName : (lr.User != null && lr.User.Branch != null ? lr.User.Branch.BranchName : (lr.Staff != null && lr.Staff.Branch != null ? lr.Staff.Branch.BranchName : null))),
                 lr.ScheduleId,
                 lr.LeaveDate,
                 lr.Reason,
@@ -151,7 +179,10 @@ public class LeaveRequestsController(RoxyDbContext db) : ControllerBase
                 lr.ReviewedByNavigation != null ? lr.ReviewedByNavigation.FullName : null,
                 lr.ReviewedAt,
                 lr.ReviewNote,
-                lr.CreatedAt
+                lr.CreatedAt,
+                lr.StaffId,
+                lr.Staff != null ? lr.Staff.FullName : null,
+                lr.TeacherId != null ? "Teacher" : (lr.Staff != null ? lr.Staff.Position : null)
             )).ToListAsync();
 
         return Ok(list);
@@ -166,6 +197,7 @@ public class LeaveRequestsController(RoxyDbContext db) : ControllerBase
         var lr = await db.LeaveRequests
             .Include(lr => lr.Student).ThenInclude(s => s!.Branch)
             .Include(lr => lr.User).ThenInclude(u => u!.Branch)
+            .Include(lr => lr.Staff).ThenInclude(u => u!.Branch)
             .Include(lr => lr.Class).ThenInclude(c => c!.Branch)
             .Include(lr => lr.RequestedByNavigation)
             .Include(lr => lr.ReviewedByNavigation)
@@ -195,19 +227,29 @@ public class LeaveRequestsController(RoxyDbContext db) : ControllerBase
         else if (Role == "BranchManager")
         {
             var userBranchId = User.GetBranchId() ?? -1;
-            var belongsToBranch = (lr.Class != null && lr.Class.BranchId == userBranchId) ||
-                                  (lr.Student != null && lr.Student.BranchId == userBranchId) ||
-                                  (lr.User != null && lr.User.BranchId == userBranchId);
-            if (!belongsToBranch)
-                return Forbid();
+            if (lr.RequesterType == "Staff")
+            {
+                var allowedStaff = lr.StaffId == UserId ||
+                                   (lr.Staff != null && lr.Staff.Role == "Staff" && lr.Staff.BranchId == userBranchId);
+                if (!allowedStaff)
+                    return Forbid();
+            }
+            else
+            {
+                var belongsToBranch = (lr.Class != null && lr.Class.BranchId == userBranchId) ||
+                                      (lr.Student != null && lr.Student.BranchId == userBranchId) ||
+                                      (lr.User != null && lr.User.BranchId == userBranchId);
+                if (!belongsToBranch)
+                    return Forbid();
+            }
         }
         else if (Role != "SuperAdmin")
         {
             return Forbid();
         }
 
-        var branchId = lr.Class?.BranchId ?? lr.Student?.BranchId ?? lr.User?.BranchId;
-        var branchName = lr.Class?.Branch?.BranchName ?? lr.Student?.Branch?.BranchName ?? lr.User?.Branch?.BranchName;
+        var branchId = lr.Class?.BranchId ?? lr.Student?.BranchId ?? lr.User?.BranchId ?? lr.Staff?.BranchId;
+        var branchName = lr.Class?.Branch?.BranchName ?? lr.Student?.Branch?.BranchName ?? lr.User?.Branch?.BranchName ?? lr.Staff?.Branch?.BranchName;
 
         return Ok(new LeaveRequestDto(
             lr.Id,
@@ -230,7 +272,10 @@ public class LeaveRequestsController(RoxyDbContext db) : ControllerBase
             lr.ReviewedByNavigation?.FullName,
             lr.ReviewedAt,
             lr.ReviewNote,
-            lr.CreatedAt
+            lr.CreatedAt,
+            lr.StaffId,
+            lr.Staff?.FullName,
+            lr.TeacherId.HasValue ? "Teacher" : lr.Staff?.Position
         ));
     }
 
@@ -253,13 +298,16 @@ public class LeaveRequestsController(RoxyDbContext db) : ControllerBase
         {
             if (Role is "Parent" or "Student") requesterType = "Student";
             else if (Role == "Teacher") requesterType = "Teacher";
+            else if (req.StaffId.HasValue) requesterType = "Staff";
             else if (req.StudentId.HasValue) requesterType = "Student";
             else if (req.TeacherId.HasValue) requesterType = "Teacher";
-            else return BadRequest(new { message = "Vui lòng xác định loại đối tượng xin nghỉ (Student hoặc Teacher)." });
+            else return BadRequest(new { message = "Vui lòng xác định loại đối tượng xin nghỉ (Student, Teacher hoặc Staff)." });
         }
 
         int? studentId = null;
         int? teacherId = null;
+        int? staffId = null;
+        User? staffUser = null;
 
         // 2. Kiểm tra nghiệp vụ theo loại người xin nghỉ
         if (requesterType == "Student")
@@ -327,16 +375,62 @@ public class LeaveRequestsController(RoxyDbContext db) : ControllerBase
                 teacherId = teacher.Id;
             }
         }
+        else if (requesterType == "Staff")
+        {
+            if (Role is not ("SuperAdmin" or "BranchManager"))
+            {
+                return StatusCode(StatusCodes.Status403Forbidden, new { message = "Chỉ SuperAdmin và Quản lý cơ sở mới được tạo đơn xin nghỉ cho nhân sự." });
+            }
+
+            if (!req.StaffId.HasValue)
+                return BadRequest(new { message = "Vui lòng chọn nhân sự (StaffId)." });
+
+            staffUser = await db.Users
+                .Include(u => u.Branch)
+                .FirstOrDefaultAsync(u => u.Id == req.StaffId.Value);
+
+            if (staffUser == null || !staffUser.IsActive)
+                return BadRequest(new { message = "Nhân sự không tồn tại hoặc đã ngừng hoạt động." });
+
+            if (staffUser.Role == "Teacher" || staffUser.Position == "Teacher")
+                return BadRequest(new { message = "Giáo viên vui lòng tạo đơn xin nghỉ theo loại Giáo viên (Teacher)." });
+
+            if (string.IsNullOrWhiteSpace(staffUser.Position) || !StaffLeavePositions.Contains(staffUser.Position))
+                return BadRequest(new { message = "Đối tượng này không thuộc nhóm nhân sự hoặc Admin chi nhánh hợp lệ để tạo đơn xin nghỉ loại Staff." });
+
+            if (Role == "BranchManager")
+            {
+                var isSelf = staffUser.Id == UserId;
+                var isOwnBranchStaff = staffUser.Role == "Staff" && staffUser.BranchId == userBranchId;
+                if (!isSelf && !isOwnBranchStaff)
+                {
+                    return StatusCode(StatusCodes.Status403Forbidden, new
+                    {
+                        message = "Bạn chỉ có quyền tạo đơn xin nghỉ cho nhân sự thuộc cơ sở của mình hoặc cho chính mình."
+                    });
+                }
+            }
+
+            staffId = staffUser.Id;
+        }
         else
         {
-            return BadRequest(new { message = "Loại người xin nghỉ không hợp lệ (chỉ chấp nhận Student hoặc Teacher)." });
+            return BadRequest(new { message = "Loại người xin nghỉ không hợp lệ (chỉ chấp nhận Student, Teacher hoặc Staff)." });
         }
 
         // 3. Xử lý buổi học (Schedule), lớp học (Class) và ngày xin nghỉ (LeaveDate)
         int? classId = null;
+        int? scheduleId = null;
         DateOnly leaveDate;
 
-        if (req.ScheduleId.HasValue)
+        if (requesterType == "Staff")
+        {
+            if (!req.LeaveDate.HasValue)
+                return BadRequest(new { message = "Ngày xin nghỉ là bắt buộc." });
+
+            leaveDate = req.LeaveDate.Value;
+        }
+        else if (req.ScheduleId.HasValue)
         {
             var schedule = await db.Schedules.Include(s => s.Class).FirstOrDefaultAsync(s => s.Id == req.ScheduleId.Value);
             if (schedule == null)
@@ -346,6 +440,7 @@ public class LeaveRequestsController(RoxyDbContext db) : ControllerBase
                 return BadRequest(new { message = "Buổi học không thuộc lớp học đã chọn." });
 
             classId = schedule.ClassId;
+            scheduleId = req.ScheduleId;
             leaveDate = req.LeaveDate ?? schedule.StudyDate;
         }
         else
@@ -422,11 +517,13 @@ public class LeaveRequestsController(RoxyDbContext db) : ControllerBase
 
         if (requesterType == "Student")
             duplicateQuery = duplicateQuery.Where(lr => lr.StudentId == studentId);
-        else
+        else if (requesterType == "Teacher")
             duplicateQuery = duplicateQuery.Where(lr => lr.TeacherId == teacherId);
+        else
+            duplicateQuery = duplicateQuery.Where(lr => lr.StaffId == staffId);
 
-        if (req.ScheduleId.HasValue)
-            duplicateQuery = duplicateQuery.Where(lr => lr.ScheduleId == req.ScheduleId.Value);
+        if (scheduleId.HasValue)
+            duplicateQuery = duplicateQuery.Where(lr => lr.ScheduleId == scheduleId.Value);
         else if (classId.HasValue)
             duplicateQuery = duplicateQuery.Where(lr => lr.ClassId == classId.Value);
 
@@ -441,8 +538,9 @@ public class LeaveRequestsController(RoxyDbContext db) : ControllerBase
             RequesterType = requesterType,
             StudentId = requesterType == "Student" ? studentId : null,
             TeacherId = requesterType == "Teacher" ? teacherId : null,
+            StaffId = requesterType == "Staff" ? staffId : null,
             ClassId = classId,
-            ScheduleId = req.ScheduleId,
+            ScheduleId = scheduleId,
             LeaveDate = leaveDate,
             Reason = req.Reason.Trim(),
             Status = "Pending",
@@ -452,6 +550,60 @@ public class LeaveRequestsController(RoxyDbContext db) : ControllerBase
 
         db.LeaveRequests.Add(leaveRequest);
         await db.SaveChangesAsync();
+
+        // 7. Gửi thông báo khi tạo đơn Staff (lỗi thông báo không làm fail việc lưu đơn)
+        if (requesterType == "Staff" && staffUser != null)
+        {
+            try
+            {
+                List<int> recipientIds;
+                if (staffUser.Role == "BranchManager")
+                {
+                    // Đơn của Admin chi nhánh → gửi thông báo đến SuperAdmin duyệt
+                    recipientIds = await db.Users
+                        .AsNoTracking()
+                        .Where(u => u.IsActive && u.Role == "SuperAdmin" && u.Id != UserId)
+                        .Select(u => u.Id)
+                        .Distinct()
+                        .ToListAsync();
+                }
+                else
+                {
+                    // Đơn tạo hộ nhân sự Staff → gửi cho SuperAdmin và BranchManager đúng chi nhánh (trừ người tạo và không gửi cho Staff)
+                    var targetBranchId = staffUser.BranchId;
+                    recipientIds = await db.Users
+                        .AsNoTracking()
+                        .Where(u => u.IsActive && u.Id != UserId &&
+                            (u.Role == "SuperAdmin" || (u.Role == "BranchManager" && targetBranchId.HasValue && u.BranchId == targetBranchId.Value)))
+                        .Select(u => u.Id)
+                        .Distinct()
+                        .ToListAsync();
+                }
+
+                if (recipientIds.Count > 0)
+                {
+                    var nowUtc = DateTime.UtcNow;
+                    var body = $"Nhân sự {staffUser.FullName} có đơn xin nghỉ ngày {leaveDate:dd/MM/yyyy}. Lý do: {leaveRequest.Reason}";
+                    if (body.Length > 1000) body = body[..997] + "...";
+
+                    db.Notifications.AddRange(recipientIds.Select(rid => new Notification
+                    {
+                        UserId = rid,
+                        Title = "Đơn xin nghỉ phép mới",
+                        Body = body,
+                        Type = "Leave",
+                        RefId = leaveRequest.Id,
+                        IsRead = false,
+                        CreatedAt = nowUtc
+                    }));
+                    await db.SaveChangesAsync();
+                }
+            }
+            catch
+            {
+                // Notification lỗi không làm ảnh hưởng việc lưu đơn xin nghỉ
+            }
+        }
 
         return CreatedAtAction(nameof(GetLeaveRequestById), new { id = leaveRequest.Id }, new
         {
@@ -474,6 +626,7 @@ public class LeaveRequestsController(RoxyDbContext db) : ControllerBase
             .Include(lr => lr.Class)
             .Include(lr => lr.Student)
             .Include(lr => lr.User) // Teacher navigation
+            .Include(lr => lr.Staff) // Staff / BranchManager navigation
             .FirstOrDefaultAsync(lr => lr.Id == id);
 
         if (leave == null)
@@ -482,17 +635,38 @@ public class LeaveRequestsController(RoxyDbContext db) : ControllerBase
         if (leave.Status != "Pending")
             return BadRequest(new { message = "Chỉ có thể duyệt hoặc từ chối đơn đang ở trạng thái Chờ duyệt (Pending)." });
 
-        // Kiểm tra phạm vi chi nhánh cho BranchManager (kể cả đơn GV khi ClassId == null)
+        // Kiểm tra phạm vi chi nhánh cho BranchManager (kể cả đơn GV khi ClassId == null và đơn Staff)
         if (Role == "BranchManager")
         {
             var userBranchId = User.GetBranchId() ?? -1;
-            var belongsToBranch = (leave.Class != null && leave.Class.BranchId == userBranchId) ||
-                                  (leave.Student != null && leave.Student.BranchId == userBranchId) ||
-                                  (leave.User != null && leave.User.BranchId == userBranchId);
-
-            if (!belongsToBranch)
+            if (leave.RequesterType == "Staff")
             {
-                return StatusCode(StatusCodes.Status403Forbidden, new { message = "Bạn không có quyền duyệt đơn xin nghỉ của chi nhánh khác." });
+                if (leave.StaffId == UserId)
+                {
+                    return StatusCode(StatusCodes.Status403Forbidden, new
+                    {
+                        message = "Bạn không thể tự duyệt đơn xin nghỉ của chính mình. Đơn của Admin chi nhánh do Admin tổng duyệt."
+                    });
+                }
+
+                if (leave.Staff == null || leave.Staff.Role != "Staff" || leave.Staff.BranchId != userBranchId)
+                {
+                    return StatusCode(StatusCodes.Status403Forbidden, new
+                    {
+                        message = "Bạn không có quyền duyệt đơn xin nghỉ của nhân sự cơ sở khác hoặc Quản lý cơ sở khác."
+                    });
+                }
+            }
+            else
+            {
+                var belongsToBranch = (leave.Class != null && leave.Class.BranchId == userBranchId) ||
+                                      (leave.Student != null && leave.Student.BranchId == userBranchId) ||
+                                      (leave.User != null && leave.User.BranchId == userBranchId);
+
+                if (!belongsToBranch)
+                {
+                    return StatusCode(StatusCodes.Status403Forbidden, new { message = "Bạn không có quyền duyệt đơn xin nghỉ của chi nhánh khác." });
+                }
             }
         }
 
@@ -668,7 +842,11 @@ public class LeaveRequestsController(RoxyDbContext db) : ControllerBase
         await db.SaveChangesAsync();
 
         string approvedMessage;
-        if (leave.TeacherId.HasValue)
+        if (leave.StaffId.HasValue)
+        {
+            approvedMessage = "Đã duyệt đơn xin nghỉ của nhân sự thành công!";
+        }
+        else if (leave.TeacherId.HasValue)
         {
             approvedMessage = "Đã duyệt đơn xin nghỉ của giáo viên và cập nhật trạng thái các buổi học liên quan (Cần giáo viên dạy thay)!";
         }
@@ -710,6 +888,7 @@ public class LeaveRequestsController(RoxyDbContext db) : ControllerBase
             .Include(lr => lr.Class)
             .Include(lr => lr.Student)
             .Include(lr => lr.User)
+            .Include(lr => lr.Staff)
             .FirstOrDefaultAsync(lr => lr.Id == id);
 
         if (leave == null)
@@ -724,13 +903,25 @@ public class LeaveRequestsController(RoxyDbContext db) : ControllerBase
         if (Role == "BranchManager")
         {
             var userBranchId = User.GetBranchId() ?? -1;
-            var belongsToBranch = (leave.Class != null && leave.Class.BranchId == userBranchId) ||
-                                  (leave.Student != null && leave.Student.BranchId == userBranchId) ||
-                                  (leave.User != null && leave.User.BranchId == userBranchId);
-
-            if (!belongsToBranch && leave.RequestedBy != UserId)
+            if (leave.RequesterType == "Staff")
             {
-                return StatusCode(StatusCodes.Status403Forbidden, new { message = "Bạn không có quyền hủy đơn xin nghỉ của chi nhánh khác." });
+                var isOwnPending = leave.Status == "Pending" && leave.StaffId == UserId;
+                var isOwnBranchStaff = leave.Staff != null && leave.Staff.Role == "Staff" && leave.Staff.BranchId == userBranchId;
+                if (!isOwnPending && !isOwnBranchStaff)
+                {
+                    return StatusCode(StatusCodes.Status403Forbidden, new { message = "Bạn không có quyền hủy đơn xin nghỉ này." });
+                }
+            }
+            else
+            {
+                var belongsToBranch = (leave.Class != null && leave.Class.BranchId == userBranchId) ||
+                                      (leave.Student != null && leave.Student.BranchId == userBranchId) ||
+                                      (leave.User != null && leave.User.BranchId == userBranchId);
+
+                if (!belongsToBranch && leave.RequestedBy != UserId)
+                {
+                    return StatusCode(StatusCodes.Status403Forbidden, new { message = "Bạn không có quyền hủy đơn xin nghỉ của chi nhánh khác." });
+                }
             }
         }
 
@@ -762,13 +953,24 @@ public class LeaveRequestsController(RoxyDbContext db) : ControllerBase
             if (Role == "BranchManager")
             {
                 var userBranchId = User.GetBranchId() ?? -1;
-                var belongsToBranch = (leave.Class != null && leave.Class.BranchId == userBranchId) ||
-                                      (leave.Student != null && leave.Student.BranchId == userBranchId) ||
-                                      (leave.User != null && leave.User.BranchId == userBranchId);
-
-                if (!belongsToBranch)
+                if (leave.RequesterType == "Staff")
                 {
-                    return StatusCode(StatusCodes.Status403Forbidden, new { message = "Bạn không có quyền hủy đơn xin nghỉ của chi nhánh khác." });
+                    var isOwnBranchStaff = leave.Staff != null && leave.Staff.Role == "Staff" && leave.Staff.BranchId == userBranchId;
+                    if (!isOwnBranchStaff)
+                    {
+                        return StatusCode(StatusCodes.Status403Forbidden, new { message = "Bạn không có quyền hủy đơn xin nghỉ đã duyệt này." });
+                    }
+                }
+                else
+                {
+                    var belongsToBranch = (leave.Class != null && leave.Class.BranchId == userBranchId) ||
+                                          (leave.Student != null && leave.Student.BranchId == userBranchId) ||
+                                          (leave.User != null && leave.User.BranchId == userBranchId);
+
+                    if (!belongsToBranch)
+                    {
+                        return StatusCode(StatusCodes.Status403Forbidden, new { message = "Bạn không có quyền hủy đơn xin nghỉ của chi nhánh khác." });
+                    }
                 }
             }
 

@@ -23,7 +23,10 @@ public record LeaveRequestDto(
     string? ReviewedByName,
     DateTime? ReviewedAt,
     string? ReviewNote,
-    DateTime CreatedAt
+    DateTime CreatedAt,
+    int? StaffId = null,
+    string? StaffName = null,
+    string? Position = null
 );
 
 public class CreateLeaveRequest
@@ -31,6 +34,8 @@ public class CreateLeaveRequest
     public int? StudentId { get; set; }
 
     public int? TeacherId { get; set; }
+
+    public int? StaffId { get; set; }
 
     public int? ClassId { get; set; }
 
@@ -42,7 +47,7 @@ public class CreateLeaveRequest
     [StringLength(500, ErrorMessage = "Lý do xin nghỉ không được vượt quá 500 ký tự")]
     public string Reason { get; set; } = "";
 
-    [RegularExpression("^(Student|Teacher)$", ErrorMessage = "Loại người xin nghỉ chỉ nhận: Student hoặc Teacher")]
+    [RegularExpression("^(Student|Teacher|Staff)$", ErrorMessage = "Loại người xin nghỉ chỉ nhận: Student, Teacher hoặc Staff")]
     public string? RequesterType { get; set; }
 }
 

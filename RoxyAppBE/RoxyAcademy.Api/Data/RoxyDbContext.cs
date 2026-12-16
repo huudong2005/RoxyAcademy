@@ -275,14 +275,15 @@ public partial class RoxyDbContext : DbContext
 
             entity.HasIndex(e => e.TeacherId, "IX_Leave_TeacherId");
 
+            entity.HasIndex(e => e.StaffId, "IX_LeaveRequests_StaffId");
+
             entity.Property(e => e.CreatedAt)
                 .HasPrecision(0)
                 .HasDefaultValueSql("(sysutcdatetime())");
             entity.Property(e => e.Reason).HasMaxLength(500);
             entity.Property(e => e.RequesterType)
                 .HasMaxLength(7)
-                .IsUnicode(false)
-                .HasComputedColumnSql("(case when [StudentId] IS NOT NULL then 'Student' else 'Teacher' end)", true);
+                .HasComputedColumnSql("(case when [StudentId] IS NOT NULL then N'Student' when [TeacherId] IS NOT NULL then N'Teacher' else N'Staff' end)", true);
             entity.Property(e => e.ReviewNote).HasMaxLength(500);
             entity.Property(e => e.ReviewedAt).HasPrecision(0);
             entity.Property(e => e.Status)
@@ -325,6 +326,11 @@ public partial class RoxyDbContext : DbContext
                 .HasPrincipalKey(p => new { p.Id, p.Role })
                 .HasForeignKey(d => new { d.TeacherId, d.TeacherRole })
                 .HasConstraintName("FK_Leave_Teacher");
+
+            entity.HasOne(d => d.Staff).WithMany(p => p.LeaveRequestStaffs)
+                .HasForeignKey(d => d.StaffId)
+                .OnDelete(DeleteBehavior.ClientSetNull)
+                .HasConstraintName("FK_LeaveRequests_Staff");
         });
 
         modelBuilder.Entity<LessonProgress>(entity =>

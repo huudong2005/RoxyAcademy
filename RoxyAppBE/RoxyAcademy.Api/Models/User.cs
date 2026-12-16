@@ -55,6 +55,8 @@ public partial class User
 
     public virtual ICollection<LeaveRequest> LeaveRequestUsers { get; set; } = new List<LeaveRequest>();
 
+    public virtual ICollection<LeaveRequest> LeaveRequestStaffs { get; set; } = new List<LeaveRequest>();
+
     public virtual ICollection<LessonProgress> LessonProgresses { get; set; } = new List<LessonProgress>();
 
     public virtual ICollection<Message> MessageReceivers { get; set; } = new List<Message>();
