@@ -114,9 +114,21 @@ public class ClassesController(RoxyDbContext db) : ControllerBase
     }
 
     [HttpPost]
-    [Authorize(Roles = "SuperAdmin")]
+    [Authorize(Roles = "SuperAdmin,BranchManager")]
     public async Task<ActionResult<ClassDto>> CreateClass(CreateClassRequest req)
     {
+        if (Role == "BranchManager")
+        {
+            var currentBranchId = User.GetBranchId();
+            if (!currentBranchId.HasValue || req.BranchId != currentBranchId.Value)
+            {
+                return StatusCode(StatusCodes.Status403Forbidden, new
+                {
+                    message = "Bạn chỉ có quyền tạo lớp học thuộc cơ sở của mình."
+                });
+            }
+        }
+
         if (await db.Classes.AnyAsync(c => c.ClassName == req.ClassName))
             return Conflict(new { message = "Tên lớp học đã tồn tại!" });
 
@@ -132,12 +144,14 @@ public class ClassesController(RoxyDbContext db) : ControllerBase
         if (!branch.IsActive)
             return BadRequest(new { message = "Cơ sở đã ngừng hoạt động, không thể tạo lớp mới." });
 
-        // Kiểm tra đúng Role là Teacher và đang hoạt động
+        // Kiểm tra đúng Role là Teacher, đang hoạt động và thuộc cùng cơ sở với lớp
         var teacher = await db.Users.FirstOrDefaultAsync(u => u.Id == req.TeacherId && u.Role == "Teacher");
         if (teacher == null)
             return BadRequest(new { message = "Giáo viên không tồn tại hoặc tài khoản không có quyền Giáo viên." });
         if (!teacher.IsActive)
             return BadRequest(new { message = "Không thể phân công giáo viên đang bị khóa tài khoản (IsActive = false)." });
+        if (teacher.BranchId != req.BranchId)
+            return BadRequest(new { message = "Giáo viên được phân công phải thuộc cùng cơ sở với lớp học." });
 
         if (req.StartDate.HasValue && req.EndDate.HasValue && req.EndDate.Value < req.StartDate.Value)
             return BadRequest(new { message = "Ngày kết thúc không được trước ngày bắt đầu." });
@@ -222,11 +236,31 @@ public class ClassesController(RoxyDbContext db) : ControllerBase
     }
 
     [HttpPut("{id}")]
-    [Authorize(Roles = "SuperAdmin")]
+    [Authorize(Roles = "SuperAdmin,BranchManager")]
     public async Task<IActionResult> UpdateClass(int id, UpdateClassRequest req)
     {
         var cls = await db.Classes.FindAsync(id);
         if (cls == null) return NotFound(new { message = "Không tìm thấy lớp học này." });
+
+        if (Role == "BranchManager")
+        {
+            var currentBranchId = User.GetBranchId();
+            if (!currentBranchId.HasValue || cls.BranchId != currentBranchId.Value)
+            {
+                return StatusCode(StatusCodes.Status403Forbidden, new
+                {
+                    message = "Bạn không có quyền chỉnh sửa lớp học của cơ sở khác."
+                });
+            }
+
+            if (req.BranchId != currentBranchId.Value || req.BranchId != cls.BranchId)
+            {
+                return StatusCode(StatusCodes.Status403Forbidden, new
+                {
+                    message = "Quản lý cơ sở không được chuyển lớp học sang cơ sở khác."
+                });
+            }
+        }
 
         if (req.ClassName != cls.ClassName && await db.Classes.AnyAsync(c => c.ClassName == req.ClassName && c.Id != id))
             return Conflict(new { message = "Tên lớp học đã bị trùng!" });
@@ -243,12 +277,14 @@ public class ClassesController(RoxyDbContext db) : ControllerBase
         if (req.BranchId != cls.BranchId && !branch.IsActive)
             return BadRequest(new { message = "Cơ sở đã ngừng hoạt động, không thể chuyển lớp sang cơ sở này." });
 
-        // Không gán giáo viên đã khóa (IsActive == false)
+        // Không gán giáo viên đã khóa (IsActive == false) hoặc khác cơ sở với lớp
         var teacher = await db.Users.FirstOrDefaultAsync(u => u.Id == req.TeacherId && u.Role == "Teacher");
         if (teacher == null)
             return BadRequest(new { message = "Giáo viên không tồn tại hoặc tài khoản không có quyền Giáo viên." });
         if (!teacher.IsActive)
             return BadRequest(new { message = "Không thể gán giáo viên đã bị khóa tài khoản (IsActive = false)." });
+        if (teacher.BranchId != req.BranchId)
+            return BadRequest(new { message = "Giáo viên được phân công phải thuộc cùng cơ sở với lớp học." });
 
         // Không cho hạ MaxStudents xuống dưới sĩ số hiện tại
         var activeStudentsCount = await db.StudentClasses
@@ -443,11 +479,23 @@ public class ClassesController(RoxyDbContext db) : ControllerBase
     }
 
     [HttpDelete("{id}")]
-    [Authorize(Roles = "SuperAdmin")]
+    [Authorize(Roles = "SuperAdmin,BranchManager")]
     public async Task<IActionResult> DeleteClass(int id)
     {
         var cls = await db.Classes.FindAsync(id);
         if (cls == null) return NotFound(new { message = "Không tìm thấy lớp học này." });
+
+        if (Role == "BranchManager")
+        {
+            var currentBranchId = User.GetBranchId();
+            if (!currentBranchId.HasValue || cls.BranchId != currentBranchId.Value)
+            {
+                return StatusCode(StatusCodes.Status403Forbidden, new
+                {
+                    message = "Bạn không có quyền xóa/đóng lớp học của cơ sở khác."
+                });
+            }
+        }
 
         var reasons = new List<string>();
 

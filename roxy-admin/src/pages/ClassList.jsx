@@ -31,6 +31,16 @@ export default function ClassList() {
 
   const isSuperAdmin = currentUser.role === 'SuperAdmin';
   const isBranchManager = currentUser.role === 'BranchManager';
+  const canCreateClass = isSuperAdmin || (isBranchManager && Boolean(currentUser?.branchId));
+  const canManageClass = useCallback(
+    (cls) => {
+      if (!cls) return false;
+      if (isSuperAdmin) return true;
+      if (isBranchManager) return Number(cls.branchId) === Number(currentUser.branchId);
+      return false;
+    },
+    [isSuperAdmin, isBranchManager, currentUser.branchId]
+  );
 
   // State danh sách lớp và trạng thái tải
   const [classes, setClasses] = useState([]);
@@ -230,16 +240,23 @@ export default function ClassList() {
 
   // Mở modal Thêm mới
   const handleOpenCreateModal = () => {
+    if (!canCreateClass) return;
     setEditingClass(null);
     setInitialScheduleSnapshot(null);
     setSubmitError('');
     const activeCourses = courses.filter((c) => c.isActive !== false);
     const activeBranches = branches.filter((b) => b.isActive !== false);
+    const defaultBranchId =
+      isBranchManager && currentUser?.branchId
+        ? Number(currentUser.branchId)
+        : activeBranches.length > 0
+          ? activeBranches[0].id
+          : '';
     setFormData({
       className: '',
       courseId: activeCourses.length > 0 ? activeCourses[0].id : '',
       teacherId: '',
-      branchId: activeBranches.length > 0 ? activeBranches[0].id : '',
+      branchId: defaultBranchId,
       classType: 'Group',
       maxStudents: 15,
       startDate: '',
@@ -257,6 +274,7 @@ export default function ClassList() {
 
   // Mở modal Sửa
   const handleOpenEditModal = (cls) => {
+    if (!canManageClass(cls)) return;
     setEditingClass(cls);
     setSubmitError('');
     const parsedDays = cls.scheduleDays
@@ -279,11 +297,14 @@ export default function ClassList() {
       endDate: initialEndDate,
     });
 
+    const lockedBranchId =
+      isBranchManager && currentUser?.branchId ? Number(currentUser.branchId) : (cls.branchId || '');
+
     setFormData({
       className: cls.className || '',
       courseId: cls.courseId || '',
       teacherId: cls.teacherId || '',
-      branchId: cls.branchId || '',
+      branchId: lockedBranchId,
       classType: cls.classType || 'Group',
       maxStudents: cls.maxStudents || 15,
       startDate: initialStartDate,
@@ -366,6 +387,34 @@ export default function ClassList() {
     );
   }, [editingClass, initialScheduleSnapshot, formData.scheduleDays, formData.scheduleShift, formData.room, formData.startDate, formData.endDate]);
 
+  // Danh sách giáo viên lọc theo đúng chi nhánh của lớp đang chọn
+  const branchFilteredTeachers = useMemo(() => {
+    if (!formData.branchId) return [];
+    return teachers.filter((t) => {
+      if (Number(t.branchId) !== Number(formData.branchId)) return false;
+      return !editingClass
+        ? t.isActive !== false
+        : t.isActive !== false || String(t.id) === String(editingClass.teacherId);
+    });
+  }, [teachers, formData.branchId, editingClass]);
+
+  // Xử lý đổi chi nhánh trong form (SuperAdmin): tự động xóa giáo viên nếu không thuộc chi nhánh mới
+  const handleBranchChange = (newBranchId) => {
+    if (isBranchManager) return;
+    setFormData((prev) => {
+      const currentTeacher = teachers.find((t) => String(t.id) === String(prev.teacherId));
+      const keepTeacher =
+        Boolean(currentTeacher) &&
+        newBranchId !== '' &&
+        Number(currentTeacher.branchId) === Number(newBranchId);
+      return {
+        ...prev,
+        branchId: newBranchId,
+        teacherId: keepTeacher ? prev.teacherId : '',
+      };
+    });
+  };
+
   // Xử lý thay đổi input
   const handleChange = (e) => {
     const { name, value, type, checked } = e.target;
@@ -399,7 +448,10 @@ export default function ClassList() {
       setSubmitError('Vui lòng chọn giáo viên phụ trách.');
       return;
     }
-    if (!formData.branchId) {
+    const effectiveBranchId =
+      isBranchManager && currentUser?.branchId ? Number(currentUser.branchId) : formData.branchId;
+
+    if (!effectiveBranchId) {
       setSubmitError('Vui lòng chọn cơ sở.');
       return;
     }
@@ -407,6 +459,10 @@ export default function ClassList() {
     const selectedTeacherObj = teachers.find((t) => String(t.id) === String(formData.teacherId));
     if (selectedTeacherObj && selectedTeacherObj.isActive === false) {
       setSubmitError('Không thể phân công giáo viên đã bị khóa tài khoản. Vui lòng chọn giáo viên đang hoạt động.');
+      return;
+    }
+    if (selectedTeacherObj && Number(selectedTeacherObj.branchId) !== Number(effectiveBranchId)) {
+      setSubmitError('Giáo viên phụ trách phải thuộc cùng cơ sở với lớp học.');
       return;
     }
 
@@ -443,7 +499,7 @@ export default function ClassList() {
         className: formData.className.trim(),
         courseId: Number(formData.courseId),
         teacherId: Number(formData.teacherId),
-        branchId: Number(formData.branchId),
+        branchId: Number(effectiveBranchId),
         classType: formData.classType,
         maxStudents: formData.maxStudents ? Number(formData.maxStudents) : null,
         startDate: formData.startDate || null,
@@ -485,6 +541,7 @@ export default function ClassList() {
 
   // Đóng lớp học / Xóa mềm (DELETE /api/Classes/{id})
   const handleCloseClass = (cls) => {
+    if (!canManageClass(cls)) return;
     setCloseClassModal({
       cls,
       submitting: false,
@@ -820,7 +877,7 @@ export default function ClassList() {
         }
         description="Quản lý kế hoạch mở lớp, phân công giáo viên và theo dõi quy mô sĩ số"
         actions={
-          isSuperAdmin && (
+          canCreateClass && (
             <PrimaryButton onClick={handleOpenCreateModal}>
               <svg className="h-4 w-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                 <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 4v16m8-8H4" />
@@ -1057,7 +1114,7 @@ export default function ClassList() {
                           </svg>
                         </IconButton>
 
-                        {isSuperAdmin && (
+                        {canManageClass(cls) && (
                           <>
                             <IconButton
                               variant="neutral"
@@ -1199,7 +1256,40 @@ export default function ClassList() {
                   />
                 </div>
 
-                {/* Giáo viên phụ trách (BẮT BUỘC) */}
+                {/* Cơ sở */}
+                <div>
+                  <label className="block text-xs font-semibold text-ink-secondary mb-1">
+                    Cơ sở tổ chức <span className="text-rose-500">*</span>
+                  </label>
+                  <CustomSelect
+                    value={formData.branchId}
+                    onChange={handleBranchChange}
+                    disabled={isBranchManager}
+                    options={[
+                      ...(!isBranchManager ? [{ value: '', label: '-- Chọn cơ sở --' }] : []),
+                      ...branches
+                        .filter((b) =>
+                          isBranchManager
+                            ? Number(b.id) === Number(currentUser?.branchId)
+                            : !editingClass
+                              ? b.isActive !== false
+                              : b.isActive !== false || String(b.id) === String(editingClass.branchId)
+                        )
+                        .map((b) => ({
+                          value: b.id,
+                          disabled: b.isActive === false,
+                          label: `${b.branchName}${b.isActive === false ? ' (Đã ngừng hoạt động)' : ''}`,
+                        })),
+                    ]}
+                  />
+                  {isBranchManager && (
+                    <p className="mt-1 text-[11px] text-ink-muted">
+                      Cơ sở được khóa theo quyền quản lý chi nhánh của bạn.
+                    </p>
+                  )}
+                </div>
+
+                {/* Giáo viên phụ trách (BẮT BUỘC — lọc theo cơ sở của lớp) */}
                 <div>
                   <label className="block text-xs font-semibold text-ink-secondary mb-1">
                     Giáo viên phụ trách <span className="text-rose-500">*</span>
@@ -1207,15 +1297,21 @@ export default function ClassList() {
                   <CustomSelect
                     value={formData.teacherId}
                     onChange={(v) => handleChange({ target: { name: 'teacherId', value: v } })}
+                    disabled={!formData.branchId}
                     options={[
-                      { value: '', label: '-- Chọn giáo viên phụ trách --' },
-                      ...teachers
-                        .filter((t) => !editingClass ? t.isActive !== false : t.isActive !== false || String(t.id) === String(editingClass.teacherId))
-                        .map((t) => ({
-                          value: t.id,
-                          disabled: t.isActive === false,
-                          label: `👩‍🏫 ${t.fullName} (${t.phoneNumber})${t.isActive === false ? ' (Đã khóa tài khoản)' : ''}`,
-                        })),
+                      {
+                        value: '',
+                        label: !formData.branchId
+                          ? '-- Chọn cơ sở trước --'
+                          : branchFilteredTeachers.length === 0
+                            ? '-- Không có giáo viên thuộc cơ sở này --'
+                            : '-- Chọn giáo viên phụ trách --',
+                      },
+                      ...branchFilteredTeachers.map((t) => ({
+                        value: t.id,
+                        disabled: t.isActive === false,
+                        label: `👩‍🏫 ${t.fullName} (${t.phoneNumber})${t.isActive === false ? ' (Đã khóa tài khoản)' : ''}`,
+                      })),
                     ]}
                   />
                   {editingClass &&
@@ -1231,27 +1327,6 @@ export default function ClassList() {
                         <span className="font-semibold">⚠️ Lưu ý đổi giáo viên:</span> Giáo viên mới sẽ xem được toàn bộ lịch sử lớp (kể cả bài đã chấm trước đó) để dạy tiếp; giáo viên cũ mất quyền truy cập lớp ngay khi lưu.
                       </div>
                     )}
-                </div>
-
-                {/* Cơ sở */}
-                <div>
-                  <label className="block text-xs font-semibold text-ink-secondary mb-1">
-                    Cơ sở tổ chức <span className="text-rose-500">*</span>
-                  </label>
-                  <CustomSelect
-                    value={formData.branchId}
-                    onChange={(v) => handleChange({ target: { name: 'branchId', value: v } })}
-                    options={[
-                      { value: '', label: '-- Chọn cơ sở --' },
-                      ...branches
-                        .filter((b) => !editingClass ? b.isActive !== false : b.isActive !== false || String(b.id) === String(editingClass.branchId))
-                        .map((b) => ({
-                          value: b.id,
-                          disabled: b.isActive === false,
-                          label: `${b.branchName}${b.isActive === false ? ' (Đã ngừng hoạt động)' : ''}`,
-                        })),
-                    ]}
-                  />
                 </div>
 
                 {/* Hình thức lớp học (Group / OneToOne) */}

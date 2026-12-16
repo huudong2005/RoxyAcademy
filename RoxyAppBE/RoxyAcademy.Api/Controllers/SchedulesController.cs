@@ -248,6 +248,10 @@ public class SchedulesController(RoxyDbContext db) : ControllerBase
             var subTeacher = await db.Users.FirstOrDefaultAsync(u => u.Id == req.SubstituteTeacherId && u.Role == "Teacher");
             if (subTeacher == null)
                 return BadRequest(new { message = "Giáo viên dạy thay không tồn tại hoặc không hợp lệ." });
+            if (!subTeacher.IsActive)
+                return BadRequest(new { message = "Không thể phân công giáo viên dạy thay đang bị khóa tài khoản." });
+            if (subTeacher.BranchId != schedule.Class.BranchId)
+                return BadRequest(new { message = "Giáo viên dạy thay được phân công phải thuộc cùng cơ sở với lớp học." });
         }
 
         schedule.StudyDate = req.StudyDate;
