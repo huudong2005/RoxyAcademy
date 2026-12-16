@@ -13,6 +13,54 @@ import {
   Badge,
 } from '../components/ui';
 
+const ABSENT_STATUSES = ['ExcusedAbsent', 'UnexcusedAbsent'];
+
+function isAbsentStatus(status) {
+  return ABSENT_STATUSES.includes(status);
+}
+
+function StarRatingInput({ value, onChange, disabled = false, size = 'h-5 w-5' }) {
+  const current = Number(value) || 0;
+  return (
+    <div className="inline-flex items-center gap-0.5" role="group" aria-label="Đánh giá sao buổi học">
+      {[1, 2, 3, 4, 5].map((star) => {
+        const active = star <= current;
+        return (
+          <button
+            key={star}
+            type="button"
+            disabled={disabled}
+            onClick={() => onChange(current === star ? null : star)}
+            title={
+              disabled
+                ? 'Không thể chấm sao khi học viên vắng'
+                : current === star
+                  ? `Bỏ chọn ${star} sao`
+                  : `Chấm ${star} sao`
+            }
+            aria-label={current === star ? `Bỏ chọn ${star} sao` : `Chấm ${star} sao`}
+            aria-pressed={active}
+            className={`p-0.5 rounded transition-transform duration-150 ${
+              disabled
+                ? 'opacity-40 cursor-not-allowed'
+                : 'cursor-pointer hover:scale-110 active:scale-95'
+            }`}
+          >
+            <svg
+              className={`${size} ${active ? 'text-gold' : 'text-slate-300'}`}
+              viewBox="0 0 20 20"
+              fill="currentColor"
+              aria-hidden="true"
+            >
+              <path d="M9.049 2.927c.3-.921 1.603-.921 1.902 0l1.07 3.292a1 1 0 00.95.69h3.462c.969 0 1.371 1.24.588 1.81l-2.8 2.034a1 1 0 00-.364 1.118l1.07 3.292c.3.921-.755 1.688-1.54 1.118l-2.8-2.034a1 1 0 00-1.175 0l-2.8 2.034c-.784.57-1.838-.197-1.539-1.118l1.07-3.292a1 1 0 00-.364-1.118L2.98 8.72c-.783-.57-.38-1.81.588-1.81h3.461a1 1 0 00.951-.69l1.07-3.292z" />
+            </svg>
+          </button>
+        );
+      })}
+    </div>
+  );
+}
+
 export default function Attendance() {
   const [searchParams, setSearchParams] = useSearchParams();
   const navigate = useNavigate();
@@ -156,7 +204,9 @@ export default function Attendance() {
     }
   };
 
-  // 3. Tải danh sách điểm danh của buổi học selectedScheduleId
+  // 3. Tải danh sách điểm danh & đánh giá sao của buổi học selectedScheduleId
+  const canLoadSessionEvaluations = isSuperAdmin || isBranchManager || isTeacher;
+
   useEffect(() => {
     let ignore = false;
 
@@ -168,19 +218,50 @@ export default function Attendance() {
       setLoadingAttendance(true);
       setAttendanceError('');
       try {
-        const res = await axiosClient.get('/Attendances', {
-          params: { scheduleId: selectedScheduleId },
-        });
-        if (!ignore) {
-          const data = res.data || [];
-          setRecords(
-            data.map((item) => ({
-              ...item,
-              status: item.status || null,
-              note: item.note || '',
-            }))
+        const requests = [
+          axiosClient.get('/Attendances', {
+            params: { scheduleId: selectedScheduleId },
+          }),
+        ];
+        if (canLoadSessionEvaluations) {
+          requests.push(
+            axiosClient.get(`/session-evaluations/schedule/${selectedScheduleId}`)
           );
         }
+
+        const [attResult, evalResult] = await Promise.allSettled(requests);
+
+        if (ignore) return;
+
+        if (attResult.status === 'rejected') {
+          throw attResult.reason;
+        }
+
+        const data = attResult.value?.data || [];
+        const evalMap = new Map();
+        if (evalResult?.status === 'fulfilled' && Array.isArray(evalResult.value?.data)) {
+          evalResult.value.data.forEach((ev) => {
+            evalMap.set(Number(ev.studentId), ev);
+          });
+        }
+
+        setRecords(
+          data.map((item) => {
+            const ev = evalMap.get(Number(item.studentId));
+            const status = item.status || null;
+            const stars = !isAbsentStatus(status) && ev?.stars != null ? Number(ev.stars) : null;
+            const evalComment = !isAbsentStatus(status) ? (ev?.comment || '') : '';
+            return {
+              ...item,
+              status,
+              note: item.note || '',
+              stars,
+              evalComment,
+              initialStars: ev?.stars != null ? Number(ev.stars) : null,
+              initialEvalComment: ev?.comment || '',
+            };
+          })
+        );
       } catch (err) {
         if (!ignore) {
           console.error('Lỗi tải danh sách điểm danh:', err);
@@ -203,7 +284,7 @@ export default function Attendance() {
     return () => {
       ignore = true;
     };
-  }, [selectedScheduleId, reloadAttendanceKey]);
+  }, [selectedScheduleId, reloadAttendanceKey, canLoadSessionEvaluations]);
 
   // 4. Kiểm tra phân quyền sửa điểm danh (RBAC)
   // SuperAdmin: toàn quyền
@@ -258,16 +339,53 @@ export default function Attendance() {
   // Chuyển trạng thái 1 chạm cho 1 học viên
   const handleSetStatus = (studentId, statusValue) => {
     if (!canEditAttendance) return;
+    const absent = isAbsentStatus(statusValue);
     setRecords((prev) =>
-      prev.map((r) => (r.studentId === studentId ? { ...r, status: statusValue } : r))
+      prev.map((r) =>
+        r.studentId === studentId
+          ? {
+              ...r,
+              status: statusValue,
+              ...(absent ? { stars: null, evalComment: '' } : {}),
+            }
+          : r
+      )
     );
   };
 
-  // Cập nhật ghi chú ngắn
+  // Cập nhật ghi chú ngắn điểm danh
   const handleNoteChange = (studentId, noteValue) => {
     if (!canEditAttendance) return;
     setRecords((prev) =>
       prev.map((r) => (r.studentId === studentId ? { ...r, note: noteValue } : r))
+    );
+  };
+
+  // Chấm sao buổi học cho 1 học viên
+  const handleSetStars = (studentId, nextStars) => {
+    if (!canEditAttendance) return;
+    setRecords((prev) =>
+      prev.map((r) => {
+        if (r.studentId !== studentId || isAbsentStatus(r.status)) return r;
+        return {
+          ...r,
+          stars: nextStars,
+        };
+      })
+    );
+  };
+
+  // Cập nhật nhận xét đánh giá buổi học
+  const handleEvalCommentChange = (studentId, nextComment) => {
+    if (!canEditAttendance) return;
+    setRecords((prev) =>
+      prev.map((r) => {
+        if (r.studentId !== studentId || isAbsentStatus(r.status)) return r;
+        return {
+          ...r,
+          evalComment: nextComment,
+        };
+      })
     );
   };
 
@@ -320,13 +438,15 @@ export default function Attendance() {
     }
 
     setSaving(true);
+    setSaveSuccessMessage('');
+    setSaveErrorMessage('');
+
+    // Bước 1: Lưu điểm danh trước
     try {
       await axiosClient.post('/Attendances/bulk', {
         scheduleId: Number(selectedScheduleId),
         records: payloadRecords,
       });
-
-      setSaveSuccessMessage('✓ Đã lưu điểm danh thành công!');
 
       // Cập nhật trạng thái buổi học hiện tại sang Completed
       setSelectedSchedule((prev) => (prev ? { ...prev, status: 'Completed' } : prev));
@@ -335,14 +455,6 @@ export default function Attendance() {
           String(s.id) === String(selectedScheduleId) ? { ...s, status: 'Completed' } : s
         )
       );
-
-      // Trigger tải lại danh sách điểm danh để nạp audit info mới nhất
-      setReloadAttendanceKey((k) => k + 1);
-
-      // Ẩn thông báo sau 4 giây
-      setTimeout(() => {
-        setSaveSuccessMessage('');
-      }, 4000);
     } catch (err) {
       console.error('Lỗi khi lưu điểm danh:', err);
       const msg =
@@ -350,6 +462,55 @@ export default function Attendance() {
         err.response?.data ||
         'Không thể lưu điểm danh. Vui lòng thử lại.';
       setSaveErrorMessage(typeof msg === 'string' ? msg : JSON.stringify(msg));
+      setSaving(false);
+      return;
+    }
+
+    // Bước 2: Lưu đánh giá sao cho các học viên có chấm sao hoặc thay đổi/xóa sao
+    const evalItems = records
+      .filter((r) => {
+        const absent = isAbsentStatus(r.status);
+        const targetStars = absent ? null : (r.stars ?? null);
+        const hadStars = r.initialStars != null;
+        return targetStars != null || hadStars;
+      })
+      .map((r) => {
+        const absent = isAbsentStatus(r.status);
+        const targetStars = absent ? null : (r.stars ?? null);
+        return {
+          studentId: r.studentId,
+          stars: targetStars,
+          comment: targetStars != null ? (r.evalComment?.trim() || null) : null,
+        };
+      });
+
+    if (evalItems.length === 0) {
+      setSaveSuccessMessage('✓ Đã lưu điểm danh thành công!');
+      setReloadAttendanceKey((k) => k + 1);
+      setSaving(false);
+      setTimeout(() => setSaveSuccessMessage(''), 4000);
+      return;
+    }
+
+    try {
+      await axiosClient.post('/session-evaluations/bulk', {
+        scheduleId: Number(selectedScheduleId),
+        items: evalItems,
+      });
+
+      setSaveSuccessMessage('✓ Đã lưu điểm danh và đánh giá sao buổi học thành công!');
+      setReloadAttendanceKey((k) => k + 1);
+      setTimeout(() => setSaveSuccessMessage(''), 4000);
+    } catch (evalErr) {
+      console.error('Lỗi khi lưu đánh giá sao buổi học:', evalErr);
+      const rawMsg =
+        evalErr.response?.data?.message ||
+        evalErr.response?.data ||
+        'Không thể lưu đánh giá sao. Vui lòng thử lại.';
+      const msgText = typeof rawMsg === 'string' ? rawMsg : JSON.stringify(rawMsg);
+      setSaveErrorMessage(
+        `Điểm danh đã được lưu thành công, nhưng phần đánh giá sao bị lỗi: ${msgText}`
+      );
     } finally {
       setSaving(false);
     }
@@ -620,11 +781,12 @@ export default function Attendance() {
                 <thead className="border-b border-line bg-surface-subtle text-[11px] font-semibold uppercase tracking-wider text-ink-muted">
                   <tr>
                     <th className="py-3 px-3 w-12 text-center">STT</th>
-                    <th className="py-3 px-4 min-w-[200px]">Học viên</th>
-                    <th className="py-3 px-4 text-center min-w-[340px]">
+                    <th className="py-3 px-3 min-w-[180px]">Học viên</th>
+                    <th className="py-3 px-3 text-center min-w-[320px]">
                       Trạng thái điểm danh (1 chạm)
                     </th>
-                    <th className="py-3 px-4 min-w-[220px]">Ghi chú ngắn</th>
+                    <th className="py-3 px-3 min-w-[230px]">Đánh giá sao &amp; Nhận xét</th>
+                    <th className="py-3 px-3 min-w-[170px]">Ghi chú điểm danh</th>
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-line/60">
@@ -729,13 +891,63 @@ export default function Attendance() {
                         )}
                       </td>
 
+                      {/* Đánh giá sao & Nhận xét buổi học */}
+                      <td className="py-3 px-3">
+                        {(() => {
+                          const absent = isAbsentStatus(student.status);
+                          const starDisabled = !canEditAttendance || absent;
+                          return (
+                            <div className="space-y-1.5">
+                              <div className="flex items-center gap-1.5">
+                                <StarRatingInput
+                                  value={absent ? null : student.stars}
+                                  onChange={(nextStars) =>
+                                    handleSetStars(student.studentId, nextStars)
+                                  }
+                                  disabled={starDisabled}
+                                  size="h-5 w-5"
+                                />
+                                {!absent && student.stars && (
+                                  <span className="text-[11px] font-bold text-teal tabular-nums">
+                                    {student.stars}/5
+                                  </span>
+                                )}
+                              </div>
+                              {canEditAttendance ? (
+                                <input
+                                  type="text"
+                                  maxLength={1000}
+                                  disabled={absent}
+                                  placeholder={
+                                    absent
+                                      ? 'Không chấm sao khi vắng'
+                                      : 'Nhận xét buổi học (tùy chọn)...'
+                                  }
+                                  value={absent ? '' : student.evalComment || ''}
+                                  onChange={(e) =>
+                                    handleEvalCommentChange(student.studentId, e.target.value)
+                                  }
+                                  className="w-full h-8 px-3 text-xs bg-surface border border-line rounded-full focus:border-gold focus:ring-2 focus:ring-gold/25 focus:outline-none disabled:bg-surface-subtle disabled:text-ink-muted disabled:cursor-not-allowed"
+                                />
+                              ) : (
+                                student.evalComment && (
+                                  <p className="text-xs text-ink-secondary line-clamp-2">
+                                    {student.evalComment}
+                                  </p>
+                                )
+                              )}
+                            </div>
+                          );
+                        })()}
+                      </td>
+
                       {/* Ghi chú ngắn */}
-                      <td className="py-3 px-4">
+                      <td className="py-3 px-3">
                         {canEditAttendance ? (
                           <input
                             type="text"
                             maxLength={300}
-                            placeholder="Lý do vắng / biểu hiện..."
+                            placeholder="Lý do vắng / ghi chú..."
                             value={student.note || ''}
                             onChange={(e) =>
                               handleNoteChange(student.studentId, e.target.value)
@@ -847,6 +1059,57 @@ export default function Attendance() {
                     )}
                   </div>
                 )}
+
+                {/* Đánh giá sao & Nhận xét buổi học trên Mobile */}
+                {(() => {
+                  const absent = isAbsentStatus(student.status);
+                  const starDisabled = !canEditAttendance || absent;
+                  return (
+                    <div className="rounded-xl bg-surface-subtle/70 border border-line/70 p-2.5 space-y-2">
+                      <div className="flex items-center justify-between gap-2">
+                        <span className="text-[11px] font-semibold text-ink-secondary">
+                          Đánh giá sao buổi học
+                        </span>
+                        <div className="flex items-center gap-1.5">
+                          <StarRatingInput
+                            value={absent ? null : student.stars}
+                            onChange={(nextStars) =>
+                              handleSetStars(student.studentId, nextStars)
+                            }
+                            disabled={starDisabled}
+                            size="h-6 w-6"
+                          />
+                          {!absent && student.stars && (
+                            <span className="text-xs font-bold text-teal tabular-nums">
+                              {student.stars}/5
+                            </span>
+                          )}
+                        </div>
+                      </div>
+                      {canEditAttendance ? (
+                        <input
+                          type="text"
+                          maxLength={1000}
+                          disabled={absent}
+                          placeholder={
+                            absent
+                              ? 'Không chấm sao khi vắng'
+                              : 'Nhận xét ngắn buổi học (tùy chọn)...'
+                          }
+                          value={absent ? '' : student.evalComment || ''}
+                          onChange={(e) =>
+                            handleEvalCommentChange(student.studentId, e.target.value)
+                          }
+                          className="w-full h-9 px-3.5 text-xs bg-surface border border-line rounded-full focus:border-gold focus:ring-2 focus:ring-gold/25 focus:outline-none disabled:bg-surface-subtle disabled:text-ink-muted disabled:cursor-not-allowed"
+                        />
+                      ) : (
+                        student.evalComment && (
+                          <p className="text-xs text-ink-secondary">{student.evalComment}</p>
+                        )
+                      )}
+                    </div>
+                  );
+                })()}
 
                 {/* Ô ghi chú trên Mobile */}
                 <div>

@@ -1,19 +1,14 @@
-import { useState, useEffect, useMemo, useCallback } from 'react';
+import { useState, useEffect, useMemo } from 'react';
 import { useSearchParams } from 'react-router-dom';
 import axiosClient from '../api/axiosClient';
-import { formatDateTime } from '../utils/formatters';
-import { getStoredUser } from '../utils/authStorage';
-import ConfirmModal from '../components/ConfirmModal';
+import { formatDate, formatDateTime } from '../utils/formatters';
 import {
   PageHeader,
   Card,
-  PrimaryButton,
   SecondaryButton,
-  IconButton,
   CustomSelect,
+  Badge,
 } from '../components/ui';
-
-const MAX_TEXT_LENGTH = 2000;
 
 function getVnCurrentYearMonth() {
   const parts = new Intl.DateTimeFormat('en-CA', {
@@ -28,10 +23,6 @@ function getVnCurrentYearMonth() {
   };
 }
 
-function isFutureYearMonth(year, month, vnNow) {
-  return year > vnNow.year || (year === vnNow.year && month > vnNow.month);
-}
-
 function getInitials(name) {
   if (!name) return 'HV';
   const parts = String(name).trim().split(/\s+/);
@@ -39,163 +30,84 @@ function getInitials(name) {
   return (parts[parts.length - 2].charAt(0) + parts[parts.length - 1].charAt(0)).toUpperCase();
 }
 
-function sanitizeFileSegment(raw) {
-  if (!raw) return 'Lop';
-  const cleaned = String(raw)
-    .trim()
-    .replace(/[\\/:*?"<>|\s]+/g, '_')
-    .replace(/__+/g, '_')
-    .replace(/^_+|_+$/g, '');
-  return cleaned || 'Lop';
+function formatTimeShort(t) {
+  if (!t) return '';
+  return String(t).slice(0, 5);
 }
 
-function parseFilenameFromContentDisposition(header) {
-  if (!header) return null;
-  const utf8Match = header.match(/filename\*=UTF-8''([^;\n]+)/i);
-  if (utf8Match?.[1]) {
-    try {
-      return decodeURIComponent(utf8Match[1].trim().replace(/^"|"$/g, ''));
-    } catch {
-      return utf8Match[1].trim().replace(/^"|"$/g, '');
-    }
-  }
-  const simpleMatch = header.match(/filename=([^;\n]+)/i);
-  if (simpleMatch?.[1]) {
-    return simpleMatch[1].trim().replace(/^"|"$/g, '');
-  }
-  return null;
-}
-
-async function extractApiError(err, fallback) {
+function extractApiError(err, fallback) {
   if (!err?.response) {
     return 'Không thể kết nối đến máy chủ. Vui lòng kiểm tra mạng và thử lại.';
   }
-  let data = err.response.data;
-  if (data instanceof Blob) {
-    try {
-      const text = await data.text();
-      data = JSON.parse(text);
-    } catch {
-      data = null;
-    }
-  }
+  const data = err.response.data;
   if (typeof data === 'string' && data.trim()) return data;
   if (data?.message) return data.message;
-  if (data?.errors && typeof data.errors === 'object') {
-    const firstKey = Object.keys(data.errors)[0];
-    const msgs = firstKey ? data.errors[firstKey] : null;
-    if (Array.isArray(msgs) && msgs.length > 0) return msgs[0];
-  }
   if (err.response.status === 403) {
-    return 'Bạn không có quyền thực hiện thao tác này.';
+    return 'Bạn không có quyền truy cập dữ liệu tổng sao của lớp này.';
   }
   return fallback;
 }
 
-function EvaluationStatusBadge({ evaluation }) {
-  if (!evaluation) {
-    return (
-      <span className="inline-flex items-center gap-1.5 rounded-full border border-slate-200 bg-slate-100 px-2.5 py-0.5 text-xs font-medium text-slate-600 whitespace-nowrap">
-        <span className="h-1.5 w-1.5 rounded-full bg-slate-400" aria-hidden="true" />
-        <span>Chưa đánh giá</span>
-      </span>
-    );
-  }
-  if (evaluation.status === 'Draft') {
-    return (
-      <span className="inline-flex items-center gap-1.5 rounded-full border border-amber-200 bg-amber-50 px-2.5 py-0.5 text-xs font-medium text-amber-800 whitespace-nowrap">
-        <span className="h-1.5 w-1.5 rounded-full bg-amber-500" aria-hidden="true" />
-        <span>Nháp</span>
-      </span>
-    );
-  }
+function StarRowDisplay({ stars = 0, size = 'h-4 w-4' }) {
+  const count = Number(stars) || 0;
   return (
-    <span className="inline-flex items-center gap-1.5 rounded-full border border-emerald-200 bg-emerald-50 px-2.5 py-0.5 text-xs font-medium text-emerald-700 whitespace-nowrap">
-      <span className="h-1.5 w-1.5 rounded-full bg-emerald-500" aria-hidden="true" />
-      <span>Đã gửi</span>
-    </span>
+    <div className="inline-flex items-center gap-0.5" aria-label={`${count} trên 5 sao`}>
+      {[1, 2, 3, 4, 5].map((i) => (
+        <svg
+          key={i}
+          className={`${size} ${i <= count ? 'text-gold' : 'text-slate-300'}`}
+          viewBox="0 0 20 20"
+          fill="currentColor"
+          aria-hidden="true"
+        >
+          <path d="M9.049 2.927c.3-.921 1.603-.921 1.902 0l1.07 3.292a1 1 0 00.95.69h3.462c.969 0 1.371 1.24.588 1.81l-2.8 2.034a1 1 0 00-.364 1.118l1.07 3.292c.3.921-.755 1.688-1.54 1.118l-2.8-2.034a1 1 0 00-1.175 0l-2.8 2.034c-.784.57-1.838-.197-1.539-1.118l1.07-3.292a1 1 0 00-.364-1.118L2.98 8.72c-.783-.57-.38-1.81.588-1.81h3.461a1 1 0 00.951-.69l1.07-3.292z" />
+        </svg>
+      ))}
+    </div>
   );
 }
 
 export default function Evaluations() {
-  const [searchParams, setSearchParams] = useSearchParams();
-  const [currentUser] = useState(() => getStoredUser());
-  const role = currentUser?.role || '';
-  const isTeacher = role === 'Teacher';
-
+  const [searchParams] = useSearchParams();
   const vnNow = useMemo(() => getVnCurrentYearMonth(), []);
+
+  const initialClassId = searchParams.get('classId') || '';
+  const initialYear = Number(searchParams.get('year')) || vnNow.year;
+  const initialMonth = Number(searchParams.get('month')) || vnNow.month;
 
   const [classes, setClasses] = useState([]);
   const [loadingClasses, setLoadingClasses] = useState(true);
+  const [selectedClassId, setSelectedClassId] = useState(initialClassId);
+  const [selectedYear, setSelectedYear] = useState(initialYear);
+  const [selectedMonth, setSelectedMonth] = useState(initialMonth);
 
-  const [selectedClassId, setSelectedClassId] = useState('');
-  const [selectedYear, setSelectedYear] = useState(vnNow.year);
-  const [selectedMonth, setSelectedMonth] = useState(vnNow.month);
-
-  const [rows, setRows] = useState([]);
+  const [monthlyData, setMonthlyData] = useState(null);
   const [loading, setLoading] = useState(false);
-  const [loadedFilterKey, setLoadedFilterKey] = useState('');
-  const [pendingDeepLink, setPendingDeepLink] = useState(null);
   const [error, setError] = useState('');
-  const [successMessage, setSuccessMessage] = useState('');
   const [reloadKey, setReloadKey] = useState(0);
 
-  const [exporting, setExporting] = useState(false);
-
-  // Modal state
-  const [activeRow, setActiveRow] = useState(null);
-  const [achievements, setAchievements] = useState('');
-  const [improvements, setImprovements] = useState('');
-  const [modalError, setModalError] = useState('');
-  const [saving, setSaving] = useState(false);
-  const [confirmSubmitOpen, setConfirmSubmitOpen] = useState(false);
+  // Modal chi tiết sao theo từng buổi của 1 học viên
+  const [selectedStudent, setSelectedStudent] = useState(null);
 
   const yearOptions = useMemo(() => {
     const startYear = Math.min(2024, vnNow.year - 2);
     const list = [];
-    for (let y = vnNow.year; y >= startYear; y -= 1) {
+    for (let y = vnNow.year + 1; y >= startYear; y -= 1) {
       list.push({ value: String(y), label: `Năm ${y}` });
     }
     return list;
   }, [vnNow.year]);
 
-  const monthOptions = useMemo(() => {
-    return Array.from({ length: 12 }, (_, idx) => {
-      const m = idx + 1;
-      const disabled = isFutureYearMonth(selectedYear, m, vnNow);
-      return {
-        value: String(m),
-        label: disabled ? `Tháng ${m} (Tương lai)` : `Tháng ${m}`,
-        disabled,
-      };
-    });
-  }, [selectedYear, vnNow]);
-
-  const selectedClassObj = useMemo(
-    () => classes.find((c) => String(c.id) === String(selectedClassId)) || null,
-    [classes, selectedClassId]
+  const monthOptions = useMemo(
+    () =>
+      Array.from({ length: 12 }, (_, idx) => {
+        const m = idx + 1;
+        return { value: String(m), label: `Tháng ${m}` };
+      }),
+    []
   );
 
-  // Tự ẩn thông báo thành công sau 4 giây
-  useEffect(() => {
-    if (!successMessage) return undefined;
-    const timer = setTimeout(() => setSuccessMessage(''), 4000);
-    return () => clearTimeout(timer);
-  }, [successMessage]);
-
-  // Đóng modal bằng phím Escape
-  useEffect(() => {
-    if (!activeRow) return undefined;
-    const handleKeyDown = (e) => {
-      if (e.key === 'Escape' && !saving && !confirmSubmitOpen) {
-        setActiveRow(null);
-      }
-    };
-    window.addEventListener('keydown', handleKeyDown);
-    return () => window.removeEventListener('keydown', handleKeyDown);
-  }, [activeRow, saving, confirmSubmitOpen]);
-
-  // Tải danh sách lớp học (Backend đã lọc theo vai trò)
+  // Tải danh sách lớp học
   useEffect(() => {
     let ignore = false;
     const fetchClasses = async () => {
@@ -203,11 +115,17 @@ export default function Evaluations() {
       try {
         const res = await axiosClient.get('/Classes');
         if (!ignore) {
-          setClasses(Array.isArray(res.data) ? res.data : []);
+          const list = Array.isArray(res.data) ? res.data : [];
+          setClasses(list);
+          setSelectedClassId((prev) => {
+            if (prev && list.some((c) => String(c.id) === String(prev))) return prev;
+            return list.length > 0 ? String(list[0].id) : '';
+          });
         }
       } catch (err) {
         if (!ignore) {
-          setError(await extractApiError(err, 'Không thể tải danh sách lớp học.'));
+          console.error('Lỗi tải danh sách lớp:', err);
+          setClasses([]);
         }
       } finally {
         if (!ignore) setLoadingClasses(false);
@@ -219,326 +137,96 @@ export default function Evaluations() {
     };
   }, []);
 
-  // Tải danh sách đánh giá theo lớp + tháng/năm
+  // Tải tổng sao học viên theo lớp + tháng/năm
   useEffect(() => {
-    if (!selectedClassId || isFutureYearMonth(selectedYear, selectedMonth, vnNow)) {
+    if (!selectedClassId) {
       return undefined;
     }
 
     let ignore = false;
-    const fetchEvaluations = async () => {
+    const fetchMonthlyStars = async () => {
       setLoading(true);
       setError('');
       try {
-        const res = await axiosClient.get(`/Evaluations/class/${selectedClassId}`, {
-          params: { year: selectedYear, month: selectedMonth },
-        });
+        const res = await axiosClient.get(
+          `/session-evaluations/class/${selectedClassId}/monthly`,
+          {
+            params: { year: selectedYear, month: selectedMonth },
+          }
+        );
         if (!ignore) {
-          setRows(Array.isArray(res.data) ? res.data : []);
-          setLoadedFilterKey(`${selectedClassId}|${selectedYear}|${selectedMonth}`);
+          setMonthlyData(res.data || null);
         }
       } catch (err) {
         if (!ignore) {
-          setRows([]);
-          setError(await extractApiError(err, 'Không thể tải danh sách đánh giá tháng.'));
-          setLoadedFilterKey(`${selectedClassId}|${selectedYear}|${selectedMonth}`);
+          console.error('Lỗi tải tổng sao học viên:', err);
+          setMonthlyData(null);
+          setError(extractApiError(err, 'Không thể tải bảng tổng sao học viên.'));
         }
       } finally {
         if (!ignore) setLoading(false);
       }
     };
 
-    fetchEvaluations();
+    fetchMonthlyStars();
     return () => {
       ignore = true;
     };
-  }, [selectedClassId, selectedYear, selectedMonth, vnNow, reloadKey]);
+  }, [selectedClassId, selectedYear, selectedMonth, reloadKey]);
 
-  const handleClassChange = (val) => {
-    setSelectedClassId(val);
-    if (!val) {
-      setRows([]);
-      setLoadedFilterKey('');
-      setError('');
-      setLoading(false);
-    }
-  };
+  const activeMonthlyData = selectedClassId ? monthlyData : null;
 
-  const handleYearChange = (val) => {
-    const nextYear = Number(val);
-    setSelectedYear(nextYear);
-    if (isFutureYearMonth(nextYear, selectedMonth, vnNow)) {
-      setSelectedMonth(vnNow.month);
-    }
-  };
-
-  const handleMonthChange = (val) => {
-    const nextMonth = Number(val);
-    if (isFutureYearMonth(selectedYear, nextMonth, vnNow)) {
-      setError('Không thể chọn tháng trong tương lai.');
-      return;
-    }
-    setError('');
-    setSelectedMonth(nextMonth);
-  };
-
-  const openModalForRow = useCallback((row) => {
-    setActiveRow(row);
-    setAchievements(row.evaluation?.achievements ?? '');
-    setImprovements(row.evaluation?.improvements ?? '');
-    setModalError('');
-    setConfirmSubmitOpen(false);
-  }, []);
-
-  // Áp dụng bộ lọc từ query params (?classId=&year=&month=&evaluationId=) sau khi danh sách lớp đã tải
-  useEffect(() => {
-    if (loadingClasses) return undefined;
-
-    const paramClassId = searchParams.get('classId')?.trim() || '';
-    const paramYear = searchParams.get('year')?.trim() || '';
-    const paramMonth = searchParams.get('month')?.trim() || '';
-    const paramEvaluationId = searchParams.get('evaluationId')?.trim() || '';
-
-    if (!paramClassId && !paramYear && !paramMonth && !paramEvaluationId) {
-      return undefined;
-    }
-
-    const timer = setTimeout(() => {
-      const isValidClass =
-        Boolean(paramClassId) &&
-        (classes.some((c) => String(c.id) === String(paramClassId)) ||
-          /^\d+$/.test(paramClassId));
-      const parsedYear = Number(paramYear);
-      const parsedMonth = Number(paramMonth);
-      const isValidDate =
-        Boolean(paramYear) &&
-        Boolean(paramMonth) &&
-        Number.isInteger(parsedYear) &&
-        parsedYear >= 2000 &&
-        Number.isInteger(parsedMonth) &&
-        parsedMonth >= 1 &&
-        parsedMonth <= 12 &&
-        !isFutureYearMonth(parsedYear, parsedMonth, vnNow);
-
-      if (!isValidClass || !isValidDate) {
-        setPendingDeepLink(null);
-        setSearchParams({}, { replace: true });
-        return;
-      }
-
-      setSelectedClassId(String(paramClassId));
-      setSelectedYear(parsedYear);
-      setSelectedMonth(parsedMonth);
-
-      if (paramEvaluationId) {
-        setPendingDeepLink({
-          classId: String(paramClassId),
-          year: parsedYear,
-          month: parsedMonth,
-          evaluationId: paramEvaluationId,
-        });
-      } else {
-        setPendingDeepLink(null);
-      }
-    }, 0);
-
-    return () => clearTimeout(timer);
-  }, [loadingClasses, classes, searchParams, vnNow, setSearchParams]);
-
-  // Tự động mở modal chi tiết đánh giá khi danh sách của lớp/tháng/năm tương ứng đã tải xong
-  useEffect(() => {
-    if (!pendingDeepLink || loading) return undefined;
-    const expectedKey = `${pendingDeepLink.classId}|${pendingDeepLink.year}|${pendingDeepLink.month}`;
-    if (loadedFilterKey !== expectedKey) return undefined;
-
-    const timer = setTimeout(() => {
-      const matchedRow = rows.find(
-        (row) => String(row.evaluation?.id) === String(pendingDeepLink.evaluationId)
-      );
-      if (matchedRow) {
-        openModalForRow(matchedRow);
-      }
-      setPendingDeepLink(null);
-      setSearchParams(
-        (prev) => {
-          const next = new URLSearchParams(prev);
-          next.delete('evaluationId');
-          return next;
-        },
-        { replace: true }
-      );
-    }, 0);
-
-    return () => clearTimeout(timer);
-  }, [pendingDeepLink, loading, loadedFilterKey, rows, openModalForRow, setSearchParams]);
-
-  const closeModal = () => {
-    if (saving) return;
-    setActiveRow(null);
-    setModalError('');
-    setConfirmSubmitOpen(false);
-  };
-
-  const submitEvaluation = async (shouldSubmit) => {
-    if (!activeRow || !isTeacher) return;
-
-    if (isFutureYearMonth(selectedYear, selectedMonth, vnNow)) {
-      setModalError('Không thể đánh giá cho tháng trong tương lai.');
-      return;
-    }
-
-    const trimmedAchievements = achievements.trim();
-    const trimmedImprovements = improvements.trim();
-
-    if (shouldSubmit && !trimmedAchievements && !trimmedImprovements) {
-      setModalError('Vui lòng nhập ít nhất Thành tựu hoặc Cần cải thiện trước khi gửi đánh giá.');
-      return;
-    }
-
-    setSaving(true);
-    setModalError('');
-    try {
-      let res;
-      if (activeRow.evaluation?.id) {
-        res = await axiosClient.put(`/Evaluations/${activeRow.evaluation.id}`, {
-          achievements: trimmedAchievements || null,
-          improvements: trimmedImprovements || null,
-          submit: shouldSubmit,
-        });
-      } else {
-        res = await axiosClient.post('/Evaluations', {
-          studentClassId: activeRow.studentClassId,
-          year: selectedYear,
-          month: selectedMonth,
-          achievements: trimmedAchievements || null,
-          improvements: trimmedImprovements || null,
-          submit: shouldSubmit,
-        });
-      }
-
-      const savedEval = res.data;
-      setRows((prev) =>
-        prev.map((r) =>
-          r.studentClassId === activeRow.studentClassId
-            ? { ...r, evaluation: savedEval }
-            : r
-        )
-      );
-      setConfirmSubmitOpen(false);
-      setActiveRow(null);
-      setSuccessMessage(
-        shouldSubmit
-          ? `Đã gửi đánh giá tháng ${selectedMonth}/${selectedYear} cho học viên ${activeRow.studentName}.`
-          : `Đã lưu nháp đánh giá cho học viên ${activeRow.studentName}.`
-      );
-    } catch (err) {
-      setConfirmSubmitOpen(false);
-      setModalError(await extractApiError(err, 'Không thể lưu đánh giá. Vui lòng thử lại.'));
-    } finally {
-      setSaving(false);
-    }
-  };
-
-  const handleRequestSubmit = () => {
-    if (isFutureYearMonth(selectedYear, selectedMonth, vnNow)) {
-      setModalError('Không thể đánh giá cho tháng trong tương lai.');
-      return;
-    }
-    if (!achievements.trim() && !improvements.trim()) {
-      setModalError('Vui lòng nhập ít nhất Thành tựu hoặc Cần cải thiện trước khi gửi đánh giá.');
-      return;
-    }
-    setModalError('');
-    setConfirmSubmitOpen(true);
-  };
-
-  const handleExportExcel = async () => {
-    if (!selectedClassId || exporting) return;
-    if (isFutureYearMonth(selectedYear, selectedMonth, vnNow)) {
-      setError('Không thể xuất đánh giá cho tháng trong tương lai.');
-      return;
-    }
-
-    setExporting(true);
-    setError('');
-    try {
-      const res = await axiosClient.get('/Evaluations/export', {
-        params: {
-          classId: selectedClassId,
-          year: selectedYear,
-          month: selectedMonth,
-        },
-        responseType: 'blob',
-      });
-
-      const fallbackCode = sanitizeFileSegment(
-        selectedClassObj?.courseCode || selectedClassObj?.className || `Lop_${selectedClassId}`
-      );
-      const fallbackFilename = `DanhGia_${fallbackCode}_${selectedYear}_${selectedMonth}.xlsx`;
-      const headerFilename = parseFilenameFromContentDisposition(
-        res.headers?.['content-disposition']
-      );
-      const fileName = headerFilename || fallbackFilename;
-
-      const blob = new Blob([res.data], {
-        type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
-      });
-      const url = window.URL.createObjectURL(blob);
-      const link = document.createElement('a');
-      link.href = url;
-      link.setAttribute('download', fileName);
-      document.body.appendChild(link);
-      link.click();
-      link.remove();
-      window.URL.revokeObjectURL(url);
-    } catch (err) {
-      setError(await extractApiError(err, 'Không thể xuất file Excel. Vui lòng thử lại.'));
-    } finally {
-      setExporting(false);
-    }
-  };
-
-  const isModalReadOnly = !isTeacher || activeRow?.evaluation?.status === 'Submitted';
+  // Sắp xếp học viên theo tổng sao giảm dần, rồi sao trung bình giảm dần, rồi tên
+  const sortedStudents = useMemo(() => {
+    const raw = Array.isArray(activeMonthlyData?.students) ? activeMonthlyData.students : [];
+    return [...raw].sort((a, b) => {
+      const diffTotal = (b.totalStars || 0) - (a.totalStars || 0);
+      if (diffTotal !== 0) return diffTotal;
+      const diffAvg = (b.averageStars || 0) - (a.averageStars || 0);
+      if (diffAvg !== 0) return diffAvg;
+      return (a.studentName || '').localeCompare(b.studentName || '', 'vi');
+    });
+  }, [activeMonthlyData]);
 
   const summary = useMemo(() => {
-    const total = rows.length;
-    const submitted = rows.filter((r) => r.evaluation?.status === 'Submitted').length;
-    const draft = rows.filter((r) => r.evaluation?.status === 'Draft').length;
-    const pending = total - submitted - draft;
-    return { total, submitted, draft, pending };
-  }, [rows]);
+    const totalStudents = sortedStudents.length;
+    const totalStars = sortedStudents.reduce((acc, s) => acc + (s.totalStars || 0), 0);
+    const evaluatedStudents = sortedStudents.filter((s) => (s.evaluatedSessions || 0) > 0).length;
+    return { totalStudents, totalStars, evaluatedStudents };
+  }, [sortedStudents]);
+
+  const renderRankBadge = (idx, totalStars) => {
+    if (totalStars > 0) {
+      if (idx === 0) return <span className="text-lg" title="Hạng 1">🥇</span>;
+      if (idx === 1) return <span className="text-lg" title="Hạng 2">🥈</span>;
+      if (idx === 2) return <span className="text-lg" title="Hạng 3">🥉</span>;
+    }
+    return (
+      <span className="font-mono text-xs font-semibold text-ink-muted tabular-nums">
+        {String(idx + 1).padStart(2, '0')}
+      </span>
+    );
+  };
 
   return (
-    <div className="space-y-5">
+    <div className="space-y-5 max-w-full">
       <PageHeader
-        eyebrow="Nghiệp vụ đào tạo"
-        title="Đánh giá hàng tháng"
-        description={
-          isTeacher
-            ? 'Ghi nhận thành tựu và điểm cần cải thiện hàng tháng cho học viên các lớp bạn phụ trách.'
-            : 'Theo dõi tình trạng và xem chi tiết đánh giá hàng tháng của học viên theo từng lớp.'
+        eyebrow="Thi đua & Khen thưởng"
+        title={
+          <span className="inline-flex items-center gap-2.5 flex-wrap">
+            <span>Tổng sao học viên</span>
+            {activeMonthlyData?.className && (
+              <Badge variant="gold">{activeMonthlyData.className}</Badge>
+            )}
+          </span>
         }
-        actions={
-          selectedClassId ? (
-            <PrimaryButton
-              type="button"
-              onClick={handleExportExcel}
-              disabled={exporting}
-              className="min-h-[44px]"
-            >
-              <svg className="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}>
-                <path strokeLinecap="round" strokeLinejoin="round" d="M3 16.5v2.25A2.25 2.25 0 005.25 21h13.5A2.25 2.25 0 0021 18.75V16.5M16.5 12L12 16.5m0 0L7.5 12m4.5 4.5V3" />
-              </svg>
-              <span>{exporting ? 'Đang xuất...' : 'Xuất Excel'}</span>
-            </PrimaryButton>
-          ) : null
-        }
+        description="Bảng tổng hợp sao khen thưởng theo tháng của từng lớp — xếp hạng từ cao đến thấp để giáo viên dễ dàng trao quà."
       />
 
-      {/* Bộ lọc lớp học, tháng & năm */}
+      {/* Bộ lọc Lớp + Tháng + Năm */}
       <Card className="p-4">
         <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-12 gap-3">
-          <div className="lg:col-span-6">
+          <div className="sm:col-span-2 lg:col-span-6">
             <label
               htmlFor="eval-filter-class"
               className="block text-[11px] font-semibold uppercase tracking-wider text-ink-muted mb-1"
@@ -548,19 +236,22 @@ export default function Evaluations() {
             <CustomSelect
               id="eval-filter-class"
               value={selectedClassId}
-              disabled={loadingClasses}
-              onChange={handleClassChange}
+              disabled={loadingClasses || classes.length === 0}
+              onChange={(v) => setSelectedClassId(v)}
               className="min-h-[44px]"
-              options={[
-                {
-                  value: '',
-                  label: loadingClasses ? 'Đang tải danh sách lớp...' : '-- Chọn lớp học --',
-                },
-                ...classes.map((c) => ({
-                  value: String(c.id),
-                  label: `${c.className}${c.branchName ? ` - ${c.branchName}` : ''}`,
-                })),
-              ]}
+              options={
+                classes.length === 0
+                  ? [
+                      {
+                        value: '',
+                        label: loadingClasses ? 'Đang tải danh sách lớp...' : '-- Không có lớp học --',
+                      },
+                    ]
+                  : classes.map((c) => ({
+                      value: String(c.id),
+                      label: `${c.className}${c.branchName ? ` • ${c.branchName}` : ''}`,
+                    }))
+              }
             />
           </div>
 
@@ -574,7 +265,7 @@ export default function Evaluations() {
             <CustomSelect
               id="eval-filter-month"
               value={String(selectedMonth)}
-              onChange={handleMonthChange}
+              onChange={(v) => setSelectedMonth(Number(v))}
               className="min-h-[44px]"
               options={monthOptions}
             />
@@ -590,7 +281,7 @@ export default function Evaluations() {
             <CustomSelect
               id="eval-filter-year"
               value={String(selectedYear)}
-              onChange={handleYearChange}
+              onChange={(v) => setSelectedYear(Number(v))}
               className="min-h-[44px]"
               options={yearOptions}
             />
@@ -598,452 +289,393 @@ export default function Evaluations() {
         </div>
       </Card>
 
-      {/* Thông báo thành công */}
-      {successMessage && (
-        <div className="rounded-card border border-emerald-200 bg-emerald-50 px-4 py-3 text-sm font-medium text-emerald-800 flex items-center justify-between gap-3">
-          <span>✅ {successMessage}</span>
-          <button
-            type="button"
-            onClick={() => setSuccessMessage('')}
-            className="text-emerald-700 hover:text-emerald-900 text-xs font-semibold cursor-pointer"
-          >
-            Đóng
-          </button>
-        </div>
-      )}
-
       {/* Lỗi */}
       {error && (
         <div className="rounded-card border border-rose-200 bg-rose-50 p-4 text-rose-800 text-sm flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
           <span>⚠️ {error}</span>
-          {selectedClassId && !isFutureYearMonth(selectedYear, selectedMonth, vnNow) && (
-            <SecondaryButton
-              type="button"
-              onClick={() => setReloadKey((k) => k + 1)}
-              className="min-h-[44px] !text-xs"
-            >
-              Thử lại
-            </SecondaryButton>
-          )}
+          <SecondaryButton
+            type="button"
+            onClick={() => setReloadKey((k) => k + 1)}
+            className="min-h-[40px] !text-xs shrink-0"
+          >
+            Thử lại
+          </SecondaryButton>
         </div>
       )}
 
+      {/* Đang tải */}
+      {loading && (
+        <Card className="p-4 space-y-2">
+          {Array.from({ length: 5 }).map((_, idx) => (
+            <div key={idx} className="animate-pulse bg-surface-subtle rounded-lg h-12 w-full" />
+          ))}
+        </Card>
+      )}
+
       {/* Chưa chọn lớp */}
-      {!selectedClassId && !error && (
+      {!loading && !error && !selectedClassId && (
         <Card className="px-6 py-12 text-center">
           <div className="mx-auto mb-3 flex h-14 w-14 items-center justify-center rounded-full bg-gold-soft text-2xl">
             🌟
           </div>
           <h3 className="text-base font-bold text-ink">
-            Vui lòng chọn lớp học để xem đánh giá hàng tháng
+            Vui lòng chọn lớp học để xem tổng sao học viên
           </h3>
           <p className="mx-auto mt-1.5 max-w-md text-sm text-ink-secondary">
-            Chọn một lớp học và tháng/năm ở thanh lọc phía trên để xem danh sách học viên đang học và trạng thái đánh giá.
+            Chọn lớp học và tháng/năm ở bộ lọc phía trên để xem bảng xếp hạng sao của học viên.
           </p>
         </Card>
       )}
 
-      {/* Đang tải */}
-      {selectedClassId && loading && (
-        <Card className="p-4 space-y-2">
-          {Array.from({ length: 5 }).map((_, idx) => (
-            <div
-              key={idx}
-              className="animate-pulse bg-surface-subtle rounded-lg h-12 w-full"
-            />
-          ))}
-        </Card>
-      )}
-
-      {/* Lớp chưa có học viên đang học */}
-      {selectedClassId && !loading && !error && rows.length === 0 && (
+      {/* Lớp không có học viên */}
+      {!loading && !error && selectedClassId && sortedStudents.length === 0 && (
         <Card className="px-6 py-12 text-center">
-          <div className="mx-auto mb-3 flex h-14 w-14 items-center justify-center rounded-full bg-surface-subtle text-2xl">
-            🎓
+          <div className="mx-auto mb-3 flex h-14 w-14 items-center justify-center rounded-full bg-gold-soft text-2xl">
+            🌟
           </div>
           <h3 className="text-base font-bold text-ink">
-            Lớp chưa có học viên đang theo học
+            Chưa có dữ liệu học viên trong lớp này
           </h3>
           <p className="mx-auto mt-1.5 max-w-md text-sm text-ink-secondary">
-            Không có học viên nào ở trạng thái đang học trong lớp này để đánh giá cho tháng {selectedMonth}/{selectedYear}.
+            Lớp chưa có học viên đang theo học hoặc chưa có buổi chấm sao nào trong tháng{' '}
+            {selectedMonth}/{selectedYear}.
           </p>
         </Card>
       )}
 
-      {/* Tóm tắt nhanh & Danh sách học viên */}
-      {selectedClassId && !loading && !error && rows.length > 0 && (
+      {/* Bảng xếp hạng tổng sao học viên */}
+      {!loading && !error && sortedStudents.length > 0 && (
         <>
           <div className="flex flex-wrap items-center gap-2 text-xs text-ink-secondary">
             <span className="inline-flex items-center gap-1.5 rounded-full border border-line bg-surface px-3 py-1 font-medium text-ink">
-              Tổng: <strong className="tabular-nums">{summary.total}</strong> học viên
+              Học viên: <strong className="tabular-nums">{summary.totalStudents}</strong>
+            </span>
+            <span className="inline-flex items-center gap-1.5 rounded-full border border-gold/40 bg-gold-soft px-3 py-1 font-semibold text-teal">
+              ★ Tổng sao lớp: <strong className="tabular-nums">{summary.totalStars}</strong>
             </span>
             <span className="inline-flex items-center gap-1.5 rounded-full border border-emerald-200 bg-emerald-50 px-3 py-1 font-medium text-emerald-700">
-              Đã gửi: <strong className="tabular-nums">{summary.submitted}</strong>
+              Đã chấm sao: <strong className="tabular-nums">{summary.evaluatedStudents}</strong>
             </span>
-            <span className="inline-flex items-center gap-1.5 rounded-full border border-amber-200 bg-amber-50 px-3 py-1 font-medium text-amber-800">
-              Nháp: <strong className="tabular-nums">{summary.draft}</strong>
-            </span>
-            <span className="inline-flex items-center gap-1.5 rounded-full border border-slate-200 bg-slate-100 px-3 py-1 font-medium text-slate-600">
-              Chưa đánh giá: <strong className="tabular-nums">{summary.pending}</strong>
+            <span className="text-[11px] text-ink-muted ml-auto">
+              Bấm vào từng học viên để xem chi tiết sao theo buổi
             </span>
           </div>
 
-          {/* Bảng Desktop (>= 1024px) */}
-          <Card className="hidden lg:block overflow-hidden">
+          {/* Bảng Desktop */}
+          <Card className="hidden md:block overflow-hidden">
             <div className="overflow-x-auto">
               <table className="w-full text-left border-collapse">
                 <thead>
                   <tr className="border-b border-line bg-surface-subtle text-[11px] font-semibold uppercase tracking-wider text-ink-muted">
-                    <th className="py-3.5 px-4">Họ tên</th>
-                    <th className="py-3.5 px-4">Trạng thái</th>
-                    <th className="py-3.5 px-4">Giáo viên đánh giá</th>
-                    <th className="py-3.5 px-4">Cập nhật lúc</th>
-                    <th className="py-3.5 px-4 text-right">Thao tác</th>
+                    <th className="py-3.5 px-4 w-20 text-center">Hạng</th>
+                    <th className="py-3.5 px-4">Học viên</th>
+                    <th className="py-3.5 px-4 text-center whitespace-nowrap">Tổng sao</th>
+                    <th className="py-3.5 px-4 text-center whitespace-nowrap">Số buổi được chấm</th>
+                    <th className="py-3.5 px-4 text-center whitespace-nowrap">Sao trung bình</th>
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-line/60 text-sm">
-                  {rows.map((row) => {
-                    const ev = row.evaluation;
-                    return (
-                      <tr
-                        key={row.studentClassId}
-                        className="hover:bg-mint-canvas/60 transition-colors"
-                      >
-                        <td className="py-3.5 px-4">
-                          <div className="flex items-center gap-2.5">
-                            <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-gold-soft text-xs font-bold text-teal border border-gold/30">
-                              {getInitials(row.studentName)}
-                            </div>
-                            <div className="min-w-0">
-                              <p className="font-semibold text-ink text-sm truncate">
-                                {row.studentName}
-                              </p>
-                              <p className="text-[11px] text-ink-muted font-mono">
-                                #STU-{row.studentId}
-                              </p>
-                            </div>
+                  {sortedStudents.map((stu, idx) => (
+                    <tr
+                      key={stu.studentId}
+                      tabIndex={0}
+                      onClick={() => setSelectedStudent(stu)}
+                      onKeyDown={(e) => {
+                        if (e.key === 'Enter' || e.key === ' ') {
+                          e.preventDefault();
+                          setSelectedStudent(stu);
+                        }
+                      }}
+                      className="hover:bg-mint-canvas/70 focus-visible:bg-mint-canvas/80 focus-visible:outline-none transition-colors cursor-pointer"
+                      title="Bấm để xem chi tiết sao từng buổi trong tháng"
+                    >
+                      <td className="py-3.5 px-4 text-center">
+                        {renderRankBadge(idx, stu.totalStars || 0)}
+                      </td>
+                      <td className="py-3.5 px-4">
+                        <div className="flex items-center gap-2.5 min-w-0">
+                          <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-gold-soft border border-gold/40 text-xs font-bold text-teal">
+                            {getInitials(stu.studentName)}
                           </div>
-                        </td>
-                        <td className="py-3.5 px-4">
-                          <EvaluationStatusBadge evaluation={ev} />
-                        </td>
-                        <td className="py-3.5 px-4 text-ink-secondary">
-                          {ev?.teacherName || '—'}
-                        </td>
-                        <td className="py-3.5 px-4 text-ink-secondary tabular-nums">
-                          {ev?.updatedAt ? formatDateTime(ev.updatedAt) : '—'}
-                        </td>
-                        <td className="py-3.5 px-4 text-right">
-                          {isTeacher ? (
-                            !ev ? (
-                              <PrimaryButton
-                                type="button"
-                                onClick={() => openModalForRow(row)}
-                                className="!px-4 !py-1.5 !text-xs min-h-[36px]"
-                              >
-                                Viết đánh giá
-                              </PrimaryButton>
-                            ) : ev.status === 'Draft' ? (
-                              <SecondaryButton
-                                type="button"
-                                onClick={() => openModalForRow(row)}
-                                className="!px-4 !py-1.5 !text-xs min-h-[36px]"
-                              >
-                                Sửa nháp
-                              </SecondaryButton>
-                            ) : (
-                              <SecondaryButton
-                                type="button"
-                                onClick={() => openModalForRow(row)}
-                                className="!px-4 !py-1.5 !text-xs min-h-[36px]"
-                              >
-                                Xem chi tiết
-                              </SecondaryButton>
-                            )
-                          ) : ev ? (
-                            <SecondaryButton
-                              type="button"
-                              onClick={() => openModalForRow(row)}
-                              className="!px-4 !py-1.5 !text-xs min-h-[36px]"
-                            >
-                              Xem chi tiết
-                            </SecondaryButton>
-                          ) : (
-                            <span className="text-xs text-ink-muted">Chưa có</span>
-                          )}
-                        </td>
-                      </tr>
-                    );
-                  })}
+                          <div className="min-w-0">
+                            <p className="font-semibold text-ink truncate">{stu.studentName}</p>
+                            <p className="text-[11px] font-mono text-ink-muted">
+                              #STU-{stu.studentId}
+                            </p>
+                          </div>
+                        </div>
+                      </td>
+                      <td className="py-3.5 px-4 text-center tabular-nums">
+                        <span className="inline-flex items-center gap-1 rounded-full bg-gold-soft border border-gold/40 px-3 py-1 text-sm font-bold text-teal">
+                          <span className="text-gold">★</span>
+                          <span>{stu.totalStars ?? 0}</span>
+                        </span>
+                      </td>
+                      <td className="py-3.5 px-4 text-center font-medium text-ink tabular-nums">
+                        {stu.evaluatedSessions ?? 0} buổi
+                      </td>
+                      <td className="py-3.5 px-4 text-center tabular-nums">
+                        {(stu.evaluatedSessions || 0) > 0 ? (
+                          <div className="inline-flex items-center gap-1.5 font-semibold text-ink">
+                            <span className="text-gold">★</span>
+                            <span>{Number(stu.averageStars || 0).toFixed(1)} / 5</span>
+                          </div>
+                        ) : (
+                          <span className="text-xs text-ink-muted">—</span>
+                        )}
+                      </td>
+                    </tr>
+                  ))}
                 </tbody>
               </table>
             </div>
           </Card>
 
-          {/* Danh sách Mobile / Tablet (< 1024px) */}
-          <div className="lg:hidden space-y-3">
-            {rows.map((row) => {
-              const ev = row.evaluation;
-              return (
-                <Card key={row.studentClassId} className="p-4 space-y-3">
-                  <div className="flex items-start justify-between gap-3">
-                    <div className="flex items-center gap-2.5 min-w-0">
-                      <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-gold-soft text-xs font-bold text-teal border border-gold/30">
-                        {getInitials(row.studentName)}
-                      </div>
-                      <div className="min-w-0">
-                        <p className="font-semibold text-ink text-sm truncate">
-                          {row.studentName}
-                        </p>
-                        <p className="text-[11px] text-ink-muted font-mono">
-                          #STU-{row.studentId}
-                        </p>
-                      </div>
+          {/* Cards Mobile */}
+          <div className="md:hidden space-y-3">
+            {sortedStudents.map((stu, idx) => (
+              <Card
+                key={stu.studentId}
+                interactive
+                onClick={() => setSelectedStudent(stu)}
+                className="p-4 space-y-3 cursor-pointer"
+              >
+                <div className="flex items-center justify-between gap-2">
+                  <div className="flex items-center gap-2.5 min-w-0">
+                    <div className="w-7 text-center shrink-0">
+                      {renderRankBadge(idx, stu.totalStars || 0)}
                     </div>
-                    <EvaluationStatusBadge evaluation={ev} />
+                    <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-gold-soft border border-gold/40 text-xs font-bold text-teal">
+                      {getInitials(stu.studentName)}
+                    </div>
+                    <div className="min-w-0">
+                      <p className="text-sm font-bold text-ink truncate">{stu.studentName}</p>
+                      <p className="text-[11px] font-mono text-ink-muted">#STU-{stu.studentId}</p>
+                    </div>
                   </div>
+                  <span className="inline-flex items-center gap-1 rounded-full bg-gold-soft border border-gold/40 px-2.5 py-1 text-sm font-bold text-teal shrink-0 tabular-nums">
+                    <span className="text-gold">★</span>
+                    <span>{stu.totalStars ?? 0}</span>
+                  </span>
+                </div>
 
-                  <div className="grid grid-cols-2 gap-2 text-xs text-ink-secondary border-t border-line/60 pt-2.5">
-                    <div>
-                      <span className="block text-[11px] text-ink-muted">Giáo viên</span>
-                      <span className="font-medium text-ink">{ev?.teacherName || '—'}</span>
-                    </div>
-                    <div>
-                      <span className="block text-[11px] text-ink-muted">Cập nhật lúc</span>
-                      <span className="font-medium text-ink tabular-nums">
-                        {ev?.updatedAt ? formatDateTime(ev.updatedAt) : '—'}
-                      </span>
-                    </div>
+                <div className="grid grid-cols-2 gap-2 pt-2 border-t border-line/60 text-xs">
+                  <div className="rounded-xl bg-surface-subtle px-3 py-2 border border-line/70 flex items-center justify-between">
+                    <span className="text-ink-muted">Buổi chấm</span>
+                    <strong className="text-ink tabular-nums">{stu.evaluatedSessions ?? 0}</strong>
                   </div>
-
-                  <div className="pt-1">
-                    {isTeacher ? (
-                      !ev ? (
-                        <PrimaryButton
-                          type="button"
-                          onClick={() => openModalForRow(row)}
-                          className="w-full min-h-[44px]"
-                        >
-                          Viết đánh giá
-                        </PrimaryButton>
-                      ) : ev.status === 'Draft' ? (
-                        <SecondaryButton
-                          type="button"
-                          onClick={() => openModalForRow(row)}
-                          className="w-full min-h-[44px]"
-                        >
-                          Sửa nháp
-                        </SecondaryButton>
-                      ) : (
-                        <SecondaryButton
-                          type="button"
-                          onClick={() => openModalForRow(row)}
-                          className="w-full min-h-[44px]"
-                        >
-                          Xem chi tiết
-                        </SecondaryButton>
-                      )
-                    ) : ev ? (
-                      <SecondaryButton
-                        type="button"
-                        onClick={() => openModalForRow(row)}
-                        className="w-full min-h-[44px]"
-                      >
-                        Xem chi tiết
-                      </SecondaryButton>
-                    ) : (
-                      <p className="text-center text-xs text-ink-muted py-2">
-                        Giáo viên chưa viết đánh giá tháng này
-                      </p>
-                    )}
+                  <div className="rounded-xl bg-surface-subtle px-3 py-2 border border-line/70 flex items-center justify-between">
+                    <span className="text-ink-muted">Trung bình</span>
+                    <strong className="text-teal tabular-nums">
+                      {(stu.evaluatedSessions || 0) > 0
+                        ? `${Number(stu.averageStars || 0).toFixed(1)} ★`
+                        : '—'}
+                    </strong>
                   </div>
-                </Card>
-              );
-            })}
+                </div>
+              </Card>
+            ))}
           </div>
         </>
       )}
 
-      {/* Modal Viết / Xem chi tiết đánh giá */}
-      {activeRow && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center p-3 sm:p-4">
-          <div
-            className="fixed inset-0 bg-teal-deep/40 backdrop-blur-[2px] modal-backdrop"
-            onClick={closeModal}
-            aria-hidden="true"
-          />
+      {/* Modal chi tiết sao theo từng buổi của học viên */}
+      {selectedStudent && (
+        <StudentStarsDetailModal
+          key={`${selectedStudent.studentId}-${selectedYear}-${selectedMonth}`}
+          student={selectedStudent}
+          year={selectedYear}
+          month={selectedMonth}
+          onClose={() => setSelectedStudent(null)}
+        />
+      )}
+    </div>
+  );
+}
 
-          <div
-            role="dialog"
-            aria-modal="true"
-            aria-label={`Đánh giá tháng ${selectedMonth}/${selectedYear} - ${activeRow.studentName}`}
-            className="relative z-10 flex max-h-[92vh] w-full max-w-2xl flex-col overflow-hidden rounded-card-lg bg-surface border border-line/60 shadow-modal modal-panel"
+function StudentStarsDetailModal({ student, year, month, onClose }) {
+  const [detail, setDetail] = useState(null);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState('');
+
+  useEffect(() => {
+    const handleKeyDown = (e) => {
+      if (e.key === 'Escape') onClose();
+    };
+    window.addEventListener('keydown', handleKeyDown);
+    return () => window.removeEventListener('keydown', handleKeyDown);
+  }, [onClose]);
+
+  useEffect(() => {
+    let ignore = false;
+    const loadDetail = async () => {
+      setLoading(true);
+      setError('');
+      try {
+        const res = await axiosClient.get(
+          `/session-evaluations/student/${student.studentId}`,
+          { params: { year, month } }
+        );
+        if (!ignore) {
+          setDetail(res.data || null);
+        }
+      } catch (err) {
+        if (!ignore) {
+          console.error('Lỗi tải chi tiết sao học viên:', err);
+          setError(extractApiError(err, 'Không thể tải chi tiết đánh giá sao của học viên.'));
+        }
+      } finally {
+        if (!ignore) setLoading(false);
+      }
+    };
+    loadDetail();
+    return () => {
+      ignore = true;
+    };
+  }, [student.studentId, year, month]);
+
+  const sessions = Array.isArray(detail?.sessions) ? detail.sessions : [];
+
+  return (
+    <div
+      className="fixed inset-0 z-50 flex items-end sm:items-center justify-center sm:p-4 bg-teal-deep/40 backdrop-blur-[2px] modal-backdrop"
+      onClick={(e) => {
+        if (e.target === e.currentTarget) onClose();
+      }}
+    >
+      <div
+        role="dialog"
+        aria-modal="true"
+        aria-labelledby="student-stars-detail-title"
+        className="relative w-full sm:max-w-2xl max-h-[90vh] flex flex-col bg-surface rounded-t-card-lg sm:rounded-card-lg border border-line/60 shadow-modal overflow-hidden modal-panel pb-[env(safe-area-inset-bottom,0px)]"
+      >
+        {/* Header */}
+        <div className="flex items-start justify-between gap-3 px-5 sm:px-6 py-4 border-b border-line bg-surface-subtle/70 shrink-0">
+          <div className="min-w-0">
+            <h2
+              id="student-stars-detail-title"
+              className="text-base sm:text-lg font-bold text-ink truncate"
+            >
+              {detail?.studentName || student.studentName}
+            </h2>
+            <p className="text-xs text-ink-secondary mt-0.5">
+              Chi tiết sao đánh giá theo buổi — Tháng <strong className="text-teal">{month}/{year}</strong>
+            </p>
+          </div>
+          <button
+            type="button"
+            onClick={onClose}
+            aria-label="Đóng chi tiết"
+            className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full text-ink-muted hover:bg-mint-canvas hover:text-ink transition-colors cursor-pointer"
           >
-            {/* Header */}
-            <div className="flex items-start justify-between gap-3 border-b border-line/60 px-5 py-4">
-              <div className="min-w-0">
-                <div className="flex flex-wrap items-center gap-2">
-                  <h2 className="text-base md:text-lg font-bold text-ink truncate">
-                    {activeRow.studentName}
-                  </h2>
-                  <EvaluationStatusBadge evaluation={activeRow.evaluation} />
-                </div>
-                <p className="mt-0.5 text-xs text-ink-muted">
-                  {selectedClassObj?.className || `Lớp #${selectedClassId}`} • Tháng {selectedMonth}/{selectedYear}
-                </p>
-              </div>
-              <IconButton
-                variant="neutral"
-                onClick={closeModal}
-                disabled={saving}
-                title="Đóng"
-              >
-                <svg className="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}>
-                  <path strokeLinecap="round" strokeLinejoin="round" d="M6 18L18 6M6 6l12 12" />
-                </svg>
-              </IconButton>
+            ✕
+          </button>
+        </div>
+
+        {/* Body */}
+        <div className="flex-1 overflow-y-auto p-5 sm:p-6 space-y-5">
+          {/* Tóm tắt tháng */}
+          <div className="grid grid-cols-3 gap-2.5 text-center">
+            <div className="rounded-card border border-gold/40 bg-gold-soft px-3 py-2.5">
+              <p className="text-[11px] font-semibold text-teal">Tổng sao tháng</p>
+              <p className="text-xl font-bold text-teal tabular-nums mt-0.5">
+                <span className="text-gold mr-1">★</span>
+                {detail?.totalStars ?? student.totalStars ?? 0}
+              </p>
             </div>
-
-            {/* Body */}
-            <div className="flex-1 overflow-y-auto p-5 space-y-4">
-              {modalError && (
-                <div className="rounded-xl border border-rose-200 bg-rose-50 px-4 py-3 text-sm font-medium text-rose-800">
-                  ⚠️ {modalError}
-                </div>
-              )}
-
-              <div>
-                <div className="flex items-center justify-between mb-1.5">
-                  <label
-                    htmlFor="eval-achievements"
-                    className="block text-xs font-semibold text-ink"
-                  >
-                    Thành tựu của bé
-                  </label>
-                  <span className="text-[11px] text-ink-muted tabular-nums">
-                    {achievements.length}/{MAX_TEXT_LENGTH}
-                  </span>
-                </div>
-                <textarea
-                  id="eval-achievements"
-                  rows={4}
-                  maxLength={MAX_TEXT_LENGTH}
-                  readOnly={isModalReadOnly}
-                  disabled={isModalReadOnly}
-                  placeholder={
-                    isModalReadOnly
-                      ? 'Không có nội dung'
-                      : 'Ghi nhận những tiến bộ, điểm mạnh, sự tích cực của bé trong tháng...'
-                  }
-                  value={achievements}
-                  onChange={(e) => {
-                    setAchievements(e.target.value);
-                    if (modalError) setModalError('');
-                  }}
-                  className="w-full rounded-2xl border border-line bg-surface px-4 py-3 text-sm text-ink placeholder:text-ink-muted transition-[border-color,box-shadow] duration-150 focus:border-gold focus:ring-2 focus:ring-gold/25 focus:outline-none disabled:bg-surface-subtle disabled:text-ink-secondary disabled:cursor-default"
-                />
-              </div>
-
-              <div>
-                <div className="flex items-center justify-between mb-1.5">
-                  <label
-                    htmlFor="eval-improvements"
-                    className="block text-xs font-semibold text-ink"
-                  >
-                    Bé cần cải thiện
-                  </label>
-                  <span className="text-[11px] text-ink-muted tabular-nums">
-                    {improvements.length}/{MAX_TEXT_LENGTH}
-                  </span>
-                </div>
-                <textarea
-                  id="eval-improvements"
-                  rows={4}
-                  maxLength={MAX_TEXT_LENGTH}
-                  readOnly={isModalReadOnly}
-                  disabled={isModalReadOnly}
-                  placeholder={
-                    isModalReadOnly
-                      ? 'Không có nội dung'
-                      : 'Gợi ý những kỹ năng, thói quen hoặc nội dung bé cần rèn luyện thêm...'
-                  }
-                  value={improvements}
-                  onChange={(e) => {
-                    setImprovements(e.target.value);
-                    if (modalError) setModalError('');
-                  }}
-                  className="w-full rounded-2xl border border-line bg-surface px-4 py-3 text-sm text-ink placeholder:text-ink-muted transition-[border-color,box-shadow] duration-150 focus:border-gold focus:ring-2 focus:ring-gold/25 focus:outline-none disabled:bg-surface-subtle disabled:text-ink-secondary disabled:cursor-default"
-                />
-              </div>
-
-              {activeRow.evaluation && (
-                <div className="rounded-xl border border-line/60 bg-surface-subtle/70 px-4 py-3 text-xs text-ink-secondary space-y-1">
-                  <div className="flex justify-between gap-2">
-                    <span className="text-ink-muted">Giáo viên đánh giá:</span>
-                    <span className="font-medium text-ink">
-                      {activeRow.evaluation.teacherName || '—'}
-                    </span>
-                  </div>
-                  <div className="flex justify-between gap-2">
-                    <span className="text-ink-muted">Cập nhật lần cuối:</span>
-                    <span className="font-medium text-ink tabular-nums">
-                      {formatDateTime(activeRow.evaluation.updatedAt)}
-                    </span>
-                  </div>
-                </div>
-              )}
+            <div className="rounded-card border border-line bg-surface-subtle px-3 py-2.5">
+              <p className="text-[11px] font-semibold text-ink-muted">Buổi được chấm</p>
+              <p className="text-xl font-bold text-ink tabular-nums mt-0.5">
+                {detail?.evaluatedSessions ?? student.evaluatedSessions ?? 0}
+              </p>
             </div>
-
-            {/* Footer */}
-            <div className="flex flex-wrap items-center justify-end gap-2.5 border-t border-line/60 px-5 py-4 bg-surface-subtle/60">
-              <SecondaryButton
-                type="button"
-                onClick={closeModal}
-                disabled={saving}
-                className="min-h-[44px]"
-              >
-                Đóng
-              </SecondaryButton>
-
-              {!isModalReadOnly && (
-                <>
-                  <SecondaryButton
-                    type="button"
-                    onClick={() => submitEvaluation(false)}
-                    disabled={saving}
-                    className="min-h-[44px]"
-                  >
-                    {saving ? 'Đang lưu...' : 'Lưu nháp'}
-                  </SecondaryButton>
-                  <PrimaryButton
-                    type="button"
-                    onClick={handleRequestSubmit}
-                    disabled={saving}
-                    className="min-h-[44px]"
-                  >
-                    {saving ? 'Đang gửi...' : 'Gửi đánh giá'}
-                  </PrimaryButton>
-                </>
-              )}
+            <div className="rounded-card border border-line bg-surface-subtle px-3 py-2.5">
+              <p className="text-[11px] font-semibold text-ink-muted">Trung bình</p>
+              <p className="text-xl font-bold text-teal tabular-nums mt-0.5">
+                {(detail?.evaluatedSessions ?? student.evaluatedSessions ?? 0) > 0
+                  ? Number(detail?.averageStars ?? student.averageStars ?? 0).toFixed(1)
+                  : '—'}
+              </p>
             </div>
           </div>
-        </div>
-      )}
 
-      {/* Modal xác nhận trước khi gửi đánh giá */}
-      <ConfirmModal
-        open={confirmSubmitOpen}
-        title="Xác nhận gửi đánh giá"
-        message={
-          activeRow
-            ? `Sau khi gửi đánh giá tháng ${selectedMonth}/${selectedYear} cho học viên ${activeRow.studentName}, bạn sẽ không thể chỉnh sửa lại nội dung này.\n\nBạn có chắc chắn muốn gửi ngay?`
-            : ''
-        }
-        confirmText={saving ? 'Đang gửi...' : 'Xác nhận gửi'}
-        cancelText="Quay lại"
-        onConfirm={() => submitEvaluation(true)}
-        onCancel={() => !saving && setConfirmSubmitOpen(false)}
-      />
+          {loading ? (
+            <div className="flex flex-col items-center justify-center py-10 text-ink-muted">
+              <div className="w-7 h-7 border-3 border-teal border-t-transparent rounded-full animate-spin mb-2" />
+              <p className="text-xs font-medium">Đang tải danh sách buổi đã chấm sao...</p>
+            </div>
+          ) : error ? (
+            <div className="rounded-card border border-rose-200 bg-rose-50 p-4 text-sm text-rose-800">
+              ⚠️ {error}
+            </div>
+          ) : sessions.length === 0 ? (
+            <div className="rounded-card border border-dashed border-line bg-surface-subtle p-8 text-center">
+              <p className="text-sm font-semibold text-ink">
+                Chưa có buổi học nào được chấm sao trong tháng {month}/{year}.
+              </p>
+              <p className="text-xs text-ink-muted mt-1">
+                Giáo viên có thể chấm sao trực tiếp khi điểm danh từng buổi học.
+              </p>
+            </div>
+          ) : (
+            <div className="space-y-3">
+              {sessions.map((s) => (
+                <div
+                  key={s.id || s.scheduleId}
+                  className="rounded-card border border-line/80 bg-surface p-4 space-y-2 shadow-xs"
+                >
+                  <div className="flex items-start justify-between gap-2 flex-wrap">
+                    <div className="min-w-0">
+                      <div className="flex items-center gap-2 flex-wrap">
+                        <span className="text-xs font-bold font-mono text-ink tabular-nums">
+                          📅 {formatDate(s.studyDate)}
+                        </span>
+                        {(s.startTime || s.endTime) && (
+                          <span className="text-[11px] font-mono font-semibold text-teal bg-gold-soft px-2 py-0.5 rounded-full tabular-nums">
+                            {formatTimeShort(s.startTime)} – {formatTimeShort(s.endTime)}
+                          </span>
+                        )}
+                      </div>
+                      <p className="text-sm font-semibold text-teal mt-1 truncate">
+                        {s.className || `Lớp #${s.classId}`}
+                      </p>
+                    </div>
+
+                    <div className="flex flex-col items-end gap-0.5 shrink-0">
+                      <StarRowDisplay stars={s.stars} size="h-4 w-4" />
+                      <span className="text-[11px] font-bold text-teal tabular-nums">
+                        {s.stars} / 5 sao
+                      </span>
+                    </div>
+                  </div>
+
+                  {s.comment && s.comment.trim() ? (
+                    <p className="text-xs sm:text-sm text-ink bg-surface-subtle rounded-xl px-3 py-2 border border-line/60 leading-relaxed whitespace-pre-wrap">
+                      {s.comment}
+                    </p>
+                  ) : (
+                    <p className="text-xs text-ink-muted italic">Không có nhận xét kèm theo.</p>
+                  )}
+
+                  <div className="flex items-center justify-between gap-2 text-[11px] text-ink-muted pt-1">
+                    <span>Giáo viên chấm: <strong className="text-ink-secondary">{s.teacherName || '—'}</strong></span>
+                    {s.updatedAt && (
+                      <span className="tabular-nums">{formatDateTime(s.updatedAt)}</span>
+                    )}
+                  </div>
+                </div>
+              ))}
+            </div>
+          )}
+        </div>
+
+        {/* Footer */}
+        <div className="flex justify-end px-5 sm:px-6 py-3.5 border-t border-line bg-surface-subtle/60 shrink-0">
+          <SecondaryButton type="button" onClick={onClose}>
+            Đóng
+          </SecondaryButton>
+        </div>
+      </div>
     </div>
   );
 }
