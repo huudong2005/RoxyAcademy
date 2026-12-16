@@ -1,6 +1,9 @@
 import React, { useState } from 'react';
+import { useNavigate } from 'react-router-dom';
 import {
   BuildingOutlineIcon,
+  CalendarOutlineIcon,
+  ChevronRightOutlineIcon,
   LogoutOutlineIcon,
   MailOutlineIcon,
   PhoneOutlineIcon,
@@ -17,6 +20,7 @@ function getInitials(name?: string | null): string {
 }
 
 export default function TeacherAccountPage() {
+  const navigate = useNavigate();
   const { user, logout } = useAuth();
   const [confirmLogoutOpen, setConfirmLogoutOpen] = useState(false);
   const [loggingOut, setLoggingOut] = useState(false);
@@ -96,6 +100,36 @@ export default function TeacherAccountPage() {
               {user?.branchName || 'Chưa phân công cơ sở'}
             </span>
           </div>
+        </div>
+      </Card>
+
+      {/* Xin nghỉ phép */}
+      <Card
+        interactive
+        role="button"
+        tabIndex={0}
+        onClick={() => navigate('/teacher/leave-requests')}
+        onKeyDown={(e) => {
+          if (e.key === 'Enter' || e.key === ' ') {
+            e.preventDefault();
+            navigate('/teacher/leave-requests');
+          }
+        }}
+        className="p-4 cursor-pointer"
+      >
+        <div className="flex items-center justify-between gap-3">
+          <div className="flex items-center gap-3 min-w-0">
+            <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full border border-gold/40 bg-gold-soft text-teal">
+              <CalendarOutlineIcon className="h-5 w-5" />
+            </div>
+            <div className="min-w-0">
+              <h3 className="text-sm font-bold text-ink">Xin nghỉ phép</h3>
+              <p className="mt-0.5 text-xs text-ink-secondary truncate">
+                Xem danh sách và gửi đơn xin nghỉ phép của bạn
+              </p>
+            </div>
+          </div>
+          <ChevronRightOutlineIcon className="h-4 w-4 shrink-0 text-ink-muted" />
         </div>
       </Card>
 

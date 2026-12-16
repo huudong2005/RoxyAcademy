@@ -7,12 +7,14 @@ import {
   type BulkAttendancePayload,
   type ChangePasswordPayload,
   type ClassDto,
+  type ClassStudentEvaluationDto,
   type CourseDto,
   type CourseRegistrationDto,
   type CreateCourseRegistrationPayload,
   type CreateHomeworkPayload,
   type CreateHomeworkResponse,
   type CreateLeaveRequestPayload,
+  type CreateTeacherLeaveRequestPayload,
   type EvaluationDto,
   type GradeDto,
   type HomeworkDto,
@@ -20,11 +22,16 @@ import {
   type HomeworkWithSubmission,
   type LeaveActionResponse,
   type LeaveRequestDto,
+  type MessageBoxType,
+  type MessageDto,
+  type MessageRecipientsDto,
   type NewsfeedDto,
   type NotificationDto,
   type PaymentDto,
   type ScheduleDto,
   type ScheduleWithAttendance,
+  type SendMessagePayload,
+  type SendMessageResponse,
   type StudentClassDto,
   type SubmitHomeworkPayload,
   type SubmitHomeworkResponse,
@@ -32,6 +39,7 @@ import {
   type SubmitPaymentResponse,
   type TuitionDto,
   type UpdateMePayload,
+  type UpsertEvaluationPayload,
 } from '@/types/academic';
 import type { UserInfo } from '@/types/auth';
 
@@ -702,6 +710,119 @@ export async function createHomework(
       ? payload.attachmentUrl.trim()
       : null,
     dueDate: payload.dueDate ?? null,
+  });
+  return res.data;
+}
+
+// ==================== GIÁO VIÊN: ĐÁNH GIÁ, TIN NHẮN, XIN NGHỈ PHÉP ====================
+
+/**
+ * Lấy danh sách học viên Active của lớp kèm đánh giá tháng:
+ * GET /Evaluations/class/{classId}?year={year}&month={month}.
+ */
+export async function fetchClassEvaluations(
+  classId: number,
+  year: number,
+  month: number
+): Promise<ClassStudentEvaluationDto[]> {
+  const res = await axiosClient.get(`/Evaluations/class/${classId}`, {
+    params: { year, month },
+  });
+  return unwrapArray<ClassStudentEvaluationDto>(res.data);
+}
+
+/**
+ * Lưu nháp hoặc gửi đánh giá tháng cho học viên: POST /Evaluations.
+ */
+export async function upsertEvaluation(
+  payload: UpsertEvaluationPayload
+): Promise<EvaluationDto> {
+  const res = await axiosClient.post<EvaluationDto>('/Evaluations', {
+    studentClassId: payload.studentClassId,
+    year: payload.year,
+    month: payload.month,
+    achievements: payload.achievements?.trim()
+      ? payload.achievements.trim()
+      : null,
+    improvements: payload.improvements?.trim()
+      ? payload.improvements.trim()
+      : null,
+    submit: payload.submit,
+  });
+  return res.data;
+}
+
+/**
+ * Lấy danh sách tin nhắn theo loại: GET /Messages?type=inbox|outbox|class.
+ */
+export async function fetchMessages(
+  type: MessageBoxType
+): Promise<MessageDto[]> {
+  const res = await axiosClient.get('/Messages', {
+    params: { type },
+  });
+  const list = unwrapArray<MessageDto>(res.data);
+  return list.sort((a, b) => compareUtcDateDesc(a.createdAt, b.createdAt));
+}
+
+/**
+ * Lấy danh sách người nhận & lớp được phép nhắn tin: GET /Messages/recipients.
+ */
+export async function fetchMessageRecipients(): Promise<MessageRecipientsDto> {
+  const res = await axiosClient.get<MessageRecipientsDto>(
+    '/Messages/recipients'
+  );
+  return {
+    users: Array.isArray(res.data?.users) ? res.data.users : [],
+    classes: Array.isArray(res.data?.classes) ? res.data.classes : [],
+  };
+}
+
+/**
+ * Gửi tin nhắn cá nhân hoặc thông báo lớp: POST /Messages.
+ * Chỉ gửi receiverId HOẶC classId, không bao giờ gửi cả hai.
+ */
+export async function sendMessage(
+  payload: SendMessagePayload
+): Promise<SendMessageResponse> {
+  const res = await axiosClient.post<SendMessageResponse>('/Messages', {
+    receiverId: payload.receiverId ?? null,
+    classId: payload.classId ?? null,
+    content: payload.content.trim(),
+  });
+  return res.data;
+}
+
+/**
+ * Đánh dấu đã đọc tin nhắn đích danh: PUT /Messages/{id}/read.
+ */
+export async function markMessageAsRead(id: number): Promise<void> {
+  await axiosClient.put(`/Messages/${id}/read`);
+}
+
+/**
+ * Lấy danh sách đơn xin nghỉ của chính giáo viên:
+ * GET /LeaveRequests?requesterType=Teacher.
+ */
+export async function fetchTeacherLeaveRequests(): Promise<LeaveRequestDto[]> {
+  const res = await axiosClient.get('/LeaveRequests', {
+    params: { requesterType: 'Teacher' },
+  });
+  const list = unwrapArray<LeaveRequestDto>(res.data);
+  return list.sort((a, b) => compareUtcDateDesc(a.createdAt, b.createdAt));
+}
+
+/**
+ * Tạo đơn xin nghỉ phép cho chính giáo viên: POST /LeaveRequests.
+ * Bắt buộc gửi requesterType = "Teacher", KHÔNG gửi teacherId.
+ */
+export async function createTeacherLeaveRequest(
+  payload: CreateTeacherLeaveRequestPayload
+): Promise<LeaveActionResponse> {
+  const res = await axiosClient.post<LeaveActionResponse>('/LeaveRequests', {
+    requesterType: 'Teacher',
+    leaveDate: payload.leaveDate,
+    reason: payload.reason.trim(),
   });
   return res.data;
 }

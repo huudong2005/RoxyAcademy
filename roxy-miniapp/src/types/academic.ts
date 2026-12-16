@@ -687,6 +687,76 @@ export interface CreateHomeworkResponse {
   id: number;
 }
 
+export interface ClassStudentEvaluationDto {
+  studentClassId: number;
+  studentId: number;
+  studentName: string;
+  evaluation: EvaluationDto | null;
+}
+
+export interface UpsertEvaluationPayload {
+  studentClassId: number;
+  year: number;
+  month: number;
+  achievements?: string | null;
+  improvements?: string | null;
+  submit: boolean;
+}
+
+export type MessageBoxType = 'inbox' | 'outbox' | 'class';
+
+export interface MessageDto {
+  id: number;
+  senderId: number;
+  senderName?: string | null;
+  receiverId?: number | null;
+  receiverName?: string | null;
+  classId?: number | null;
+  className?: string | null;
+  studentId?: number | null;
+  studentName?: string | null;
+  content: string;
+  isRead: boolean;
+  readAt?: string | null;
+  createdAt: string;
+}
+
+export interface RecipientUserDto {
+  id: number;
+  fullName: string;
+  role: string;
+  branchId?: number | null;
+  branchName?: string | null;
+}
+
+export interface RecipientClassDto {
+  id: number;
+  className: string;
+  branchId: number;
+  branchName: string;
+}
+
+export interface MessageRecipientsDto {
+  users: RecipientUserDto[];
+  classes: RecipientClassDto[];
+}
+
+export interface SendMessagePayload {
+  receiverId?: number | null;
+  classId?: number | null;
+  content: string;
+}
+
+export interface SendMessageResponse {
+  message?: string;
+  id?: number;
+}
+
+export interface CreateTeacherLeaveRequestPayload {
+  leaveDate: string; // 'YYYY-MM-DD'
+  reason: string;
+}
+
 export interface UpdateMePayload {
   phoneNumber: string;
   email?: string | null;

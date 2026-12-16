@@ -30,9 +30,13 @@ import TodayPage from '@/pages/TodayPage';
 import TuitionsPage from '@/pages/TuitionsPage';
 import TeacherAccountPage from '@/pages/teacher/TeacherAccountPage';
 import TeacherAttendancePage from '@/pages/teacher/TeacherAttendancePage';
+import TeacherEvaluationsPage from '@/pages/teacher/TeacherEvaluationsPage';
 import TeacherHomeworkCreatePage from '@/pages/teacher/TeacherHomeworkCreatePage';
 import TeacherHomeworksPage from '@/pages/teacher/TeacherHomeworksPage';
-import TeacherPlaceholderPage from '@/pages/teacher/TeacherPlaceholderPage';
+import TeacherLeaveRequestCreatePage from '@/pages/teacher/TeacherLeaveRequestCreatePage';
+import TeacherLeaveRequestsPage from '@/pages/teacher/TeacherLeaveRequestsPage';
+import TeacherMessageComposePage from '@/pages/teacher/TeacherMessageComposePage';
+import TeacherMessagesPage from '@/pages/teacher/TeacherMessagesPage';
 import TeacherSchedulesPage from '@/pages/teacher/TeacherSchedulesPage';
 import TeacherTodayPage from '@/pages/teacher/TeacherTodayPage';
 
@@ -48,7 +52,12 @@ function resolveTeacherActiveTab(pathname: string): TeacherTabKey {
   if (pathname.startsWith('/teacher/schedules')) return '/teacher/schedules';
   if (pathname.startsWith('/teacher/homeworks')) return '/teacher/homeworks';
   if (pathname.startsWith('/teacher/evaluations')) return '/teacher/evaluations';
-  if (pathname.startsWith('/teacher/account')) return '/teacher/account';
+  if (
+    pathname.startsWith('/teacher/account') ||
+    pathname.startsWith('/teacher/leave-requests')
+  ) {
+    return '/teacher/account';
+  }
   return '/teacher/today';
 }
 
@@ -125,16 +134,28 @@ function AuthenticatedShell() {
             />
             <Route
               path="/teacher/evaluations"
-              element={<TeacherPlaceholderPage section="evaluations" />}
+              element={<TeacherEvaluationsPage />}
             />
             <Route path="/teacher/account" element={<TeacherAccountPage />} />
+            <Route
+              path="/teacher/leave-requests"
+              element={<TeacherLeaveRequestsPage />}
+            />
+            <Route
+              path="/teacher/leave-requests/create"
+              element={<TeacherLeaveRequestCreatePage />}
+            />
             <Route
               path="/teacher/newsfeed"
               element={<NewsfeedPage topBar="teacher" />}
             />
             <Route
               path="/teacher/messages"
-              element={<TeacherPlaceholderPage section="messages" />}
+              element={<TeacherMessagesPage />}
+            />
+            <Route
+              path="/teacher/messages/compose"
+              element={<TeacherMessageComposePage />}
             />
             <Route
               path="/teacher/notifications"
