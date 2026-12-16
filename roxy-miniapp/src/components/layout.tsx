@@ -29,6 +29,9 @@ import SchedulesPage from '@/pages/SchedulesPage';
 import TodayPage from '@/pages/TodayPage';
 import TuitionsPage from '@/pages/TuitionsPage';
 import TeacherAccountPage from '@/pages/teacher/TeacherAccountPage';
+import TeacherAttendancePage from '@/pages/teacher/TeacherAttendancePage';
+import TeacherHomeworkCreatePage from '@/pages/teacher/TeacherHomeworkCreatePage';
+import TeacherHomeworksPage from '@/pages/teacher/TeacherHomeworksPage';
 import TeacherPlaceholderPage from '@/pages/teacher/TeacherPlaceholderPage';
 import TeacherSchedulesPage from '@/pages/teacher/TeacherSchedulesPage';
 import TeacherTodayPage from '@/pages/teacher/TeacherTodayPage';
@@ -109,8 +112,16 @@ function AuthenticatedShell() {
               element={<TeacherSchedulesPage />}
             />
             <Route
+              path="/teacher/attendance/:scheduleId"
+              element={<TeacherAttendancePage />}
+            />
+            <Route
               path="/teacher/homeworks"
-              element={<TeacherPlaceholderPage section="homeworks" />}
+              element={<TeacherHomeworksPage />}
+            />
+            <Route
+              path="/teacher/homeworks/create"
+              element={<TeacherHomeworkCreatePage />}
             />
             <Route
               path="/teacher/evaluations"

@@ -1,4 +1,5 @@
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
+import { useNavigate } from 'react-router-dom';
 import { fetchTeacherSchedules } from '@/api/academicApi';
 import {
   AlertTriangleOutlineIcon,
@@ -42,6 +43,7 @@ function extractApiErrorMessage(err: any, fallback: string): string {
 }
 
 export default function TeacherSchedulesPage() {
+  const navigate = useNavigate();
   const { user } = useAuth();
   const [weekMonday, setWeekMonday] = useState<Date>(() =>
     getMondayOfWeek(new Date())
@@ -252,7 +254,28 @@ export default function TeacherSchedulesPage() {
                     return (
                       <div
                         key={sched.id}
-                        className="rounded-card border border-line/80 bg-surface-subtle p-3.5 space-y-2"
+                        role="button"
+                        tabIndex={0}
+                        onClick={() =>
+                          navigate(`/teacher/attendance/${sched.id}`, {
+                            state: {
+                              schedule: sched,
+                              from: '/teacher/schedules',
+                            },
+                          })
+                        }
+                        onKeyDown={(e) => {
+                          if (e.key === 'Enter' || e.key === ' ') {
+                            e.preventDefault();
+                            navigate(`/teacher/attendance/${sched.id}`, {
+                              state: {
+                                schedule: sched,
+                                from: '/teacher/schedules',
+                              },
+                            });
+                          }
+                        }}
+                        className="rounded-card border border-line/80 bg-surface-subtle p-3.5 space-y-2 transition-[transform,border-color,background-color] duration-150 hover:border-teal/40 hover:bg-mint-canvas/70 active:scale-[0.99] cursor-pointer"
                       >
                         <div className="flex items-start justify-between gap-2">
                           <div className="min-w-0 flex-1">
@@ -282,12 +305,22 @@ export default function TeacherSchedulesPage() {
                           </div>
                         </div>
 
-                        {sched.branchName && (
-                          <div className="flex items-center gap-1.5 border-t border-line/60 pt-2 text-[11px] text-ink-secondary">
-                            <BuildingOutlineIcon className="h-3.5 w-3.5 shrink-0 text-ink-muted" />
-                            <span className="truncate">{sched.branchName}</span>
-                          </div>
-                        )}
+                        <div className="flex items-center justify-between gap-2 border-t border-line/60 pt-2 text-[11px] text-ink-secondary">
+                          <span className="inline-flex min-w-0 items-center gap-1.5">
+                            {sched.branchName && (
+                              <>
+                                <BuildingOutlineIcon className="h-3.5 w-3.5 shrink-0 text-ink-muted" />
+                                <span className="truncate">
+                                  {sched.branchName}
+                                </span>
+                              </>
+                            )}
+                          </span>
+                          <span className="inline-flex shrink-0 items-center gap-0.5 font-semibold text-teal">
+                            {sched.hasAttendance ? 'Xem điểm danh' : 'Điểm danh'}
+                            <ChevronRightOutlineIcon className="h-3.5 w-3.5" />
+                          </span>
+                        </div>
                       </div>
                     );
                   })}

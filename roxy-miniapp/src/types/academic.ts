@@ -640,6 +640,53 @@ export interface CourseRegistrationDto {
   createdAt: string;
 }
 
+// ==================== GIÁO VIÊN: LỚP HỌC, ĐIỂM DANH, BÀI TẬP ====================
+
+export interface ClassDto {
+  id: number;
+  className: string;
+  courseId?: number | null;
+  courseName?: string | null;
+  teacherId?: number | null;
+  teacherName?: string | null;
+  branchId?: number | null;
+  branchName?: string | null;
+  status?: string | null;
+  activeStudentsCount?: number;
+  room?: string | null;
+}
+
+export type AttendanceMarkStatus =
+  | 'Present'
+  | 'Late'
+  | 'ExcusedAbsent'
+  | 'UnexcusedAbsent';
+
+export interface BulkAttendanceRecordPayload {
+  studentId: number;
+  status: AttendanceMarkStatus;
+  note?: string | null;
+}
+
+export interface BulkAttendancePayload {
+  scheduleId: number;
+  records: BulkAttendanceRecordPayload[];
+}
+
+export interface CreateHomeworkPayload {
+  classId: number;
+  scheduleId?: number | null;
+  title: string;
+  description?: string | null;
+  attachmentUrl?: string | null;
+  dueDate?: string | null;
+}
+
+export interface CreateHomeworkResponse {
+  message: string;
+  id: number;
+}
+
 export interface UpdateMePayload {
   phoneNumber: string;
   email?: string | null;

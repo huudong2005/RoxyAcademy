@@ -4,10 +4,14 @@ import {
   type ActionMessageResponse,
   type AttendanceDto,
   type BranchDto,
+  type BulkAttendancePayload,
   type ChangePasswordPayload,
+  type ClassDto,
   type CourseDto,
   type CourseRegistrationDto,
   type CreateCourseRegistrationPayload,
+  type CreateHomeworkPayload,
+  type CreateHomeworkResponse,
   type CreateLeaveRequestPayload,
   type EvaluationDto,
   type GradeDto,
@@ -613,5 +617,91 @@ export async function createCourseRegistration(
       note: payload.note?.trim() ? payload.note.trim() : null,
     }
   );
+  return res.data;
+}
+
+// ==================== GIÁO VIÊN: ĐIỂM DANH & BÀI TẬP ====================
+
+/**
+ * Lấy chi tiết 1 buổi học: GET /Schedules/{id}.
+ */
+export async function fetchScheduleById(
+  scheduleId: number
+): Promise<ScheduleDto> {
+  const res = await axiosClient.get<ScheduleDto>(`/Schedules/${scheduleId}`);
+  return res.data;
+}
+
+/**
+ * Lấy danh sách học viên Active và trạng thái điểm danh của 1 buổi học:
+ * GET /Attendances?scheduleId={scheduleId}.
+ */
+export async function fetchScheduleAttendances(
+  scheduleId: number
+): Promise<AttendanceDto[]> {
+  const res = await axiosClient.get('/Attendances', {
+    params: { scheduleId },
+  });
+  return unwrapArray<AttendanceDto>(res.data);
+}
+
+/**
+ * Lưu điểm danh hàng loạt cho 1 buổi học: POST /Attendances/bulk.
+ */
+export async function bulkMarkAttendance(
+  payload: BulkAttendancePayload
+): Promise<ActionMessageResponse> {
+  const res = await axiosClient.post<ActionMessageResponse>(
+    '/Attendances/bulk',
+    {
+      scheduleId: payload.scheduleId,
+      records: payload.records.map((r) => ({
+        studentId: r.studentId,
+        status: r.status,
+        note: r.note?.trim() ? r.note.trim() : null,
+      })),
+    }
+  );
+  return res.data;
+}
+
+/**
+ * Lấy danh sách lớp giáo viên đang phụ trách: GET /Classes.
+ */
+export async function fetchTeacherClasses(): Promise<ClassDto[]> {
+  const res = await axiosClient.get('/Classes');
+  return unwrapArray<ClassDto>(res.data);
+}
+
+/**
+ * Lấy danh sách bài tập các lớp giáo viên dạy: GET /Homeworks (?classId=).
+ * Sắp xếp mới nhất trước (createdAt giảm dần).
+ */
+export async function fetchTeacherHomeworks(
+  classId?: number | null
+): Promise<HomeworkDto[]> {
+  const res = await axiosClient.get('/Homeworks', {
+    params: classId ? { classId } : undefined,
+  });
+  const list = unwrapArray<HomeworkDto>(res.data);
+  return list.sort((a, b) => compareUtcDateDesc(a.createdAt, b.createdAt));
+}
+
+/**
+ * Tạo bài tập mới cho lớp: POST /Homeworks.
+ */
+export async function createHomework(
+  payload: CreateHomeworkPayload
+): Promise<CreateHomeworkResponse> {
+  const res = await axiosClient.post<CreateHomeworkResponse>('/Homeworks', {
+    classId: payload.classId,
+    scheduleId: payload.scheduleId ?? null,
+    title: payload.title.trim(),
+    description: payload.description?.trim() ? payload.description.trim() : null,
+    attachmentUrl: payload.attachmentUrl?.trim()
+      ? payload.attachmentUrl.trim()
+      : null,
+    dueDate: payload.dueDate ?? null,
+  });
   return res.data;
 }
