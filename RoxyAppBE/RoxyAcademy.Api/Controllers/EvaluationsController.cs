@@ -61,64 +61,6 @@ public class EvaluationsController(RoxyDbContext db) : ControllerBase
         return string.IsNullOrWhiteSpace(cleaned.Trim('_')) ? "Lop" : cleaned.Trim('_');
     }
 
-    private async Task SendSubmittedNotificationsAsync(MonthlyEvaluation eval, Student student)
-    {
-        try
-        {
-            var nowUtc = DateTime.UtcNow;
-            var title = $"Đánh giá tháng {eval.Month}/{eval.Year} cho {student.FullName}";
-            var body = $"Giáo viên đã gửi nhận xét tình hình học tập tháng {eval.Month}/{eval.Year} của học viên {student.FullName}.";
-
-            var notifications = new List<Notification>();
-
-            if (student.ParentId > 0)
-            {
-                notifications.Add(new Notification
-                {
-                    UserId = student.ParentId,
-                    Title = title,
-                    Body = body,
-                    Type = "Evaluation",
-                    RefId = eval.Id,
-                    IsRead = false,
-                    CreatedAt = nowUtc
-                });
-            }
-
-            var staffRecipientIds = await db.Users
-                .AsNoTracking()
-                .Where(u => u.IsActive && (u.Role == "SuperAdmin" || (u.Role == "BranchManager" && u.BranchId == student.BranchId)))
-                .Select(u => u.Id)
-                .Distinct()
-                .ToListAsync();
-
-            foreach (var staffId in staffRecipientIds)
-            {
-                if (staffId == student.ParentId) continue;
-                notifications.Add(new Notification
-                {
-                    UserId = staffId,
-                    Title = title,
-                    Body = body,
-                    Type = "Evaluation",
-                    RefId = eval.Id,
-                    IsRead = false,
-                    CreatedAt = nowUtc
-                });
-            }
-
-            if (notifications.Count > 0)
-            {
-                db.Notifications.AddRange(notifications);
-                await db.SaveChangesAsync();
-            }
-        }
-        catch
-        {
-            // Notification lỗi không làm ảnh hưởng việc lưu đánh giá thành công
-        }
-    }
-
     [HttpPost]
     [Authorize(Roles = "Teacher")]
     public async Task<ActionResult<EvaluationDto>> CreateOrUpsertDraft([FromBody] CreateEvaluationRequest req)
@@ -170,9 +112,6 @@ public class EvaluationsController(RoxyDbContext db) : ControllerBase
 
             await db.SaveChangesAsync();
 
-            if (req.Submit)
-                await SendSubmittedNotificationsAsync(existing, studentClass.Student);
-
             await db.Entry(existing).Reference(e => e.Teacher).LoadAsync();
             return Ok(MapToDto(existing));
         }
@@ -192,9 +131,6 @@ public class EvaluationsController(RoxyDbContext db) : ControllerBase
 
         db.MonthlyEvaluations.Add(eval);
         await db.SaveChangesAsync();
-
-        if (req.Submit)
-            await SendSubmittedNotificationsAsync(eval, studentClass.Student);
 
         await db.Entry(eval).Reference(e => e.Teacher).LoadAsync();
         eval.StudentClass = studentClass;
@@ -235,9 +171,6 @@ public class EvaluationsController(RoxyDbContext db) : ControllerBase
             eval.Status = "Submitted";
 
         await db.SaveChangesAsync();
-
-        if (shouldSubmit)
-            await SendSubmittedNotificationsAsync(eval, eval.StudentClass.Student);
 
         return Ok(MapToDto(eval));
     }

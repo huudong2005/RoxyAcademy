@@ -43,6 +43,8 @@ public partial class Student
 
     public virtual ICollection<Message> Messages { get; set; } = new List<Message>();
 
+    public virtual ICollection<SessionEvaluation> SessionEvaluations { get; set; } = new List<SessionEvaluation>();
+
     public virtual ICollection<StudentClass> StudentClasses { get; set; } = new List<StudentClass>();
 
     public virtual ICollection<Tuition> Tuitions { get; set; } = new List<Tuition>();

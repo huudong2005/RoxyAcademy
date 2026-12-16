@@ -37,6 +37,8 @@ public partial class Schedule
 
     public virtual ICollection<LessonProgress> LessonProgresses { get; set; } = new List<LessonProgress>();
 
+    public virtual ICollection<SessionEvaluation> SessionEvaluations { get; set; } = new List<SessionEvaluation>();
+
     public virtual TeacherAttendance? TeacherAttendance { get; set; }
 
     public virtual User? User { get; set; }

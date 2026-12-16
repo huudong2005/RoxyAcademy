@@ -73,6 +73,8 @@ public partial class User
 
     public virtual ICollection<Schedule> Schedules { get; set; } = new List<Schedule>();
 
+    public virtual ICollection<SessionEvaluation> SessionEvaluations { get; set; } = new List<SessionEvaluation>();
+
     public virtual ICollection<StudentClass> StudentClasses { get; set; } = new List<StudentClass>();
 
     public virtual ICollection<Student> StudentUserNavigations { get; set; } = new List<Student>();

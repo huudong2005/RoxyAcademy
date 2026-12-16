@@ -46,6 +46,8 @@ public partial class RoxyDbContext : DbContext
 
     public virtual DbSet<Schedule> Schedules { get; set; }
 
+    public virtual DbSet<SessionEvaluation> SessionEvaluations { get; set; }
+
     public virtual DbSet<StaffDailyAttendance> StaffDailyAttendances { get; set; }
 
     public virtual DbSet<Student> Students { get; set; }
@@ -815,6 +817,41 @@ public partial class RoxyDbContext : DbContext
                 .HasForeignKey(d => d.MarkedBy)
                 .OnDelete(DeleteBehavior.Restrict)
                 .HasConstraintName("FK_StaffDailyAttendances_MarkedBy");
+        });
+
+        modelBuilder.Entity<SessionEvaluation>(entity =>
+        {
+            entity.ToTable("SessionEvaluations");
+
+            entity.HasIndex(e => new { e.ScheduleId, e.StudentId }, "UQ_SessionEvaluations_Schedule_Student")
+                .IsUnique();
+
+            entity.HasIndex(e => e.StudentId, "IX_SessionEvaluations_StudentId");
+
+            entity.HasIndex(e => e.ScheduleId, "IX_SessionEvaluations_ScheduleId");
+
+            entity.Property(e => e.Comment).HasMaxLength(1000);
+            entity.Property(e => e.CreatedAt)
+                .HasPrecision(0)
+                .HasDefaultValueSql("(sysutcdatetime())");
+            entity.Property(e => e.UpdatedAt)
+                .HasPrecision(0)
+                .HasDefaultValueSql("(sysutcdatetime())");
+
+            entity.HasOne(d => d.Schedule).WithMany(p => p.SessionEvaluations)
+                .HasForeignKey(d => d.ScheduleId)
+                .OnDelete(DeleteBehavior.Restrict)
+                .HasConstraintName("FK_SessionEvaluations_Schedules");
+
+            entity.HasOne(d => d.Student).WithMany(p => p.SessionEvaluations)
+                .HasForeignKey(d => d.StudentId)
+                .OnDelete(DeleteBehavior.Restrict)
+                .HasConstraintName("FK_SessionEvaluations_Students");
+
+            entity.HasOne(d => d.Teacher).WithMany(p => p.SessionEvaluations)
+                .HasForeignKey(d => d.TeacherId)
+                .OnDelete(DeleteBehavior.Restrict)
+                .HasConstraintName("FK_SessionEvaluations_Teacher");
         });
 
         modelBuilder.Entity<VwTuitionSummary>(entity =>

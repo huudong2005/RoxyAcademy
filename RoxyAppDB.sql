@@ -564,3 +564,23 @@ CREATE TABLE StaffDailyAttendances (
 );
 CREATE INDEX IX_StaffDailyAttendances_WorkDate_UserId ON StaffDailyAttendances(WorkDate, UserId);
 GO
+
+-- Đánh giá sao từng buổi học (1..5 sao + nhận xét)
+CREATE TABLE SessionEvaluations (
+    Id         INT IDENTITY(1,1) CONSTRAINT PK_SessionEvaluations PRIMARY KEY,
+    ScheduleId INT            NOT NULL,
+    StudentId  INT            NOT NULL,
+    Stars      INT            NOT NULL,
+    Comment    NVARCHAR(1000) NULL,
+    TeacherId  INT            NOT NULL,
+    CreatedAt  DATETIME2(0)   NOT NULL CONSTRAINT DF_SessionEvaluations_CreatedAt DEFAULT SYSUTCDATETIME(),
+    UpdatedAt  DATETIME2(0)   NOT NULL CONSTRAINT DF_SessionEvaluations_UpdatedAt DEFAULT SYSUTCDATETIME(),
+    CONSTRAINT FK_SessionEvaluations_Schedules FOREIGN KEY (ScheduleId) REFERENCES Schedules(Id),
+    CONSTRAINT FK_SessionEvaluations_Students  FOREIGN KEY (StudentId)  REFERENCES Students(Id),
+    CONSTRAINT FK_SessionEvaluations_Teacher   FOREIGN KEY (TeacherId)  REFERENCES Users(Id),
+    CONSTRAINT UQ_SessionEvaluations_Schedule_Student UNIQUE (ScheduleId, StudentId),
+    CONSTRAINT CK_SessionEvaluations_Stars CHECK (Stars >= 1 AND Stars <= 5)
+);
+CREATE INDEX IX_SessionEvaluations_StudentId ON SessionEvaluations(StudentId);
+CREATE INDEX IX_SessionEvaluations_ScheduleId ON SessionEvaluations(ScheduleId);
+GO
