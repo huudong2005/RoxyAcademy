@@ -16,7 +16,8 @@ public record UserDto(
     bool HasPassword,
     bool HasZalo,
     DateTime? LastLoginAt,
-    DateTime CreatedAt
+    DateTime CreatedAt,
+    string? Position = null
 );
 
 public class CreateUserRequest
@@ -31,13 +32,15 @@ public class CreateUserRequest
     [EmailAddress, StringLength(150)]
     public string? Email { get; set; }
 
-    [Required(ErrorMessage = "Vai trò là bắt buộc")]
-    public string Role { get; set; } = "";   // BranchManager | Teacher | Parent
+    public string? Role { get; set; }   // BranchManager | Teacher | Parent (tự suy từ Position nếu truyền Position)
+
+    [StringLength(30)]
+    public string? Position { get; set; } // Teacher | BranchManager | Staff | CivilServant | Accountant
 
     public int? BranchId { get; set; }
 
-    // Không bắt buộc: để trống thì tài khoản chỉ đăng nhập được sau khi đặt mật khẩu hoặc liên kết Zalo
-    [StringLength(100, MinimumLength = 8, ErrorMessage = "Mật khẩu phải từ 8 ký tự")]
+    // Không bắt buộc: chỉ dùng cho nhóm có tài khoản; chức vụ không tài khoản luôn để PasswordHash = NULL
+    [StringLength(100, ErrorMessage = "Mật khẩu không vượt quá 100 ký tự")]
     public string? Password { get; set; }
 
     [RegularExpression("^(vi|en)$", ErrorMessage = "Ngôn ngữ chỉ nhận 'vi' hoặc 'en'")]
@@ -58,6 +61,9 @@ public class UpdateUserRequest
 
     public int? BranchId { get; set; }   // Chỉ SuperAdmin được đổi cơ sở
 
+    [StringLength(30)]
+    public string? Position { get; set; }
+
     [RegularExpression("^(vi|en)$", ErrorMessage = "Ngôn ngữ chỉ nhận 'vi' hoặc 'en'")]
     public string PreferredLanguage { get; set; } = "vi";
 
@@ -73,6 +79,8 @@ public class ResetPasswordRequest
 public class UserQuery
 {
     public string? Role { get; set; }
+    public string? Position { get; set; }
+    public bool? PersonnelOnly { get; set; }
     public int? BranchId { get; set; }
     public bool? IsActive { get; set; }
     public string? Search { get; set; }          // Tìm theo họ tên hoặc số điện thoại

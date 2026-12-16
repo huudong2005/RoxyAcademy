@@ -680,6 +680,8 @@ public partial class RoxyDbContext : DbContext
             entity.Property(e => e.Role)
                 .HasMaxLength(20)
                 .IsUnicode(false);
+            entity.Property(e => e.Position)
+                .HasMaxLength(30);
             entity.Property(e => e.UpdatedAt).HasPrecision(0);
             entity.Property(e => e.ZaloId)
                 .HasMaxLength(64)

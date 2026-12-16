@@ -219,11 +219,11 @@ export default function AdminLayout() {
       {isStaff && (
         <>
           <div className="pt-4 px-3 pb-2 text-[11px] font-semibold uppercase tracking-wider text-white/50">
-            Nhân sự &amp; Giáo viên
+            Quản lý nhân sự
           </div>
           <NavLink to="/teachers" className={navItemClass} onClick={onItemClick}>
-            <span className="text-base">👩‍🏫</span>
-            <span>Giáo viên</span>
+            <span className="text-base">👥</span>
+            <span>Quản lý Nhân sự</span>
           </NavLink>
         </>
       )}
@@ -439,7 +439,7 @@ export default function AdminLayout() {
                   : location.pathname.startsWith('/branches')
                   ? 'Quản lý Chi nhánh'
                   : location.pathname.startsWith('/teachers')
-                  ? 'Quản lý Giáo viên'
+                  ? 'Quản lý Nhân sự'
                   : location.pathname.startsWith('/messages')
                   ? 'Tin nhắn'
                   : location.pathname.startsWith('/newsfeed')

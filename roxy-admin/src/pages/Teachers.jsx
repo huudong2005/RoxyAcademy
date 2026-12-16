@@ -19,13 +19,19 @@ import {
   ToggleTeacherStatusModal,
   TeacherDetailDrawer,
 } from '../components/TeacherModals';
+import {
+  POSITION_OPTIONS,
+  resolveUserPosition,
+  getPositionMeta,
+  isAccountPosition,
+} from '../utils/personnelPositions';
 
 const PAGE_SIZE = 20;
 
 /**
- * Màn hình Quản lý Giáo viên (/teachers).
- * - SuperAdmin: xem/tạo/sửa/khóa/mở/đặt lại mật khẩu giáo viên mọi chi nhánh.
- * - BranchManager: chỉ thao tác giáo viên thuộc chi nhánh mình (khóa cứng chi nhánh).
+ * Màn hình Quản lý Nhân sự (/teachers).
+ * - SuperAdmin: xem/tạo/sửa/khóa/mở/đặt lại mật khẩu toàn bộ nhân sự mọi chi nhánh.
+ * - BranchManager: chỉ thao tác nhân sự thuộc chi nhánh mình (không có Admin chi nhánh, khóa cứng chi nhánh).
  * - Teacher / Parent / Student: chặn 403 Forbidden, không gọi API /Users.
  */
 export default function Teachers() {
@@ -55,6 +61,7 @@ export default function Teachers() {
   // Bộ lọc
   const [searchInput, setSearchInput] = useState('');
   const [debouncedSearch, setDebouncedSearch] = useState('');
+  const [positionFilter, setPositionFilter] = useState('');
   const [branchFilter, setBranchFilter] = useState(() =>
     isBranchManager && managerBranchId ? String(managerBranchId) : ''
   );
@@ -103,7 +110,7 @@ export default function Teachers() {
     };
   }, [canAccess]);
 
-  // Tải danh sách giáo viên + KPI (chỉ khi có quyền)
+  // Tải danh sách nhân sự + KPI (chỉ khi có quyền)
   useEffect(() => {
     if (!canAccess) return;
 
@@ -117,20 +124,22 @@ export default function Teachers() {
           : managerBranchId || undefined;
 
         const params = {
-          role: 'Teacher',
+          personnelOnly: true,
           page,
           pageSize: PAGE_SIZE,
         };
+        if (positionFilter) params.position = positionFilter;
         if (debouncedSearch) params.search = debouncedSearch;
         if (effectiveBranchId) params.branchId = Number(effectiveBranchId);
         if (statusFilter === 'active') params.isActive = true;
         if (statusFilter === 'inactive') params.isActive = false;
 
         const baseCountParams = {
-          role: 'Teacher',
+          personnelOnly: true,
           page: 1,
           pageSize: 1,
           ...(effectiveBranchId ? { branchId: Number(effectiveBranchId) } : {}),
+          ...(positionFilter ? { position: positionFilter } : {}),
         };
 
         const [listRes, activeCountRes, inactiveCountRes] = await Promise.all([
@@ -158,12 +167,12 @@ export default function Teachers() {
         });
       } catch (err) {
         if (!ignore) {
-          console.error('Lỗi tải danh sách giáo viên:', err);
+          console.error('Lỗi tải danh sách nhân sự:', err);
           setError(
             err.response?.data?.message ||
               (!err.response
                 ? 'Không thể kết nối máy chủ. Vui lòng kiểm tra kết nối mạng.'
-                : 'Không thể tải danh sách giáo viên. Vui lòng thử lại sau.')
+                : 'Không thể tải danh sách nhân sự. Vui lòng thử lại sau.')
           );
         }
       } finally {
@@ -179,6 +188,7 @@ export default function Teachers() {
     canAccess,
     isSuperAdmin,
     managerBranchId,
+    positionFilter,
     branchFilter,
     statusFilter,
     debouncedSearch,
@@ -193,13 +203,17 @@ export default function Teachers() {
   const totalPages = Math.max(1, Math.ceil(total / PAGE_SIZE));
 
   const getInitials = (name) => {
-    if (!name) return 'GV';
+    if (!name) return 'NS';
     const parts = name.trim().split(/\s+/);
     if (parts.length === 1) return parts[0].charAt(0).toUpperCase();
     return (
       parts[parts.length - 2].charAt(0) + parts[parts.length - 1].charAt(0)
     ).toUpperCase();
   };
+
+  const filterPositionOptions = POSITION_OPTIONS.filter(
+    (opt) => isSuperAdmin || opt.value !== 'BranchManager'
+  );
 
   const currentManagerBranchName =
     branches.find((b) => String(b.id) === String(managerBranchId))?.branchName ||
@@ -217,7 +231,7 @@ export default function Teachers() {
             403 — Không có quyền truy cập
           </h2>
           <p className="text-sm text-ink-secondary mb-6 leading-relaxed">
-            Phân hệ Quản lý Giáo viên chỉ dành cho Ban Giám Đốc (SuperAdmin) và Quản lý
+            Phân hệ Quản lý Nhân sự chỉ dành cho Ban Giám Đốc (SuperAdmin) và Quản lý
             cơ sở (BranchManager).
           </p>
           <div className="flex flex-wrap justify-center gap-3">
@@ -253,17 +267,17 @@ export default function Teachers() {
 
       {/* Header & Nút CTA chính */}
       <PageHeader
-        eyebrow="Nhân sự giảng dạy"
+        eyebrow="Nhân sự trung tâm"
         title={
           <span className="inline-flex items-center gap-2.5 flex-wrap">
-            <span>Quản lý Giáo viên</span>
-            <Badge variant="gold">{kpiStats.total} giáo viên</Badge>
+            <span>Quản lý Nhân sự</span>
+            <Badge variant="gold">{kpiStats.total} nhân sự</Badge>
           </span>
         }
         description={
           isSuperAdmin
-            ? 'Danh sách tài khoản giáo viên, phân công chi nhánh, lịch dạy và cấp lại mật khẩu.'
-            : `Danh sách giáo viên thuộc ${currentManagerBranchName}.`
+            ? 'Danh sách nhân sự, chức vụ, phân công chi nhánh, tài khoản đăng nhập và cấp lại mật khẩu.'
+            : `Danh sách nhân sự thuộc ${currentManagerBranchName}.`
         }
         actions={
           <PrimaryButton
@@ -276,7 +290,7 @@ export default function Teachers() {
             <svg className="h-4 w-4" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true">
               <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2.2} d="M12 4v16m8-8H4" />
             </svg>
-            <span>Thêm giáo viên</span>
+            <span>Thêm nhân sự</span>
           </PrimaryButton>
         }
       />
@@ -285,11 +299,11 @@ export default function Teachers() {
       <div className="grid grid-cols-3 gap-3">
         <Card className="p-3.5 sm:p-4 flex items-center gap-3">
           <div className="hidden sm:flex w-10 h-10 rounded-full bg-gold-soft text-teal items-center justify-center text-lg shrink-0">
-            👩‍🏫
+            👥
           </div>
           <div className="min-w-0">
             <p className="text-[11px] font-semibold uppercase tracking-wider text-ink-muted truncate">
-              Tổng giáo viên
+              Tổng nhân sự
             </p>
             <p className="text-lg sm:text-xl font-bold text-teal tabular-nums">
               {kpiStats.total}
@@ -359,6 +373,24 @@ export default function Teachers() {
             )}
           </div>
 
+          {/* Lọc chức vụ */}
+          <CustomSelect
+            aria-label="Lọc theo chức vụ"
+            value={positionFilter}
+            onChange={(v) => {
+              setPositionFilter(v);
+              setPage(1);
+            }}
+            wrapperClassName="w-full md:w-auto md:min-w-[185px]"
+            options={[
+              { value: '', label: 'Tất cả chức vụ' },
+              ...filterPositionOptions.map((opt) => ({
+                value: opt.value,
+                label: opt.label,
+              })),
+            ]}
+          />
+
           {/* Lọc chi nhánh */}
           <CustomSelect
             aria-label="Lọc theo chi nhánh"
@@ -400,6 +432,7 @@ export default function Teachers() {
             onClick={() => {
               setSearchInput('');
               setDebouncedSearch('');
+              setPositionFilter('');
               setStatusFilter('all');
               if (isSuperAdmin) setBranchFilter('');
               setPage(1);
@@ -431,21 +464,22 @@ export default function Teachers() {
         </Card>
       ) : teachers.length === 0 ? (
         <Card className="p-10 text-center space-y-3">
-          <div className="text-3xl">👩‍🏫</div>
+          <div className="text-3xl">👥</div>
           <h3 className="text-base font-bold text-ink">
-            Không tìm thấy giáo viên phù hợp
+            Không tìm thấy nhân sự phù hợp
           </h3>
           <p className="text-sm text-ink-secondary max-w-md mx-auto">
-            {debouncedSearch || statusFilter !== 'all' || (isSuperAdmin && branchFilter)
-              ? 'Thử thay đổi từ khóa tìm kiếm hoặc bộ lọc để xem các giáo viên khác.'
-              : 'Hãy bấm nút "Thêm giáo viên" để tạo tài khoản giáo viên đầu tiên.'}
+            {debouncedSearch || positionFilter || statusFilter !== 'all' || (isSuperAdmin && branchFilter)
+              ? 'Thử thay đổi từ khóa tìm kiếm hoặc bộ lọc để xem các nhân sự khác.'
+              : 'Hãy bấm nút "Thêm nhân sự" để tạo hồ sơ nhân sự đầu tiên.'}
           </p>
-          {(debouncedSearch || statusFilter !== 'all' || (isSuperAdmin && branchFilter)) && (
+          {(debouncedSearch || positionFilter || statusFilter !== 'all' || (isSuperAdmin && branchFilter)) && (
             <SecondaryButton
               type="button"
               onClick={() => {
                 setSearchInput('');
                 setDebouncedSearch('');
+                setPositionFilter('');
                 setStatusFilter('all');
                 if (isSuperAdmin) setBranchFilter('');
                 setPage(1);
@@ -459,7 +493,11 @@ export default function Teachers() {
         <>
           {/* MOBILE VIEW: Cards (< 768px) */}
           <div className="md:hidden space-y-3">
-            {teachers.map((t) => (
+            {teachers.map((t) => {
+              const pos = resolveUserPosition(t);
+              const posMeta = getPositionMeta(pos);
+              const hasAccount = isAccountPosition(pos);
+              return (
               <Card
                 key={t.id}
                 interactive
@@ -475,13 +513,16 @@ export default function Teachers() {
                     </div>
                     <div className="min-w-0">
                       <p className="font-bold text-ink truncate">{t.fullName}</p>
-                      <a
-                        href={`tel:${String(t.phoneNumber || '').replace(/\s+/g, '')}`}
-                        onClick={(e) => e.stopPropagation()}
-                        className="text-xs font-mono text-ink-secondary hover:text-teal underline-offset-4 hover:underline transition-colors duration-150 ease-out tabular-nums"
-                      >
-                        {t.phoneNumber}
-                      </a>
+                      <div className="mt-0.5 flex items-center gap-1.5 flex-wrap">
+                        <Badge variant={posMeta.badgeVariant}>{posMeta.label}</Badge>
+                        <a
+                          href={`tel:${String(t.phoneNumber || '').replace(/\s+/g, '')}`}
+                          onClick={(e) => e.stopPropagation()}
+                          className="text-xs font-mono text-ink-secondary hover:text-teal underline-offset-4 hover:underline transition-colors duration-150 ease-out tabular-nums"
+                        >
+                          {t.phoneNumber}
+                        </a>
+                      </div>
                     </div>
                   </div>
                   {t.isActive ? (
@@ -503,12 +544,16 @@ export default function Teachers() {
                     </span>
                   </div>
                   <div>
-                    <span className="text-ink-muted block">Mật khẩu</span>
+                    <span className="text-ink-muted block">Tài khoản</span>
                     <span className="mt-0.5 inline-block">
-                      {t.hasPassword ? (
-                        <Badge variant="blue">Đã đặt MK</Badge>
+                      {hasAccount ? (
+                        t.hasPassword ? (
+                          <Badge variant="blue">Đã đặt MK</Badge>
+                        ) : (
+                          <Badge variant="amber">Chưa có MK</Badge>
+                        )
                       ) : (
-                        <Badge variant="amber">Chưa có MK</Badge>
+                        <Badge variant="neutral">Không có TK</Badge>
                       )}
                     </span>
                   </div>
@@ -529,8 +574,9 @@ export default function Teachers() {
                   <div className="col-span-2 flex items-center justify-between text-[11px] text-ink-muted tabular-nums">
                     <span>Tạo: {formatDate(t.createdAt)}</span>
                     <span>
-                      Đăng nhập:{' '}
-                      {t.lastLoginAt ? formatDateTime(t.lastLoginAt) : 'Chưa đăng nhập'}
+                      {hasAccount
+                        ? `Đăng nhập: ${t.lastLoginAt ? formatDateTime(t.lastLoginAt) : 'Chưa đăng nhập'}`
+                        : 'Không đăng nhập'}
                     </span>
                   </div>
                 </div>
@@ -556,13 +602,15 @@ export default function Teachers() {
                   >
                     Sửa
                   </SecondaryButton>
-                  <SecondaryButton
-                    type="button"
-                    onClick={() => setResetPwdTarget(t)}
-                    className="px-3 py-2 text-xs"
-                  >
-                    Đặt MK
-                  </SecondaryButton>
+                  {hasAccount && (
+                    <SecondaryButton
+                      type="button"
+                      onClick={() => setResetPwdTarget(t)}
+                      className="px-3 py-2 text-xs"
+                    >
+                      Đặt MK
+                    </SecondaryButton>
+                  )}
                   <button
                     type="button"
                     onClick={() => setToggleStatusTarget(t)}
@@ -576,7 +624,8 @@ export default function Teachers() {
                   </button>
                 </div>
               </Card>
-            ))}
+              );
+            })}
           </div>
 
           {/* DESKTOP VIEW: Table (>= 768px) */}
@@ -585,17 +634,22 @@ export default function Teachers() {
               <table className="w-full text-left border-collapse">
                 <thead>
                   <tr className="border-b border-line bg-surface-subtle text-[11px] font-semibold uppercase tracking-wider text-ink-muted">
-                    <th className="pl-2 pr-1 py-2.5 xl:pl-2.5 xl:pr-1.5">Giáo viên</th>
+                    <th className="pl-2 pr-1 py-2.5 xl:pl-2.5 xl:pr-1.5">Nhân sự</th>
+                    <th className="px-1 py-2.5 xl:px-1.5">Chức vụ</th>
                     <th className="px-1 py-2.5 xl:px-1.5">Liên hệ</th>
                     <th className="px-1 py-2.5 xl:px-1.5">Chi nhánh</th>
                     <th className="px-1 py-2.5 xl:px-1.5">Trạng thái</th>
-                    <th className="px-1 py-2.5 xl:px-1.5">Mật khẩu</th>
+                    <th className="px-1 py-2.5 xl:px-1.5">Tài khoản</th>
                     <th className="px-1 py-2.5 xl:px-1.5">Tạo / Đăng nhập</th>
                     <th scope="col" className="px-1 py-2.5 xl:px-1.5 text-center whitespace-nowrap sticky right-0 z-20 bg-surface-subtle shadow-[-4px_0_8px_-4px_rgba(30,46,43,0.08)]">Thao tác</th>
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-line/60 text-sm">
-                  {teachers.map((t) => (
+                  {teachers.map((t) => {
+                    const pos = resolveUserPosition(t);
+                    const posMeta = getPositionMeta(pos);
+                    const hasAccount = isAccountPosition(pos);
+                    return (
                     <tr
                       key={t.id}
                       onClick={() => setDetailTarget(t)}
@@ -617,6 +671,12 @@ export default function Teachers() {
                             </p>
                           </div>
                         </div>
+                      </td>
+
+                      <td className="px-1 py-2.5 xl:px-1.5 whitespace-nowrap">
+                        <Badge variant={posMeta.badgeVariant} className="whitespace-nowrap">
+                          {posMeta.label}
+                        </Badge>
                       </td>
 
                       <td className="px-1 py-2.5 xl:px-1.5">
@@ -656,19 +716,25 @@ export default function Teachers() {
                       </td>
 
                       <td className="px-1 py-2.5 xl:px-1.5 whitespace-nowrap">
-                        {t.hasPassword ? (
-                          <Badge variant="blue" className="whitespace-nowrap">Đã đặt mật khẩu</Badge>
+                        {hasAccount ? (
+                          t.hasPassword ? (
+                            <Badge variant="blue" className="whitespace-nowrap">Đã đặt mật khẩu</Badge>
+                          ) : (
+                            <Badge variant="amber" className="whitespace-nowrap">Chưa có mật khẩu</Badge>
+                          )
                         ) : (
-                          <Badge variant="amber" className="whitespace-nowrap">Chưa có mật khẩu</Badge>
+                          <Badge variant="neutral" className="whitespace-nowrap">Không có TK</Badge>
                         )}
                       </td>
 
                       <td className="px-1 py-2.5 xl:px-1.5 text-xs text-ink-secondary tabular-nums">
                         <p className="whitespace-nowrap">Tạo: {formatDate(t.createdAt)}</p>
                         <p className="text-ink-muted mt-0.5">
-                          {t.lastLoginAt
-                            ? `Login: ${formatDateTime(t.lastLoginAt)}`
-                            : 'Chưa đăng nhập'}
+                          {hasAccount
+                            ? t.lastLoginAt
+                              ? `Login: ${formatDateTime(t.lastLoginAt)}`
+                              : 'Chưa đăng nhập'
+                            : 'Không đăng nhập'}
                         </p>
                       </td>
 
@@ -680,8 +746,8 @@ export default function Teachers() {
                           <IconButton
                             variant="neutral"
                             onClick={() => setDetailTarget(t)}
-                            title="Xem chi tiết giáo viên"
-                            aria-label="Xem chi tiết giáo viên"
+                            title="Xem chi tiết nhân sự"
+                            aria-label="Xem chi tiết nhân sự"
                           >
                             <svg className="h-4 w-4" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true">
                               <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={1.8} d="M15 12a3 3 0 11-6 0 3 3 0 016 0z" />
@@ -695,30 +761,32 @@ export default function Teachers() {
                               setEditingTeacher(t);
                               setFormModalOpen(true);
                             }}
-                            title="Chỉnh sửa giáo viên"
-                            aria-label="Chỉnh sửa giáo viên"
+                            title="Chỉnh sửa nhân sự"
+                            aria-label="Chỉnh sửa nhân sự"
                           >
                             <svg className="h-4 w-4" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true">
                               <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={1.8} d="M11 5H6a2 2 0 00-2 2v11a2 2 0 002 2h11a2 2 0 002-2v-5m-1.414-9.414a2 2 0 112.828 2.828L11.828 15H9v-2.828l8.586-8.586z" />
                             </svg>
                           </IconButton>
 
-                          <IconButton
-                            variant="neutral"
-                            onClick={() => setResetPwdTarget(t)}
-                            title="Đặt lại mật khẩu"
-                            aria-label="Đặt lại mật khẩu"
-                          >
-                            <svg className="h-4 w-4" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true">
-                              <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={1.8} d="M15 7a2 2 0 012 2m4 0a6 6 0 01-7.743 5.743L11 17H9v2H7v2H4a1 1 0 01-1-1v-2.586a1 1 0 01.293-.707l5.964-5.964A6 6 0 1121 9z" />
-                            </svg>
-                          </IconButton>
+                          {hasAccount && (
+                            <IconButton
+                              variant="neutral"
+                              onClick={() => setResetPwdTarget(t)}
+                              title="Đặt lại mật khẩu"
+                              aria-label="Đặt lại mật khẩu"
+                            >
+                              <svg className="h-4 w-4" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true">
+                                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={1.8} d="M15 7a2 2 0 012 2m4 0a6 6 0 01-7.743 5.743L11 17H9v2H7v2H4a1 1 0 01-1-1v-2.586a1 1 0 01.293-.707l5.964-5.964A6 6 0 1121 9z" />
+                              </svg>
+                            </IconButton>
+                          )}
 
                           <IconButton
                             variant={t.isActive ? 'danger' : 'neutral'}
                             onClick={() => setToggleStatusTarget(t)}
-                            title={t.isActive ? 'Khóa tài khoản' : 'Mở khóa tài khoản'}
-                            aria-label={t.isActive ? 'Khóa tài khoản' : 'Mở khóa tài khoản'}
+                            title={t.isActive ? 'Khóa nhân sự' : 'Mở khóa nhân sự'}
+                            aria-label={t.isActive ? 'Khóa nhân sự' : 'Mở khóa nhân sự'}
                           >
                             {t.isActive ? (
                               <svg className="h-4 w-4" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true">
@@ -733,7 +801,8 @@ export default function Teachers() {
                         </div>
                       </td>
                     </tr>
-                  ))}
+                    );
+                  })}
                 </tbody>
               </table>
             </div>
@@ -746,7 +815,7 @@ export default function Teachers() {
               <strong className="text-ink">
                 {(page - 1) * PAGE_SIZE + 1}–{Math.min(page * PAGE_SIZE, total)}
               </strong>{' '}
-              trong tổng số <strong className="text-ink">{total}</strong> giáo viên
+              trong tổng số <strong className="text-ink">{total}</strong> nhân sự
             </span>
 
             <div className="flex items-center gap-2">

@@ -81,7 +81,7 @@ public class MessagesController(RoxyDbContext db) : ControllerBase
 
 	private IQueryable<User> GetAllowedReceiverUsersQuery()
 	{
-		var q = db.Users.Where(u => u.IsActive && u.Id != UserId);
+		var q = db.Users.Where(u => u.IsActive && u.Id != UserId && u.Role != "Staff");
 		var userBranchId = User.GetBranchId();
 
 		return Role switch

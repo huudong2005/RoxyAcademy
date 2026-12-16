@@ -37,6 +37,7 @@ CREATE TABLE Users (
     Email              VARCHAR(150)  NULL,
     AvatarUrl          NVARCHAR(500) NULL,
     Role               VARCHAR(20)   NOT NULL,
+    Position           NVARCHAR(30)  NULL,            -- Chức vụ nhân sự: Teacher, BranchManager, Staff, CivilServant, Accountant (Parent/Student/SuperAdmin = NULL)
     BranchId           INT           NULL,            -- SuperAdmin/Parent = NULL
     ZaloId             VARCHAR(64)   NULL,            -- Zalo User ID (map tài khoản Mini App)
     PreferredLanguage  VARCHAR(5)    NOT NULL CONSTRAINT DF_Users_Lang DEFAULT 'vi',
@@ -45,7 +46,8 @@ CREATE TABLE Users (
     CreatedAt          DATETIME2(0)  NOT NULL CONSTRAINT DF_Users_CreatedAt DEFAULT SYSUTCDATETIME(),
     UpdatedAt          DATETIME2(0)  NULL,
     CONSTRAINT FK_Users_Branches FOREIGN KEY (BranchId) REFERENCES Branches(Id),
-    CONSTRAINT CK_Users_Role CHECK (Role IN ('SuperAdmin','BranchManager','Teacher','Parent','Student')),
+    CONSTRAINT CK_Users_Role CHECK (Role IN ('SuperAdmin','BranchManager','Teacher','Parent','Student','Staff')),
+    CONSTRAINT CK_Users_Position CHECK (Position IS NULL OR Position IN ('Teacher','BranchManager','Staff','CivilServant','Accountant')),
     CONSTRAINT CK_Users_Lang CHECK (PreferredLanguage IN ('vi','en')),
     CONSTRAINT CK_Users_ManagerBranch CHECK (Role <> 'BranchManager' OR BranchId IS NOT NULL),
     CONSTRAINT UQ_Users_Id_Role UNIQUE (Id, Role)      -- đích của các FK "đúng vai trò" bên dưới

@@ -15,12 +15,22 @@ namespace RoxyAcademy.Api.Controllers;
 public class UsersController(RoxyDbContext db, IPasswordHasher<AppUser> hasher) : ControllerBase
 {
     private static readonly string[] CreatableRoles = ["BranchManager", "Teacher", "Parent"];
+    private static readonly string[] AllValidPositions = ["Teacher", "BranchManager", "Staff", "CivilServant", "Accountant"];
+    private static readonly string[] AccountPositions = ["Teacher", "BranchManager"];
+
+    private static string? DeriveRoleFromPosition(string position) => position switch
+    {
+        "Teacher" => "Teacher",
+        "BranchManager" => "BranchManager",
+        "Staff" or "CivilServant" or "Accountant" => "Staff",
+        _ => null
+    };
 
     private bool IsSuperAdmin => User.GetRole() == "SuperAdmin";
 
     // Phạm vi dữ liệu được nhìn thấy:
     // - SuperAdmin: tất cả
-    // - BranchManager: giáo viên của cơ sở mình, và phụ huynh thuộc cơ sở mình hoặc có con học ở cơ sở mình
+    // - BranchManager: giáo viên & nhân sự (Staff) của cơ sở mình, và phụ huynh thuộc cơ sở mình hoặc có con học ở cơ sở mình
     private IQueryable<AppUser> VisibleUsers()
     {
         var q = db.Users.AsQueryable();
@@ -28,7 +38,7 @@ public class UsersController(RoxyDbContext db, IPasswordHasher<AppUser> hasher) 
 
         var branchId = User.GetBranchId() ?? -1;
         return q.Where(u =>
-            (u.Role == "Teacher" && u.BranchId == branchId) ||
+            ((u.Role == "Teacher" || u.Role == "Staff") && u.BranchId == branchId) ||
             (u.Role == "Parent" && (u.BranchId == branchId ||
                 db.Students.Any(s => s.ParentId == u.Id && s.BranchId == branchId))));
     }
@@ -40,15 +50,15 @@ public class UsersController(RoxyDbContext db, IPasswordHasher<AppUser> hasher) 
             db.Branches.Where(b => b.Id == u.BranchId).Select(b => b.BranchName).FirstOrDefault(),
             u.PreferredLanguage, u.IsActive,
             u.PasswordHash != null, u.ZaloId != null,
-            u.LastLoginAt, u.CreatedAt));
+            u.LastLoginAt, u.CreatedAt, u.Position));
 
     // SuperAdmin chọn cơ sở tùy ý; BranchManager luôn bị ép về cơ sở của mình
     private async Task<(int? BranchId, string? Error)> ResolveBranchAsync(string role, int? requested)
     {
         var branchId = IsSuperAdmin ? requested : User.GetBranchId();
 
-        if ((role is "Teacher" or "BranchManager") && branchId == null)
-            return (null, "Vai trò này bắt buộc chọn cơ sở.");
+        if ((role is "Teacher" or "BranchManager" or "Staff") && branchId == null)
+            return (null, "Chức vụ này bắt buộc chọn cơ sở.");
 
         if (branchId != null && !await db.Branches.AnyAsync(b => b.Id == branchId && b.IsActive))
             return (null, "Cơ sở không tồn tại hoặc đã ngừng hoạt động.");
@@ -71,7 +81,15 @@ public class UsersController(RoxyDbContext db, IPasswordHasher<AppUser> hasher) 
     {
         var q = VisibleUsers();
 
-        if (!string.IsNullOrWhiteSpace(query.Role)) q = q.Where(u => u.Role == query.Role);
+        if (query.PersonnelOnly == true)
+            q = q.Where(u => u.Role == "Teacher" || u.Role == "BranchManager" || u.Role == "Staff");
+        if (!string.IsNullOrWhiteSpace(query.Role))
+            q = q.Where(u => u.Role == query.Role.Trim());
+        if (!string.IsNullOrWhiteSpace(query.Position))
+        {
+            var pos = query.Position.Trim();
+            q = q.Where(u => u.Position == pos);
+        }
         if (query.BranchId.HasValue) q = q.Where(u => u.BranchId == query.BranchId);
         if (query.IsActive.HasValue) q = q.Where(u => u.IsActive == query.IsActive);
         if (!string.IsNullOrWhiteSpace(query.Search))
@@ -102,32 +120,66 @@ public class UsersController(RoxyDbContext db, IPasswordHasher<AppUser> hasher) 
     [HttpPost]
     public async Task<ActionResult<UserDto>> CreateUser(CreateUserRequest req)
     {
-        if (!CreatableRoles.Contains(req.Role))
-            return BadRequest(new { message = "Vai trò không hợp lệ. Chỉ tạo được BranchManager, Teacher hoặc Parent." });
+        string effectiveRole;
+        string? effectivePosition;
 
-        if (req.Role == "BranchManager" && !IsSuperAdmin)
-            return StatusCode(StatusCodes.Status403Forbidden,
-                new { message = "Chỉ SuperAdmin mới được tạo quản lý cơ sở." });
+        if (!string.IsNullOrWhiteSpace(req.Position))
+        {
+            var pos = req.Position.Trim();
+            if (!AllValidPositions.Contains(pos))
+                return BadRequest(new { message = "Chức vụ không hợp lệ. Chỉ nhận: Teacher, BranchManager, Staff, CivilServant, Accountant." });
+
+            effectivePosition = pos;
+            effectiveRole = DeriveRoleFromPosition(pos)!;
+        }
+        else
+        {
+            var requestedRole = req.Role?.Trim() ?? "";
+            if (!CreatableRoles.Contains(requestedRole))
+                return BadRequest(new { message = "Vai trò không hợp lệ. Chỉ tạo được BranchManager, Teacher, Parent hoặc truyền chức vụ (Position) hợp lệ." });
+
+            effectiveRole = requestedRole;
+            effectivePosition = effectiveRole is "Teacher" or "BranchManager" ? effectiveRole : null;
+        }
+
+        if (!IsSuperAdmin)
+        {
+            if (effectiveRole == "BranchManager")
+                return StatusCode(StatusCodes.Status403Forbidden,
+                    new { message = "Chỉ SuperAdmin mới được tạo quản lý cơ sở." });
+
+            if (effectiveRole is "Teacher" or "Staff")
+            {
+                var currentBranchId = User.GetBranchId();
+                if (!currentBranchId.HasValue || (req.BranchId.HasValue && req.BranchId.Value != currentBranchId.Value))
+                    return StatusCode(StatusCodes.Status403Forbidden,
+                        new { message = "Bạn chỉ có quyền tạo nhân sự thuộc cơ sở của mình." });
+            }
+        }
 
         var phone = req.PhoneNumber.Trim();
         if (await db.Users.AnyAsync(u => u.PhoneNumber == phone))
             return Conflict(new { message = "Số điện thoại này đã được đăng ký." });
 
-        var (branchId, error) = await ResolveBranchAsync(req.Role, req.BranchId);
+        var (branchId, error) = await ResolveBranchAsync(effectiveRole, req.BranchId);
         if (error != null) return BadRequest(new { message = error });
+
+        if (effectiveRole != "Staff" && !string.IsNullOrEmpty(req.Password) && req.Password.Length < 8)
+            return BadRequest(new { message = "Mật khẩu phải từ 8 ký tự." });
 
         var user = new AppUser
         {
             PhoneNumber = phone,
             FullName = req.FullName.Trim(),
             Email = string.IsNullOrWhiteSpace(req.Email) ? null : req.Email.Trim(),
-            Role = req.Role,
+            Role = effectiveRole,
+            Position = effectivePosition,
             BranchId = branchId,
             PreferredLanguage = req.PreferredLanguage,
             IsActive = true,
             CreatedAt = DateTime.UtcNow
         };
-        if (!string.IsNullOrEmpty(req.Password))
+        if (effectiveRole != "Staff" && !string.IsNullOrEmpty(req.Password))
             user.PasswordHash = hasher.HashPassword(user, req.Password);
 
         db.Users.Add(user);
@@ -140,11 +192,71 @@ public class UsersController(RoxyDbContext db, IPasswordHasher<AppUser> hasher) 
     [HttpPut("{id}")]
     public async Task<IActionResult> UpdateUser(int id, UpdateUserRequest req)
     {
-        var user = await VisibleUsers().FirstOrDefaultAsync(u => u.Id == id);
+        var user = await db.Users.FirstOrDefaultAsync(u => u.Id == id);
         if (user == null) return NotFound(new { message = "Không tìm thấy người dùng này." });
+
+        if (!IsSuperAdmin)
+        {
+            if (user.Role == "BranchManager")
+                return StatusCode(StatusCodes.Status403Forbidden,
+                    new { message = "Bạn không có quyền chỉnh sửa tài khoản Quản lý cơ sở." });
+
+            if (user.Role is "Teacher" or "Staff")
+            {
+                var currentBranchId = User.GetBranchId();
+                if (!currentBranchId.HasValue || user.BranchId != currentBranchId.Value)
+                    return StatusCode(StatusCodes.Status403Forbidden,
+                        new { message = "Bạn không có quyền chỉnh sửa nhân sự của cơ sở khác." });
+
+                if (req.BranchId.HasValue && req.BranchId.Value != currentBranchId.Value)
+                    return StatusCode(StatusCodes.Status403Forbidden,
+                        new { message = "Quản lý cơ sở không được chuyển nhân sự sang cơ sở khác." });
+            }
+            else if (!await VisibleUsers().AnyAsync(u => u.Id == id))
+            {
+                return NotFound(new { message = "Không tìm thấy người dùng này." });
+            }
+        }
 
         if (id == User.GetUserId() && !req.IsActive)
             return BadRequest(new { message = "Không thể tự khóa tài khoản của mình." });
+
+        var targetRole = user.Role;
+        var targetPosition = user.Position;
+        if (!string.IsNullOrWhiteSpace(req.Position))
+        {
+            var requestedPos = req.Position.Trim();
+            if (!AllValidPositions.Contains(requestedPos))
+                return BadRequest(new { message = "Chức vụ không hợp lệ. Chỉ nhận: Teacher, BranchManager, Staff, CivilServant, Accountant." });
+
+            if (!IsSuperAdmin && requestedPos == "BranchManager")
+                return StatusCode(StatusCodes.Status403Forbidden,
+                    new { message = "Chỉ SuperAdmin mới được phân quyền Quản lý cơ sở." });
+
+            if (user.Role is not ("Teacher" or "BranchManager" or "Staff"))
+                return BadRequest(new { message = "Không thể gán chức vụ nhân sự cho tài khoản này." });
+
+            var currentHasAccount = user.Role is "Teacher" or "BranchManager";
+            var targetHasAccount = AccountPositions.Contains(requestedPos);
+            if (currentHasAccount != targetHasAccount)
+                return BadRequest(new
+                {
+                    message = "Không thể chuyển đổi chức vụ giữa nhóm có tài khoản (Giáo viên, Quản lý cơ sở) và nhóm không có tài khoản (Nhân viên, Công chức, Kế toán)."
+                });
+
+            var derivedRole = DeriveRoleFromPosition(requestedPos)!;
+            if (user.Role == "Teacher" && derivedRole == "BranchManager")
+            {
+                if (await db.Classes.AnyAsync(c => c.TeacherId == id) ||
+                    await db.Schedules.AnyAsync(s => s.SubstituteTeacherId == id))
+                {
+                    return Conflict(new { message = "Giáo viên đang gắn với lớp học hoặc lịch giảng dạy, không thể đổi sang chức vụ Quản lý cơ sở." });
+                }
+            }
+
+            targetRole = derivedRole;
+            targetPosition = requestedPos;
+        }
 
         var phone = req.PhoneNumber.Trim();
         if (await db.Users.AnyAsync(u => u.PhoneNumber == phone && u.Id != id))
@@ -152,13 +264,13 @@ public class UsersController(RoxyDbContext db, IPasswordHasher<AppUser> hasher) 
 
         if (IsSuperAdmin)
         {
-            if (user.Role == "SuperAdmin")
+            if (targetRole == "SuperAdmin")
             {
                 user.BranchId = null;
             }
             else
             {
-                var (branchId, error) = await ResolveBranchAsync(user.Role, req.BranchId);
+                var (branchId, error) = await ResolveBranchAsync(targetRole, req.BranchId);
                 if (error != null) return BadRequest(new { message = error });
 
                 if (branchId != user.BranchId)
@@ -177,7 +289,7 @@ public class UsersController(RoxyDbContext db, IPasswordHasher<AppUser> hasher) 
                 user.BranchId = branchId;
             }
         }
-        // BranchManager: bỏ qua req.BranchId, không được chuyển người sang cơ sở khác
+        // BranchManager: giữ nguyên chi nhánh hiện tại của user
 
         var isDeactivating = !req.IsActive && user.IsActive;
         if (isDeactivating)
@@ -186,6 +298,10 @@ public class UsersController(RoxyDbContext db, IPasswordHasher<AppUser> hasher) 
             if (blocker != null) return Conflict(new { message = blocker });
         }
 
+        user.Role = targetRole;
+        user.Position = targetPosition;
+        if (targetRole == "Staff")
+            user.PasswordHash = null;
         user.PhoneNumber = phone;
         user.FullName = req.FullName.Trim();
         user.Email = string.IsNullOrWhiteSpace(req.Email) ? null : req.Email.Trim();
@@ -283,6 +399,9 @@ public class UsersController(RoxyDbContext db, IPasswordHasher<AppUser> hasher) 
     {
         var user = await VisibleUsers().FirstOrDefaultAsync(u => u.Id == id);
         if (user == null) return NotFound(new { message = "Không tìm thấy người dùng này." });
+
+        if (user.Role == "Staff")
+            return BadRequest(new { message = "Chức vụ này không có tài khoản đăng nhập hệ thống nên không thể đặt lại mật khẩu." });
 
         user.PasswordHash = hasher.HashPassword(user, req.NewPassword);
         user.UpdatedAt = DateTime.UtcNow;

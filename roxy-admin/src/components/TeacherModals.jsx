@@ -2,6 +2,14 @@ import { useState, useEffect } from 'react';
 import axiosClient from '../api/axiosClient';
 import { formatDate, formatDateTime } from '../utils/formatters';
 import { PrimaryButton, SecondaryButton, InputPill, CustomSelect, Badge } from './ui';
+import {
+  POSITION_OPTIONS,
+  ACCOUNT_POSITIONS,
+  NON_ACCOUNT_POSITIONS,
+  resolveUserPosition,
+  getPositionMeta,
+  isAccountPosition,
+} from '../utils/personnelPositions';
 
 /**
  * Helper trích xuất thông báo lỗi dễ hiểu từ response của ASP.NET Core API.
@@ -20,10 +28,10 @@ function extractApiError(err, fallback) {
 }
 
 /**
- * Modal Thêm mới / Chỉnh sửa thông tin Giáo viên.
+ * Modal Thêm mới / Chỉnh sửa thông tin Nhân sự.
  * - Mobile: Bottom sheet; Desktop: Centered modal.
- * - Chỉ tạo tài khoản vai trò Teacher.
- * - BranchManager bị khóa cứng chi nhánh của mình.
+ * - Hỗ trợ 5 chức vụ: Teacher, BranchManager, Staff, CivilServant, Accountant.
+ * - BranchManager không thấy lựa chọn Admin chi nhánh và bị khóa cứng chi nhánh của mình.
  */
 export function CreateEditTeacherModal({
   teacher,
@@ -34,7 +42,10 @@ export function CreateEditTeacherModal({
   onSuccess,
 }) {
   const isEdit = Boolean(teacher);
+  const initialPosition = isEdit ? resolveUserPosition(teacher) : 'Teacher';
+  const initialHasAccount = isEdit ? isAccountPosition(initialPosition) : null;
 
+  const [position, setPosition] = useState(initialPosition);
   const [fullName, setFullName] = useState(teacher?.fullName || '');
   const [phoneNumber, setPhoneNumber] = useState(teacher?.phoneNumber || '');
   const [email, setEmail] = useState(teacher?.email || '');
@@ -53,6 +64,19 @@ export function CreateEditTeacherModal({
   const [fieldErrors, setFieldErrors] = useState({});
   const [submitError, setSubmitError] = useState('');
   const [isSubmitting, setIsSubmitting] = useState(false);
+
+  const selectedHasAccount = isAccountPosition(position);
+
+  const availablePositionOptions = POSITION_OPTIONS.filter((opt) => {
+    if (!isSuperAdmin && opt.value === 'BranchManager') return false;
+    if (isEdit) {
+      if (initialHasAccount) {
+        return ACCOUNT_POSITIONS.includes(opt.value);
+      }
+      return NON_ACCOUNT_POSITIONS.includes(opt.value);
+    }
+    return true;
+  });
 
   const activeBranches = branches.filter(
     (b) => b.isActive || String(b.id) === String(branchId)
@@ -74,8 +98,12 @@ export function CreateEditTeacherModal({
     const trimmedPhone = phoneNumber.trim();
     const trimmedEmail = email.trim();
 
+    if (!position) {
+      errors.position = 'Vui lòng chọn chức vụ.';
+    }
+
     if (!trimmedName) {
-      errors.fullName = 'Vui lòng nhập họ và tên giáo viên.';
+      errors.fullName = 'Vui lòng nhập họ và tên nhân sự.';
     } else if (trimmedName.length > 150) {
       errors.fullName = 'Họ tên tối đa 150 ký tự.';
     }
@@ -99,7 +127,7 @@ export function CreateEditTeacherModal({
       errors.branchId = 'Vui lòng chọn chi nhánh công tác.';
     }
 
-    if (!isEdit && password) {
+    if (!isEdit && selectedHasAccount && password) {
       if (password.length < 8 || password.length > 100) {
         errors.password = 'Mật khẩu phải từ 8 đến 100 ký tự.';
       }
@@ -128,30 +156,31 @@ export function CreateEditTeacherModal({
           phoneNumber: trimmedPhone,
           fullName: trimmedName,
           email: trimmedEmail || null,
+          position,
           branchId: effectiveBranchId,
           preferredLanguage,
           isActive,
         });
-        onSuccess('Cập nhật thông tin giáo viên thành công.');
+        onSuccess('Cập nhật thông tin nhân sự thành công.');
       } else {
         const payload = {
           phoneNumber: trimmedPhone,
           fullName: trimmedName,
           email: trimmedEmail || null,
-          role: 'Teacher',
+          position,
           branchId: effectiveBranchId,
           preferredLanguage,
         };
-        if (password) {
+        if (selectedHasAccount && password) {
           payload.password = password;
         }
         await axiosClient.post('/Users', payload);
-        onSuccess('Thêm giáo viên mới thành công.');
+        onSuccess('Thêm nhân sự mới thành công.');
       }
     } catch (err) {
-      console.error('Lỗi lưu thông tin giáo viên:', err);
+      console.error('Lỗi lưu thông tin nhân sự:', err);
       setSubmitError(
-        extractApiError(err, 'Không thể lưu thông tin giáo viên. Vui lòng thử lại.')
+        extractApiError(err, 'Không thể lưu thông tin nhân sự. Vui lòng thử lại.')
       );
     } finally {
       setIsSubmitting(false);
@@ -178,7 +207,7 @@ export function CreateEditTeacherModal({
 
         <div className="flex items-center justify-between px-5 sm:px-6 py-4 border-b border-line/60 sticky top-0 bg-surface z-10">
           <h2 id="teacher-modal-title" className="text-lg font-bold text-ink">
-            {isEdit ? 'Chỉnh sửa thông tin giáo viên' : 'Thêm giáo viên mới'}
+            {isEdit ? 'Chỉnh sửa thông tin nhân sự' : 'Thêm nhân sự mới'}
           </h2>
           <button
             type="button"
@@ -198,6 +227,49 @@ export function CreateEditTeacherModal({
               <span className="leading-relaxed">{submitError}</span>
             </div>
           )}
+
+          {/* Chức vụ (đặt ở đầu form) */}
+          <div>
+            <label
+              htmlFor="personnel-position"
+              className="block text-sm font-semibold text-ink mb-1.5"
+            >
+              Chức vụ <span className="text-rose-600">*</span>
+            </label>
+            <CustomSelect
+              id="personnel-position"
+              value={position}
+              onChange={(v) => {
+                setPosition(v);
+                if (!isAccountPosition(v)) {
+                  setPassword('');
+                  setFieldErrors((p) => ({ ...p, password: '', position: '' }));
+                } else if (fieldErrors.position) {
+                  setFieldErrors((p) => ({ ...p, position: '' }));
+                }
+              }}
+              disabled={isSubmitting || (isEdit && availablePositionOptions.length <= 1)}
+              options={availablePositionOptions.map((opt) => ({
+                value: opt.value,
+                label: opt.label,
+              }))}
+            />
+            {!selectedHasAccount && (
+              <p className="mt-1.5 text-xs text-ink-secondary bg-surface-subtle border border-line/80 rounded-xl px-3 py-2">
+                ℹ️ Chức vụ này không có tài khoản đăng nhập hệ thống.
+              </p>
+            )}
+            {isEdit && (
+              <p className="mt-1 text-[11px] text-ink-muted">
+                {initialHasAccount
+                  ? 'Không thể chuyển chức vụ có tài khoản đăng nhập sang nhóm không có tài khoản.'
+                  : 'Có thể chuyển đổi qua lại giữa Nhân viên, Công chức viên chức và Kế toán.'}
+              </p>
+            )}
+            {fieldErrors.position && (
+              <p className="mt-1 text-xs text-rose-600">{fieldErrors.position}</p>
+            )}
+          </div>
 
           {/* Họ và tên */}
           <div>
@@ -277,7 +349,7 @@ export function CreateEditTeacherModal({
                   setEmail(e.target.value);
                   if (fieldErrors.email) setFieldErrors((p) => ({ ...p, email: '' }));
                 }}
-                placeholder="giaovien@roxy.edu.vn"
+                placeholder="nhansu@roxy.edu.vn"
                 maxLength={150}
                 disabled={isSubmitting}
                 className={
@@ -349,8 +421,8 @@ export function CreateEditTeacherModal({
             </div>
           </div>
 
-          {/* Mật khẩu khi tạo mới */}
-          {!isEdit && (
+          {/* Mật khẩu khi tạo mới (chỉ cho chức vụ có tài khoản đăng nhập) */}
+          {!isEdit && selectedHasAccount && (
             <div>
               <label
                 htmlFor="teacher-password"
@@ -400,12 +472,16 @@ export function CreateEditTeacherModal({
               <label className="flex items-center justify-between gap-3 p-3.5 rounded-card border border-line bg-surface-subtle cursor-pointer">
                 <div>
                   <p className="text-sm font-semibold text-ink">
-                    Trạng thái tài khoản
+                    Trạng thái hoạt động
                   </p>
                   <p className="text-xs text-ink-secondary">
                     {isActive
-                      ? 'Giáo viên đang hoạt động và có thể đăng nhập hệ thống.'
-                      : 'Tài khoản đang bị khóa, không thể đăng nhập.'}
+                      ? selectedHasAccount
+                        ? 'Nhân sự đang hoạt động và có thể đăng nhập hệ thống.'
+                        : 'Hồ sơ nhân sự đang hoạt động.'
+                      : selectedHasAccount
+                        ? 'Tài khoản đang bị khóa, không thể đăng nhập.'
+                        : 'Hồ sơ nhân sự đang bị tạm khóa.'}
                   </p>
                 </div>
                 <input
@@ -438,7 +514,7 @@ export function CreateEditTeacherModal({
                   <span>Đang lưu...</span>
                 </>
               ) : (
-                <span>{isEdit ? 'Lưu thay đổi' : 'Tạo tài khoản giáo viên'}</span>
+                <span>{isEdit ? 'Lưu thay đổi' : 'Thêm nhân sự'}</span>
               )}
             </PrimaryButton>
           </div>
@@ -489,7 +565,7 @@ export function ResetTeacherPasswordModal({ teacher, onClose, onSuccess }) {
       await axiosClient.post(`/Users/${teacher.id}/reset-password`, {
         newPassword,
       });
-      onSuccess(`Đã đặt lại mật khẩu cho giáo viên ${teacher.fullName}.`);
+      onSuccess(`Đã đặt lại mật khẩu cho nhân sự ${teacher.fullName}.`);
     } catch (err) {
       console.error('Lỗi đặt lại mật khẩu:', err);
       setError(
@@ -530,7 +606,7 @@ export function ResetTeacherPasswordModal({ teacher, onClose, onSuccess }) {
         </div>
 
         <p className="text-sm text-ink-secondary">
-          Cấp mật khẩu đăng nhập mới cho giáo viên{' '}
+          Cấp mật khẩu đăng nhập mới cho nhân sự{' '}
           <span className="font-semibold text-ink">{teacher.fullName}</span> (
           <span className="font-mono text-ink">{teacher.phoneNumber}</span>).
         </p>
@@ -636,26 +712,27 @@ export function ToggleTeacherStatusModal({ teacher, onClose, onSuccess }) {
     try {
       if (isLocking) {
         await axiosClient.delete(`/Users/${teacher.id}`);
-        onSuccess(`Đã khóa tài khoản giáo viên ${teacher.fullName}.`);
+        onSuccess(`Đã khóa nhân sự ${teacher.fullName}.`);
       } else {
         await axiosClient.put(`/Users/${teacher.id}`, {
           phoneNumber: teacher.phoneNumber,
           fullName: teacher.fullName,
           email: teacher.email || null,
+          position: resolveUserPosition(teacher),
           branchId: teacher.branchId,
           preferredLanguage: teacher.preferredLanguage || 'vi',
           isActive: true,
         });
-        onSuccess(`Đã mở khóa tài khoản giáo viên ${teacher.fullName}.`);
+        onSuccess(`Đã mở khóa nhân sự ${teacher.fullName}.`);
       }
     } catch (err) {
-      console.error('Lỗi cập nhật trạng thái giáo viên:', err);
+      console.error('Lỗi cập nhật trạng thái nhân sự:', err);
       setError(
         extractApiError(
           err,
           isLocking
-            ? 'Không thể khóa tài khoản giáo viên này.'
-            : 'Không thể mở khóa tài khoản giáo viên này.'
+            ? 'Không thể khóa nhân sự này.'
+            : 'Không thể mở khóa nhân sự này.'
         )
       );
     } finally {
@@ -687,19 +764,19 @@ export function ToggleTeacherStatusModal({ teacher, onClose, onSuccess }) {
           <div className="flex-1">
             <h3 className="text-base font-bold text-ink">
               {isLocking
-                ? 'Khóa tài khoản giáo viên?'
-                : 'Mở khóa tài khoản giáo viên?'}
+                ? 'Khóa nhân sự?'
+                : 'Mở khóa nhân sự?'}
             </h3>
             <p className="mt-1 text-sm text-ink-secondary leading-relaxed">
               {isLocking ? (
                 <>
-                  Giáo viên{' '}
+                  Nhân sự{' '}
                   <span className="font-semibold text-ink">{teacher.fullName}</span>{' '}
-                  sẽ không thể đăng nhập vào hệ thống sau khi bị khóa.
+                  sẽ bị tạm khóa{isAccountPosition(resolveUserPosition(teacher)) ? ' và không thể đăng nhập vào hệ thống' : ''}.
                 </>
               ) : (
                 <>
-                  Khôi phục quyền đăng nhập và hoạt động cho giáo viên{' '}
+                  Khôi phục trạng thái hoạt động cho nhân sự{' '}
                   <span className="font-semibold text-ink">{teacher.fullName}</span>.
                 </>
               )}
@@ -765,6 +842,11 @@ export function TeacherDetailDrawer({
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
 
+  const detailPosition = resolveUserPosition(detail);
+  const detailPositionMeta = getPositionMeta(detailPosition);
+  const detailHasAccount = isAccountPosition(detailPosition);
+  const isTeacherPosition = detailPosition === 'Teacher';
+
   useEffect(() => {
     const handleKeyDown = (e) => {
       if (e.key === 'Escape') onClose();
@@ -775,30 +857,36 @@ export function TeacherDetailDrawer({
 
   useEffect(() => {
     let ignore = false;
+    const isInitialTeacher = resolveUserPosition(teacher) === 'Teacher';
     const loadDetail = async () => {
       setLoading(true);
       setError('');
       try {
-        const [userRes, classesRes, schedulesRes] = await Promise.allSettled([
-          axiosClient.get(`/Users/${teacher.id}`),
-          axiosClient.get('/Classes'),
-          axiosClient.get('/Schedules', { params: { teacherId: teacher.id } }),
-        ]);
+        const requests = [axiosClient.get(`/Users/${teacher.id}`)];
+        if (isInitialTeacher) {
+          requests.push(
+            axiosClient.get('/Classes'),
+            axiosClient.get('/Schedules', { params: { teacherId: teacher.id } })
+          );
+        }
 
+        const results = await Promise.allSettled(requests);
         if (ignore) return;
 
-        if (userRes.status === 'fulfilled' && userRes.value?.data) {
+        const [userRes, classesRes, schedulesRes] = results;
+
+        if (userRes?.status === 'fulfilled' && userRes.value?.data) {
           setDetail(userRes.value.data);
         }
 
-        if (classesRes.status === 'fulfilled') {
+        if (classesRes?.status === 'fulfilled') {
           const allClasses = Array.isArray(classesRes.value?.data)
             ? classesRes.value.data
             : [];
           setClasses(allClasses.filter((c) => c.teacherId === teacher.id));
         }
 
-        if (schedulesRes.status === 'fulfilled') {
+        if (schedulesRes?.status === 'fulfilled') {
           const rawSchedules = Array.isArray(schedulesRes.value?.data)
             ? schedulesRes.value.data
             : [];
@@ -811,16 +899,16 @@ export function TeacherDetailDrawer({
         }
 
         if (
-          userRes.status === 'rejected' &&
-          classesRes.status === 'rejected' &&
-          schedulesRes.status === 'rejected'
+          userRes?.status === 'rejected' &&
+          (!classesRes || classesRes.status === 'rejected') &&
+          (!schedulesRes || schedulesRes.status === 'rejected')
         ) {
-          setError('Không thể tải chi tiết giáo viên. Vui lòng thử lại.');
+          setError('Không thể tải chi tiết nhân sự. Vui lòng thử lại.');
         }
       } catch (err) {
         if (!ignore) {
-          console.error('Lỗi tải chi tiết giáo viên:', err);
-          setError('Không thể tải chi tiết giáo viên.');
+          console.error('Lỗi tải chi tiết nhân sự:', err);
+          setError('Không thể tải chi tiết nhân sự.');
         }
       } finally {
         if (!ignore) setLoading(false);
@@ -831,7 +919,7 @@ export function TeacherDetailDrawer({
     return () => {
       ignore = true;
     };
-  }, [teacher.id]);
+  }, [teacher]);
 
   const classStatusBadge = (status) => {
     switch (status) {
@@ -885,8 +973,9 @@ export function TeacherDetailDrawer({
             >
               {detail.fullName}
             </h2>
-            <p className="text-xs text-ink-secondary mt-0.5">
-              Hồ sơ giáo viên • {detail.branchName || 'Chưa gán chi nhánh'}
+            <p className="text-xs text-ink-secondary mt-0.5 flex items-center gap-1.5 flex-wrap">
+              <Badge variant={detailPositionMeta.badgeVariant}>{detailPositionMeta.label}</Badge>
+              <span>• {detail.branchName || 'Chưa gán chi nhánh'}</span>
             </p>
           </div>
           <button
@@ -960,15 +1049,21 @@ export function TeacherDetailDrawer({
                 </dd>
               </div>
               <div>
-                <dt className="text-xs text-ink-muted">Mật khẩu &amp; Zalo</dt>
+                <dt className="text-xs text-ink-muted">Tài khoản đăng nhập</dt>
                 <dd className="mt-0.5 flex flex-wrap gap-1.5">
-                  {detail.hasPassword ? (
-                    <Badge variant="blue">Đã đặt mật khẩu</Badge>
+                  {detailHasAccount ? (
+                    <>
+                      {detail.hasPassword ? (
+                        <Badge variant="blue">Đã đặt mật khẩu</Badge>
+                      ) : (
+                        <Badge variant="amber">Chưa có mật khẩu</Badge>
+                      )}
+                      {detail.hasZalo && (
+                        <Badge variant="gold">Đã liên kết Zalo</Badge>
+                      )}
+                    </>
                   ) : (
-                    <Badge variant="amber">Chưa có mật khẩu</Badge>
-                  )}
-                  {detail.hasZalo && (
-                    <Badge variant="gold">Đã liên kết Zalo</Badge>
+                    <Badge variant="neutral">Không có tài khoản</Badge>
                   )}
                 </dd>
               </div>
@@ -978,16 +1073,20 @@ export function TeacherDetailDrawer({
                   {formatDate(detail.createdAt)}
                 </dd>
               </div>
-              <div>
-                <dt className="text-xs text-ink-muted">Đăng nhập gần nhất</dt>
-                <dd className="text-ink-secondary mt-0.5 tabular-nums">
-                  {detail.lastLoginAt ? formatDateTime(detail.lastLoginAt) : 'Chưa đăng nhập'}
-                </dd>
-              </div>
+              {detailHasAccount && (
+                <div>
+                  <dt className="text-xs text-ink-muted">Đăng nhập gần nhất</dt>
+                  <dd className="text-ink-secondary mt-0.5 tabular-nums">
+                    {detail.lastLoginAt ? formatDateTime(detail.lastLoginAt) : 'Chưa đăng nhập'}
+                  </dd>
+                </div>
+              )}
             </dl>
           </section>
 
-          {/* Lớp đang dạy */}
+          {/* Lớp đang dạy & Lịch dạy (chỉ hiển thị cho Giáo viên) */}
+          {isTeacherPosition && (
+          <>
           <section className="space-y-3">
             <div className="flex items-center justify-between">
               <h3 className="text-sm font-bold text-ink">
@@ -1086,6 +1185,8 @@ export function TeacherDetailDrawer({
               </div>
             )}
           </section>
+          </>
+          )}
         </div>
 
         {/* Footer Actions */}
@@ -1097,13 +1198,15 @@ export function TeacherDetailDrawer({
           >
             Sửa thông tin
           </SecondaryButton>
-          <PrimaryButton
-            type="button"
-            onClick={() => onResetPassword(detail)}
-            className="px-4 py-2 text-xs"
-          >
-            Đặt lại mật khẩu
-          </PrimaryButton>
+          {detailHasAccount && (
+            <PrimaryButton
+              type="button"
+              onClick={() => onResetPassword(detail)}
+              className="px-4 py-2 text-xs"
+            >
+              Đặt lại mật khẩu
+            </PrimaryButton>
+          )}
           <button
             type="button"
             onClick={() => onToggleStatus(detail)}
@@ -1113,7 +1216,7 @@ export function TeacherDetailDrawer({
                 : 'text-emerald-700 bg-emerald-50 border-emerald-200 hover:bg-emerald-100'
             }`}
           >
-            {detail.isActive ? 'Khóa tài khoản' : 'Mở khóa'}
+            {detail.isActive ? 'Khóa nhân sự' : 'Mở khóa'}
           </button>
         </div>
       </aside>

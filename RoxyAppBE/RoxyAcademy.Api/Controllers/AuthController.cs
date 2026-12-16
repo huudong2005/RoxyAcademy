@@ -35,8 +35,12 @@ public class AuthController(
         // Một thông báo chung cho mọi trường hợp sai, không tiết lộ số điện thoại có tồn tại hay không
         var fail = Unauthorized(new { message = "Sai số điện thoại hoặc mật khẩu." });
 
-        if (user is null || !user.IsActive || user.Role == "Student" || string.IsNullOrEmpty(user.PasswordHash))
+        if (user is null || !user.IsActive || user.Role == "Student")
             return fail;
+
+        if (user.Role == "Staff" || string.IsNullOrEmpty(user.PasswordHash))
+            return StatusCode(StatusCodes.Status403Forbidden,
+                new { message = "Chức vụ này không có tài khoản đăng nhập hệ thống." });
 
         var result = hasher.VerifyHashedPassword(user, user.PasswordHash, req.Password);
         if (result == PasswordVerificationResult.Failed)

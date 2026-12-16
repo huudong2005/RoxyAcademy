@@ -19,6 +19,8 @@ public partial class User
 
     public string Role { get; set; } = null!;
 
+    public string? Position { get; set; }
+
     public int? BranchId { get; set; }
 
     public string? ZaloId { get; set; }
