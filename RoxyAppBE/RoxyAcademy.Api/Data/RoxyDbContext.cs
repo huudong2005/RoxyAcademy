@@ -46,6 +46,8 @@ public partial class RoxyDbContext : DbContext
 
     public virtual DbSet<Schedule> Schedules { get; set; }
 
+    public virtual DbSet<StaffDailyAttendance> StaffDailyAttendances { get; set; }
+
     public virtual DbSet<Student> Students { get; set; }
 
     public virtual DbSet<StudentClass> StudentClasses { get; set; }
@@ -778,6 +780,35 @@ public partial class RoxyDbContext : DbContext
                 .HasForeignKey(d => d.BranchId)
                 .OnDelete(DeleteBehavior.ClientSetNull)
                 .HasConstraintName("FK_CourseRegistrationRequests_Branches");
+        });
+
+        modelBuilder.Entity<StaffDailyAttendance>(entity =>
+        {
+            entity.ToTable("StaffDailyAttendances");
+
+            entity.HasIndex(e => new { e.UserId, e.WorkDate }, "UQ_StaffDailyAttendances_User_Date")
+                .IsUnique();
+
+            entity.HasIndex(e => new { e.WorkDate, e.UserId }, "IX_StaffDailyAttendances_WorkDate_UserId");
+
+            entity.Property(e => e.Status).HasMaxLength(30);
+            entity.Property(e => e.Note).HasMaxLength(500);
+            entity.Property(e => e.CreatedAt)
+                .HasPrecision(0)
+                .HasDefaultValueSql("(sysutcdatetime())");
+            entity.Property(e => e.UpdatedAt)
+                .HasPrecision(0)
+                .HasDefaultValueSql("(sysutcdatetime())");
+
+            entity.HasOne(d => d.User).WithMany(p => p.StaffDailyAttendanceUsers)
+                .HasForeignKey(d => d.UserId)
+                .OnDelete(DeleteBehavior.Restrict)
+                .HasConstraintName("FK_StaffDailyAttendances_User");
+
+            entity.HasOne(d => d.MarkedByUser).WithMany(p => p.StaffDailyAttendanceMarkedBys)
+                .HasForeignKey(d => d.MarkedBy)
+                .OnDelete(DeleteBehavior.Restrict)
+                .HasConstraintName("FK_StaffDailyAttendances_MarkedBy");
         });
 
         modelBuilder.Entity<VwTuitionSummary>(entity =>

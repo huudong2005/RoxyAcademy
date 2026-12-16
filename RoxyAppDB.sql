@@ -543,3 +543,21 @@ CREATE TABLE CourseRegistrationRequests (
 CREATE INDEX IX_CourseRegistrationRequests_Branch_Created ON CourseRegistrationRequests(BranchId, CreatedAt DESC);
 CREATE INDEX IX_CourseRegistrationRequests_ParentUserId ON CourseRegistrationRequests(ParentUserId);
 GO
+
+-- Chấm ngày công cho nhân sự không giảng dạy (Staff, CivilServant, Accountant) và Admin chi nhánh (BranchManager)
+CREATE TABLE StaffDailyAttendances (
+    Id        INT IDENTITY(1,1) CONSTRAINT PK_StaffDailyAttendances PRIMARY KEY,
+    UserId    INT            NOT NULL,
+    WorkDate  DATE           NOT NULL,
+    Status    NVARCHAR(30)   NOT NULL,
+    Note      NVARCHAR(500)  NULL,
+    MarkedBy  INT            NOT NULL,
+    CreatedAt DATETIME2(0)   NOT NULL CONSTRAINT DF_StaffDailyAttendances_CreatedAt DEFAULT SYSUTCDATETIME(),
+    UpdatedAt DATETIME2(0)   NOT NULL CONSTRAINT DF_StaffDailyAttendances_UpdatedAt DEFAULT SYSUTCDATETIME(),
+    CONSTRAINT FK_StaffDailyAttendances_User      FOREIGN KEY (UserId)   REFERENCES Users(Id),
+    CONSTRAINT FK_StaffDailyAttendances_MarkedBy  FOREIGN KEY (MarkedBy) REFERENCES Users(Id),
+    CONSTRAINT UQ_StaffDailyAttendances_User_Date UNIQUE (UserId, WorkDate),
+    CONSTRAINT CK_StaffDailyAttendances_Status    CHECK (Status IN ('Present','ExcusedAbsent','UnexcusedAbsent'))
+);
+CREATE INDEX IX_StaffDailyAttendances_WorkDate_UserId ON StaffDailyAttendances(WorkDate, UserId);
+GO

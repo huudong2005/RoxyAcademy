@@ -82,4 +82,8 @@ public partial class User
     public virtual ICollection<TeacherAttendance> TeacherAttendanceSubstitutes { get; set; } = new List<TeacherAttendance>();
 
     public virtual ICollection<TeacherAttendance> TeacherAttendanceMarkedBys { get; set; } = new List<TeacherAttendance>();
+
+    public virtual ICollection<StaffDailyAttendance> StaffDailyAttendanceUsers { get; set; } = new List<StaffDailyAttendance>();
+
+    public virtual ICollection<StaffDailyAttendance> StaffDailyAttendanceMarkedBys { get; set; } = new List<StaffDailyAttendance>();
 }
