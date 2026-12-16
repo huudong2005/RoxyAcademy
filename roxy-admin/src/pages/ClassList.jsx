@@ -25,6 +25,97 @@ const SCHEDULE_DAY_OPTIONS = [
   { value: 7, label: 'CN' },
 ];
 
+const DEFAULT_WEEKDAY_SHIFTS = [
+  { code: 'Ca1', start: '17:00', end: '18:30' },
+  { code: 'Ca2', start: '18:30', end: '20:00' },
+];
+
+const DEFAULT_WEEKEND_SHIFTS = [
+  { code: 'Ca1', start: '09:00', end: '10:30' },
+  { code: 'Ca2', start: '10:30', end: '12:00' },
+  { code: 'Ca3', start: '14:00', end: '15:30' },
+  { code: 'Ca4', start: '15:30', end: '17:00' },
+];
+
+function parseScheduleDays(scheduleDaysStr) {
+  if (!scheduleDaysStr) return [];
+  return String(scheduleDaysStr)
+    .split(',')
+    .map((d) => Number(d.trim()))
+    .filter((d) => Number.isInteger(d) && d >= 1 && d <= 7)
+    .sort((a, b) => a - b);
+}
+
+function formatShiftCode(code) {
+  if (!code) return '';
+  const match = String(code).match(/^Ca(\d+)$/i);
+  return match ? `Ca ${match[1]}` : String(code);
+}
+
+function formatShiftTimeShort(t) {
+  return t ? String(t).slice(0, 5) : '';
+}
+
+function formatShiftWithTime(code, shiftsList) {
+  if (!code) return '';
+  const found = shiftsList.find((s) => s.code === code);
+  const label = formatShiftCode(code);
+  if (found && found.start && found.end) {
+    return `${label} (${formatShiftTimeShort(found.start)}-${formatShiftTimeShort(found.end)})`;
+  }
+  return label;
+}
+
+function formatScheduleDaysText(scheduleDaysStr) {
+  const days = parseScheduleDays(scheduleDaysStr);
+  if (days.length === 0) return '';
+  const labelMap = new Map(SCHEDULE_DAY_OPTIONS.map((o) => [o.value, o.label]));
+  return days.map((d) => labelMap.get(d) || `T${d}`).join(', ');
+}
+
+function getClassShiftSummaryLines(cls, weekdayShifts, weekendShifts) {
+  if (!cls) return [];
+  const days = parseScheduleDays(cls.scheduleDays);
+  const hasWeekday = days.some((d) => d >= 1 && d <= 5);
+  const hasWeekend = days.some((d) => d === 6 || d === 7);
+  const lines = [];
+
+  if (hasWeekday && hasWeekend) {
+    if (cls.scheduleShift) {
+      lines.push(`Ngày thường: ${formatShiftWithTime(cls.scheduleShift, weekdayShifts)}`);
+    }
+    const effectiveWeekend = cls.weekendShift || cls.scheduleShift;
+    if (effectiveWeekend) {
+      lines.push(`Cuối tuần: ${formatShiftWithTime(effectiveWeekend, weekendShifts)}`);
+    }
+    return lines;
+  }
+
+  if (hasWeekday) {
+    if (cls.scheduleShift) {
+      lines.push(`Ngày thường: ${formatShiftWithTime(cls.scheduleShift, weekdayShifts)}`);
+    }
+    return lines;
+  }
+
+  if (hasWeekend) {
+    const effectiveWeekend = cls.weekendShift || cls.scheduleShift;
+    if (effectiveWeekend) {
+      lines.push(`Cuối tuần: ${formatShiftWithTime(effectiveWeekend, weekendShifts)}`);
+    }
+    return lines;
+  }
+
+  // Fallback nếu không có scheduleDays nhưng vẫn có dữ liệu ca
+  if (cls.scheduleShift) {
+    lines.push(`Ngày thường: ${formatShiftWithTime(cls.scheduleShift, weekdayShifts)}`);
+  }
+  if (cls.weekendShift) {
+    lines.push(`Cuối tuần: ${formatShiftWithTime(cls.weekendShift, weekendShifts)}`);
+  }
+  return lines;
+}
+
 export default function ClassList() {
   // Lấy quyền từ user đang đăng nhập
   const [currentUser] = useState(() => getStoredUser());
@@ -97,6 +188,7 @@ export default function ClassList() {
     endDate: '',
     scheduleDays: [],
     scheduleShift: '',
+    weekendShift: '',
     room: '',
     tuitionFee: '',
     note: '',
@@ -263,6 +355,7 @@ export default function ClassList() {
       endDate: '',
       scheduleDays: [],
       scheduleShift: '',
+      weekendShift: '',
       room: '',
       tuitionFee: '',
       note: '',
@@ -277,21 +370,19 @@ export default function ClassList() {
     if (!canManageClass(cls)) return;
     setEditingClass(cls);
     setSubmitError('');
-    const parsedDays = cls.scheduleDays
-      ? cls.scheduleDays
-          .split(',')
-          .map((d) => Number(d.trim()))
-          .filter((d) => Number.isInteger(d) && d >= 1 && d <= 7)
-          .sort((a, b) => a - b)
-      : [];
-    const initialShift = cls.scheduleShift || '';
+    const parsedDays = parseScheduleDays(cls.scheduleDays);
+    const hasWeekday = parsedDays.some((d) => d >= 1 && d <= 5);
+    const hasWeekend = parsedDays.some((d) => d === 6 || d === 7);
+    const initialWeekdayShift = hasWeekday ? (cls.scheduleShift || '') : '';
+    const initialWeekendShift = hasWeekend ? (cls.weekendShift || '') : '';
     const initialRoom = cls.room || '';
     const initialStartDate = cls.startDate ? cls.startDate.split('T')[0] : '';
     const initialEndDate = cls.endDate ? cls.endDate.split('T')[0] : '';
 
     setInitialScheduleSnapshot({
       scheduleDays: parsedDays,
-      scheduleShift: initialShift,
+      scheduleShift: initialWeekdayShift,
+      weekendShift: initialWeekendShift,
       room: initialRoom,
       startDate: initialStartDate,
       endDate: initialEndDate,
@@ -310,7 +401,8 @@ export default function ClassList() {
       startDate: initialStartDate,
       endDate: initialEndDate,
       scheduleDays: parsedDays,
-      scheduleShift: initialShift,
+      scheduleShift: initialWeekdayShift,
+      weekendShift: initialWeekendShift,
       room: initialRoom,
       tuitionFee: cls.tuitionFee != null ? cls.tuitionFee : '',
       note: cls.note || '',
@@ -319,6 +411,15 @@ export default function ClassList() {
     });
     setIsModalOpen(true);
   };
+
+  const weekdayShifts = useMemo(() => {
+    const configured = shiftConfig.weekday.filter((s) => s.code === 'Ca1' || s.code === 'Ca2');
+    return configured.length > 0 ? configured : DEFAULT_WEEKDAY_SHIFTS;
+  }, [shiftConfig.weekday]);
+
+  const weekendShifts = useMemo(() => {
+    return shiftConfig.weekend.length > 0 ? shiftConfig.weekend : DEFAULT_WEEKEND_SHIFTS;
+  }, [shiftConfig.weekend]);
 
   // Xử lý chọn/bỏ chọn thứ trong tuần cho lịch học tự động
   const handleToggleScheduleDay = (dayValue) => {
@@ -329,50 +430,28 @@ export default function ClassList() {
         : [...prev.scheduleDays, dayValue].sort((a, b) => a - b);
 
       const nextHasWeekday = nextDays.some((d) => d >= 1 && d <= 5);
-      const validShifts = nextDays.length === 0
-        ? []
-        : nextHasWeekday
-          ? shiftConfig.weekday
-          : shiftConfig.weekend;
-      const isCurrentShiftValid = validShifts.some((s) => s.code === prev.scheduleShift);
+      const nextHasWeekend = nextDays.some((d) => d === 6 || d === 7);
+
+      const nextScheduleShift =
+        nextHasWeekday && weekdayShifts.some((s) => s.code === prev.scheduleShift)
+          ? prev.scheduleShift
+          : '';
+      const nextWeekendShift =
+        nextHasWeekend && weekendShifts.some((s) => s.code === prev.weekendShift)
+          ? prev.weekendShift
+          : '';
 
       return {
         ...prev,
         scheduleDays: nextDays,
-        scheduleShift: isCurrentShiftValid ? prev.scheduleShift : '',
+        scheduleShift: nextScheduleShift,
+        weekendShift: nextWeekendShift,
       };
     });
   };
 
   const hasWeekdaySelected = formData.scheduleDays.some((d) => d >= 1 && d <= 5);
   const hasWeekendSelected = formData.scheduleDays.some((d) => d === 6 || d === 7);
-
-  const availableShifts = useMemo(() => {
-    if (formData.scheduleDays.length === 0) return [];
-    if (hasWeekdaySelected) {
-      return shiftConfig.weekday.filter((s) => s.code === 'Ca1' || s.code === 'Ca2');
-    }
-    return shiftConfig.weekend;
-  }, [formData.scheduleDays.length, hasWeekdaySelected, shiftConfig]);
-
-  const selectedShiftTimeText = useMemo(() => {
-    if (!formData.scheduleShift || formData.scheduleDays.length === 0) return '';
-    const formatShiftTime = (t) => (t ? String(t).slice(0, 5) : '');
-    const parts = [];
-    if (hasWeekdaySelected) {
-      const wd = shiftConfig.weekday.find((s) => s.code === formData.scheduleShift);
-      if (wd) {
-        parts.push(`T2–T6: ${formatShiftTime(wd.start)}–${formatShiftTime(wd.end)}`);
-      }
-    }
-    if (hasWeekendSelected) {
-      const we = shiftConfig.weekend.find((s) => s.code === formData.scheduleShift);
-      if (we) {
-        parts.push(`T7–CN: ${formatShiftTime(we.start)}–${formatShiftTime(we.end)}`);
-      }
-    }
-    return parts.join('; ');
-  }, [formData.scheduleShift, formData.scheduleDays.length, hasWeekdaySelected, hasWeekendSelected, shiftConfig]);
 
   const isScheduleTemplateChanged = useMemo(() => {
     if (!editingClass || !initialScheduleSnapshot) return false;
@@ -381,11 +460,21 @@ export default function ClassList() {
     return (
       currentDays !== initialDays ||
       (formData.scheduleShift || '') !== (initialScheduleSnapshot.scheduleShift || '') ||
+      (formData.weekendShift || '') !== (initialScheduleSnapshot.weekendShift || '') ||
       (formData.room || '').trim() !== (initialScheduleSnapshot.room || '').trim() ||
       (formData.startDate || '') !== (initialScheduleSnapshot.startDate || '') ||
       (formData.endDate || '') !== (initialScheduleSnapshot.endDate || '')
     );
-  }, [editingClass, initialScheduleSnapshot, formData.scheduleDays, formData.scheduleShift, formData.room, formData.startDate, formData.endDate]);
+  }, [
+    editingClass,
+    initialScheduleSnapshot,
+    formData.scheduleDays,
+    formData.scheduleShift,
+    formData.weekendShift,
+    formData.room,
+    formData.startDate,
+    formData.endDate,
+  ]);
 
   // Danh sách giáo viên lọc theo đúng chi nhánh của lớp đang chọn
   const branchFilteredTeachers = useMemo(() => {
@@ -477,8 +566,12 @@ export default function ClassList() {
     }
 
     if (formData.scheduleDays.length > 0) {
-      if (!formData.scheduleShift) {
-        setSubmitError('Vui lòng chọn ca học cho lịch học tự động.');
+      if (hasWeekdaySelected && !formData.scheduleShift) {
+        setSubmitError('Vui lòng chọn ca ngày thường (T2–T6) cho lịch học tự động.');
+        return;
+      }
+      if (hasWeekendSelected && !formData.weekendShift) {
+        setSubmitError('Vui lòng chọn ca cuối tuần (T7–CN) cho lịch học tự động.');
         return;
       }
       if (!formData.startDate || !formData.endDate) {
@@ -506,7 +599,9 @@ export default function ClassList() {
         endDate: formData.endDate || null,
         scheduleDays: sortedScheduleDays.length ? sortedScheduleDays.join(',') : null,
         scheduleShift:
-          sortedScheduleDays.length && formData.scheduleShift ? formData.scheduleShift : null,
+          hasWeekdaySelected && formData.scheduleShift ? formData.scheduleShift : null,
+        weekendShift:
+          hasWeekendSelected && formData.weekendShift ? formData.weekendShift : null,
         room: formData.room.trim() || null,
         tuitionFee: formData.tuitionFee !== '' ? Number(formData.tuitionFee) : null,
         note: formData.note.trim() || null,
@@ -1080,13 +1175,24 @@ export default function ClassList() {
                     </td>
 
                     {/* Cột 6: Hình thức & Lịch */}
-                    <td className="px-2 py-2.5 max-w-[140px]">
+                    <td className="px-2 py-2.5 min-w-[180px] max-w-[235px]">
                       <div className="font-medium text-ink">
                         {cls.classType === 'OneToOne' ? 'Kèm 1-1' : 'Lớp nhóm'}
                       </div>
                       <div className="text-[11px] text-ink-muted">
                         {formatDate(cls.startDate)} → {formatDate(cls.endDate)}
                       </div>
+                      {(() => {
+                        const shiftLines = getClassShiftSummaryLines(cls, weekdayShifts, weekendShifts);
+                        if (shiftLines.length === 0) return null;
+                        return (
+                          <div className="mt-1 space-y-0.5 text-[11px] font-medium text-teal leading-snug">
+                            {shiftLines.map((line) => (
+                              <div key={line}>{line}</div>
+                            ))}
+                          </div>
+                        );
+                      })()}
                     </td>
 
                     {/* Cột 7: Học phí */}
@@ -1464,57 +1570,79 @@ export default function ClassList() {
                   </div>
                 </div>
 
-                <div className="grid grid-cols-1 md:grid-cols-2 gap-3.5">
-                  {/* Ca học */}
-                  <div>
-                    <label className="block text-xs font-semibold text-ink-secondary mb-1">
-                      Ca học
-                      {formData.scheduleDays.length > 0 && (
-                        <span className="text-rose-500"> *</span>
-                      )}
-                    </label>
-                    <CustomSelect
-                      disabled={formData.scheduleDays.length === 0}
-                      value={formData.scheduleShift}
-                      onChange={(v) =>
-                        setFormData((prev) => ({ ...prev, scheduleShift: v }))
-                      }
-                      options={[
-                        {
-                          value: '',
-                          label:
-                            formData.scheduleDays.length === 0
-                              ? '-- Chọn thứ học trước --'
-                              : '-- Chọn ca học --',
-                        },
-                        ...availableShifts.map((s) => ({
-                          value: s.code,
-                          label: s.code,
-                        })),
-                      ]}
-                    />
-                    {selectedShiftTimeText && (
-                      <p className="mt-1.5 text-[11px] font-medium text-teal">
-                        {selectedShiftTimeText}
-                      </p>
+                {/* Chọn ca tương ứng theo nhóm ngày đã chọn */}
+                {(hasWeekdaySelected || hasWeekendSelected) && (
+                  <div className="grid grid-cols-1 md:grid-cols-2 gap-3.5">
+                    {hasWeekdaySelected && (
+                      <div>
+                        <label className="block text-xs font-semibold text-ink-secondary mb-1">
+                          Ca ngày thường (T2–T6) <span className="text-rose-500">*</span>
+                        </label>
+                        <CustomSelect
+                          value={formData.scheduleShift}
+                          onChange={(v) =>
+                            setFormData((prev) => ({ ...prev, scheduleShift: v }))
+                          }
+                          options={[
+                            { value: '', label: '-- Chọn ca ngày thường --' },
+                            ...weekdayShifts.map((s) => ({
+                              value: s.code,
+                              label: formatShiftWithTime(s.code, weekdayShifts),
+                            })),
+                          ]}
+                        />
+                      </div>
+                    )}
+
+                    {hasWeekendSelected && (
+                      <div>
+                        <label className="block text-xs font-semibold text-ink-secondary mb-1">
+                          Ca cuối tuần (T7–CN) <span className="text-rose-500">*</span>
+                        </label>
+                        <CustomSelect
+                          value={formData.weekendShift}
+                          onChange={(v) =>
+                            setFormData((prev) => ({ ...prev, weekendShift: v }))
+                          }
+                          options={[
+                            { value: '', label: '-- Chọn ca cuối tuần --' },
+                            ...weekendShifts.map((s) => ({
+                              value: s.code,
+                              label: formatShiftWithTime(s.code, weekendShifts),
+                            })),
+                          ]}
+                        />
+                        {editingClass &&
+                          !editingClass.weekendShift &&
+                          editingClass.scheduleShift &&
+                          !formData.weekendShift && (
+                            <p className="mt-1.5 text-[11px] text-amber-800 bg-amber-50 border border-amber-200 rounded-xl px-2.5 py-1.5 leading-relaxed">
+                              Lớp cũ chưa thiết lập ca cuối tuần riêng (trước đây dùng{' '}
+                              <span className="font-semibold">
+                                {formatShiftCode(editingClass.scheduleShift)}
+                              </span>
+                              ). Vui lòng chọn ca cuối tuần trước khi lưu.
+                            </p>
+                          )}
+                      </div>
                     )}
                   </div>
+                )}
 
-                  {/* Phòng học */}
-                  <div>
-                    <label className="block text-xs font-semibold text-ink-secondary mb-1">
-                      Phòng học
-                    </label>
-                    <input
-                      type="text"
-                      name="room"
-                      maxLength={50}
-                      placeholder="VD: Phòng 101, Phòng Vẽ B..."
-                      value={formData.room}
-                      onChange={handleChange}
-                      className="w-full rounded-full border border-line bg-surface px-4 py-2.5 text-sm text-ink placeholder:text-ink-muted focus:border-gold focus:ring-2 focus:ring-gold/25 focus:outline-none"
-                    />
-                  </div>
+                {/* Phòng học */}
+                <div>
+                  <label className="block text-xs font-semibold text-ink-secondary mb-1">
+                    Phòng học
+                  </label>
+                  <input
+                    type="text"
+                    name="room"
+                    maxLength={50}
+                    placeholder="VD: Phòng 101, Phòng Vẽ B..."
+                    value={formData.room}
+                    onChange={handleChange}
+                    className="w-full rounded-full border border-line bg-surface px-4 py-2.5 text-sm text-ink placeholder:text-ink-muted focus:border-gold focus:ring-2 focus:ring-gold/25 focus:outline-none"
+                  />
                 </div>
 
                 {editingClass && isScheduleTemplateChanged && (
@@ -2156,6 +2284,42 @@ export default function ClassList() {
                         <span className="text-ink-muted block text-xs">Trạng thái hiện tại:</span>
                         <span className="mt-0.5 inline-block">{renderStatusBadge(selectedDetailClass.status)}</span>
                       </div>
+
+                      {(() => {
+                        const daysText = formatScheduleDaysText(selectedDetailClass.scheduleDays);
+                        const shiftLines = getClassShiftSummaryLines(
+                          selectedDetailClass,
+                          weekdayShifts,
+                          weekendShifts
+                        );
+                        if (!daysText && shiftLines.length === 0 && !selectedDetailClass.room) {
+                          return null;
+                        }
+                        return (
+                          <div className="sm:col-span-2 border-t border-line/70 pt-3">
+                            <span className="text-ink-muted block text-xs mb-1">Lịch học &amp; Ca học:</span>
+                            <div className="rounded-xl bg-surface-subtle border border-line/60 p-3 space-y-1 text-xs">
+                              {daysText && (
+                                <p className="text-ink">
+                                  <span className="text-ink-muted">Ngày học: </span>
+                                  <span className="font-semibold">{daysText}</span>
+                                </p>
+                              )}
+                              {shiftLines.map((line) => (
+                                <p key={line} className="font-semibold text-teal">
+                                  {line}
+                                </p>
+                              ))}
+                              {selectedDetailClass.room && (
+                                <p className="text-ink-secondary">
+                                  <span className="text-ink-muted">Phòng học: </span>
+                                  <span className="font-medium text-ink">{selectedDetailClass.room}</span>
+                                </p>
+                              )}
+                            </div>
+                          </div>
+                        );
+                      })()}
                     </div>
 
                     {selectedDetailClass.note && (

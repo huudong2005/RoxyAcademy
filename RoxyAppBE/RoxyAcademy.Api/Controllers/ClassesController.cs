@@ -53,7 +53,7 @@ public class ClassesController(RoxyDbContext db) : ControllerBase
                 c.ClassType, c.MaxStudents, c.StartDate, c.EndDate,
                 c.TuitionFee, c.IsOpenForRegistration, c.Status, c.Note, c.CreatedAt,
                 db.StudentClasses.Count(sc => sc.ClassId == c.Id && sc.Status == "Active"),
-                c.ScheduleDays, c.ScheduleShift, c.Room))
+                c.ScheduleDays, c.ScheduleShift, c.Room, c.WeekendShift))
             .ToListAsync();
     }
 
@@ -110,7 +110,7 @@ public class ClassesController(RoxyDbContext db) : ControllerBase
             c.ClassType, c.MaxStudents, c.StartDate, c.EndDate,
             c.TuitionFee, c.IsOpenForRegistration, c.Status, c.Note, c.CreatedAt,
             activeStudentsCount,
-            c.ScheduleDays, c.ScheduleShift, c.Room));
+            c.ScheduleDays, c.ScheduleShift, c.Room, c.WeekendShift));
     }
 
     [HttpPost]
@@ -159,11 +159,13 @@ public class ClassesController(RoxyDbContext db) : ControllerBase
         if (!ScheduleShifts.TryValidateTemplate(
                 req.ScheduleDays,
                 req.ScheduleShift,
+                req.WeekendShift,
                 req.StartDate,
                 req.EndDate,
                 out var templateDays,
                 out var normalizedDays,
-                out var normalizedShift,
+                out var normalizedWeekdayShift,
+                out var normalizedWeekendShift,
                 out var templateError))
         {
             return BadRequest(new { message = templateError });
@@ -186,7 +188,8 @@ public class ClassesController(RoxyDbContext db) : ControllerBase
             EndDate = req.EndDate,
             TuitionFee = req.TuitionFee,
             ScheduleDays = normalizedDays,
-            ScheduleShift = normalizedShift,
+            ScheduleShift = normalizedWeekdayShift,
+            WeekendShift = normalizedWeekendShift,
             Room = trimmedRoom,
             Note = req.Note?.Trim(),
             IsOpenForRegistration = true,
@@ -202,7 +205,8 @@ public class ClassesController(RoxyDbContext db) : ControllerBase
                 req.StartDate!.Value,
                 req.EndDate!.Value,
                 templateDays,
-                normalizedShift!,
+                normalizedWeekdayShift,
+                normalizedWeekendShift,
                 trimmedRoom,
                 holidayDates);
 
@@ -343,11 +347,13 @@ public class ClassesController(RoxyDbContext db) : ControllerBase
         if (!ScheduleShifts.TryValidateTemplate(
                 req.ScheduleDays,
                 req.ScheduleShift,
+                req.WeekendShift,
                 req.StartDate,
                 req.EndDate,
                 out var newDays,
                 out var normalizedDays,
-                out var normalizedShift,
+                out var normalizedWeekdayShift,
+                out var normalizedWeekendShift,
                 out var templateError))
         {
             return BadRequest(new { message = templateError });
@@ -356,11 +362,13 @@ public class ClassesController(RoxyDbContext db) : ControllerBase
         var trimmedRoom = string.IsNullOrWhiteSpace(req.Room) ? null : req.Room.Trim();
         var oldNormalizedDays = cls.ScheduleDays;
         var oldNormalizedShift = cls.ScheduleShift;
+        var oldNormalizedWeekendShift = cls.WeekendShift;
         var oldTrimmedRoom = string.IsNullOrWhiteSpace(cls.Room) ? null : cls.Room.Trim();
 
         bool scheduleConfigChanged =
             !string.Equals(oldNormalizedDays, normalizedDays, StringComparison.Ordinal) ||
-            !string.Equals(oldNormalizedShift, normalizedShift, StringComparison.Ordinal) ||
+            !string.Equals(oldNormalizedShift, normalizedWeekdayShift, StringComparison.Ordinal) ||
+            !string.Equals(oldNormalizedWeekendShift, normalizedWeekendShift, StringComparison.Ordinal) ||
             !string.Equals(oldTrimmedRoom, trimmedRoom, StringComparison.OrdinalIgnoreCase) ||
             cls.StartDate != req.StartDate ||
             cls.EndDate != req.EndDate ||
@@ -382,7 +390,8 @@ public class ClassesController(RoxyDbContext db) : ControllerBase
             cls.EndDate = req.EndDate;
             cls.TuitionFee = req.TuitionFee;
             cls.ScheduleDays = normalizedDays;
-            cls.ScheduleShift = normalizedShift;
+            cls.ScheduleShift = normalizedWeekdayShift;
+            cls.WeekendShift = normalizedWeekendShift;
             cls.Room = trimmedRoom;
             cls.Note = req.Note?.Trim();
             cls.IsOpenForRegistration = req.IsOpenForRegistration;
@@ -421,7 +430,7 @@ public class ClassesController(RoxyDbContext db) : ControllerBase
 
         foreach (var s in futureSchedules)
         {
-            if (linkedIds.Contains(s.Id) || !IsUnmodifiedFromOldTemplate(s, oldDays, oldNormalizedShift, oldTrimmedRoom))
+            if (linkedIds.Contains(s.Id) || !IsUnmodifiedFromOldTemplate(s, oldDays, oldNormalizedShift, oldNormalizedWeekendShift, oldTrimmedRoom))
             {
                 keptDates.Add(s.StudyDate);
             }
@@ -447,7 +456,8 @@ public class ClassesController(RoxyDbContext db) : ControllerBase
                     genStart,
                     req.EndDate!.Value,
                     newDays,
-                    normalizedShift!,
+                    normalizedWeekdayShift,
+                    normalizedWeekendShift,
                     trimmedRoom,
                     keptDates);
 
@@ -560,7 +570,8 @@ public class ClassesController(RoxyDbContext db) : ControllerBase
         DateOnly startDate,
         DateOnly endDate,
         IReadOnlyCollection<int> days,
-        string shiftCode,
+        string? weekdayShiftCode,
+        string? weekendShiftCode,
         string? trimmedRoom,
         IReadOnlySet<DateOnly>? skipDates = null)
     {
@@ -576,7 +587,7 @@ public class ClassesController(RoxyDbContext db) : ControllerBase
             if (!days.Contains(isoDay))
                 continue;
 
-            var slot = ScheduleShifts.GetSlot(shiftCode, isoDay);
+            var slot = ScheduleShifts.GetSlotForDay(weekdayShiftCode, weekendShiftCode, isoDay);
             if (slot == null)
                 continue;
 
@@ -600,17 +611,18 @@ public class ClassesController(RoxyDbContext db) : ControllerBase
     private static bool IsUnmodifiedFromOldTemplate(
         Schedule s,
         IReadOnlyCollection<int> oldDays,
-        string? oldShift,
+        string? oldWeekdayShift,
+        string? oldWeekendShift,
         string? oldRoom)
     {
-        if (oldDays.Count == 0 || string.IsNullOrWhiteSpace(oldShift))
+        if (oldDays.Count == 0 || (string.IsNullOrWhiteSpace(oldWeekdayShift) && string.IsNullOrWhiteSpace(oldWeekendShift)))
             return false;
 
         var isoDay = ScheduleShifts.ToIsoDayOfWeek(s.StudyDate.DayOfWeek);
         if (!oldDays.Contains(isoDay))
             return false;
 
-        var slot = ScheduleShifts.GetSlot(oldShift, isoDay);
+        var slot = ScheduleShifts.GetSlotForDay(oldWeekdayShift, oldWeekendShift, isoDay);
         if (slot == null)
             return false;
 

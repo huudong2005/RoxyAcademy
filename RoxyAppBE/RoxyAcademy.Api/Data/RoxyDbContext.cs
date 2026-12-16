@@ -130,6 +130,8 @@ public partial class RoxyDbContext : DbContext
             entity.Property(e => e.ScheduleShift)
                 .HasMaxLength(10)
                 .IsUnicode(false);
+            entity.Property(e => e.WeekendShift)
+                .HasMaxLength(10);
             entity.Property(e => e.Status)
                 .HasMaxLength(20)
                 .IsUnicode(false)

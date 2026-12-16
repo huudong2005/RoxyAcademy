@@ -24,7 +24,8 @@ public record ClassDto(
     int ActiveStudentsCount = 0,
     string? ScheduleDays = null,
     string? ScheduleShift = null,
-    string? Room = null
+    string? Room = null,
+    string? WeekendShift = null
 );
 
 public class CreateClassRequest
@@ -61,6 +62,9 @@ public class CreateClassRequest
 
     [StringLength(10, ErrorMessage = "Ca học không vượt quá 10 ký tự")]
     public string? ScheduleShift { get; set; }
+
+    [StringLength(10, ErrorMessage = "Ca học cuối tuần không vượt quá 10 ký tự")]
+    public string? WeekendShift { get; set; }
 
     [StringLength(50, ErrorMessage = "Phòng học không vượt quá 50 ký tự")]
     public string? Room { get; set; }

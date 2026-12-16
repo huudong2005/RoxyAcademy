@@ -62,5 +62,7 @@ public partial class Class
 
     public string? ScheduleShift { get; set; }
 
+    public string? WeekendShift { get; set; }
+
     public string? Room { get; set; }
 }
