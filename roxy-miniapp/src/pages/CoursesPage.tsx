@@ -5,7 +5,6 @@ import {
   AlertTriangleOutlineIcon,
   BuildingOutlineIcon,
   CheckOutlineIcon,
-  ChevronLeftOutlineIcon,
   ChevronRightOutlineIcon,
   ClockOutlineIcon,
   CloseOutlineIcon,
@@ -15,6 +14,7 @@ import {
   RefreshOutlineIcon,
   WalletOutlineIcon,
 } from '@/components/icons';
+import TodayTopBar from '@/components/TodayTopBar';
 import { Badge, Card, SecondaryButton } from '@/components/ui';
 import {
   formatVnd,
@@ -98,40 +98,32 @@ export default function CoursesPage() {
 
   return (
     <div className="tab-content mx-auto flex w-full max-w-lg flex-col gap-4 px-4 pb-28 pt-4">
-      <div className="flex items-center justify-between gap-2">
-        <button
-          type="button"
-          onClick={() => navigate('/today')}
-          className="inline-flex items-center gap-1.5 text-xs font-semibold text-teal hover:underline cursor-pointer"
-        >
-          <ChevronLeftOutlineIcon className="h-4 w-4" />
-          <span>Quay lại hôm nay</span>
-        </button>
-
-        <button
-          type="button"
-          onClick={loadCourses}
-          disabled={coursesLoading}
-          className="inline-flex items-center gap-1 text-xs font-semibold text-teal hover:underline disabled:opacity-60 cursor-pointer"
-        >
-          <RefreshOutlineIcon
-            className={`h-3.5 w-3.5 ${coursesLoading ? 'animate-spin' : ''}`}
-          />
-          Làm mới
-        </button>
-      </div>
+      <TodayTopBar />
 
       {/* Header */}
-      <div className="flex items-center justify-between gap-2">
+      <div className="flex items-start justify-between gap-2">
         <div>
           <h2 className="text-lg font-bold text-ink">Khóa học Roxy Academy</h2>
           <p className="mt-0.5 text-xs text-ink-secondary">
             Chọn khóa học để xem chi tiết và đăng ký tư vấn cho bé.
           </p>
         </div>
-        {!coursesLoading && !coursesError && (
-          <Badge variant="gold">{courses.length} khóa</Badge>
-        )}
+        <div className="flex shrink-0 items-center gap-2">
+          {!coursesLoading && !coursesError && (
+            <Badge variant="gold">{courses.length} khóa</Badge>
+          )}
+          <button
+            type="button"
+            onClick={loadCourses}
+            disabled={coursesLoading}
+            className="inline-flex items-center gap-1 text-xs font-semibold text-teal hover:underline disabled:opacity-60 cursor-pointer"
+          >
+            <RefreshOutlineIcon
+              className={`h-3.5 w-3.5 ${coursesLoading ? 'animate-spin' : ''}`}
+            />
+            Làm mới
+          </button>
+        </div>
       </div>
 
       {/* Banner thông báo đăng ký thành công */}

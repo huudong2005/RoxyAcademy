@@ -1,14 +1,13 @@
 import React, { useCallback, useEffect, useState } from 'react';
-import { useNavigate } from 'react-router-dom';
 import { fetchNewsfeeds } from '@/api/academicApi';
 import {
   AlertTriangleOutlineIcon,
-  ChevronLeftOutlineIcon,
   ClockOutlineIcon,
   NewspaperOutlineIcon,
   PinOutlineIcon,
   RefreshOutlineIcon,
 } from '@/components/icons';
+import TodayTopBar from '@/components/TodayTopBar';
 import { Badge, Card, SecondaryButton } from '@/components/ui';
 import { useAccountBadge } from '@/context/badgeContext';
 import { formatRelativeTimeVi, type NewsfeedDto } from '@/types/academic';
@@ -25,7 +24,6 @@ function extractApiErrorMessage(err: any, fallback: string): string {
 }
 
 export default function NewsfeedPage() {
-  const navigate = useNavigate();
   const { markNewsfeedsSeen } = useAccountBadge();
 
   const [newsfeeds, setNewsfeeds] = useState<NewsfeedDto[]>([]);
@@ -67,15 +65,10 @@ export default function NewsfeedPage() {
 
   return (
     <div className="tab-content mx-auto flex w-full max-w-lg flex-col gap-3 px-4 pb-28 pt-4">
+      <TodayTopBar />
+
       <div className="flex items-center justify-between gap-2">
-        <button
-          type="button"
-          onClick={() => navigate('/today')}
-          className="inline-flex items-center gap-1.5 text-xs font-semibold text-teal hover:underline cursor-pointer"
-        >
-          <ChevronLeftOutlineIcon className="h-4 w-4" />
-          <span>Quay lại hôm nay</span>
-        </button>
+        <h2 className="text-base font-bold text-ink">Bảng tin trung tâm</h2>
 
         <button
           type="button"
@@ -89,8 +82,6 @@ export default function NewsfeedPage() {
           Làm mới
         </button>
       </div>
-
-      <h2 className="text-base font-bold text-ink">Bảng tin trung tâm</h2>
 
       {loading ? (
         <div className="space-y-3 animate-pulse">
