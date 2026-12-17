@@ -2,6 +2,7 @@ import { useState, useEffect, useMemo } from 'react';
 import axiosClient from '../api/axiosClient';
 import { getLocalTodayISO } from '../utils/formatters';
 import { getPositionMeta } from '../utils/personnelPositions';
+import { buildAttendancePdfFallbackName, downloadPdfFromApi } from '../utils/pdfExport';
 import { PrimaryButton, SecondaryButton, Badge } from './ui';
 
 const WEEKDAY_HEADERS = ['T2', 'T3', 'T4', 'T5', 'T6', 'T7', 'CN'];
@@ -101,6 +102,8 @@ export default function StaffDailyAttendanceModal({
   const [loadError, setLoadError] = useState('');
   const [saving, setSaving] = useState(false);
   const [saveError, setSaveError] = useState('');
+  const [exportingPdf, setExportingPdf] = useState(false);
+  const [pdfError, setPdfError] = useState('');
 
   // Tải lịch chấm công trong tháng của nhân sự
   useEffect(() => {
@@ -262,6 +265,28 @@ export default function StaffDailyAttendanceModal({
       setSaveError(extractApiError(err, 'Không thể lưu chấm công. Vui lòng thử lại.'));
     } finally {
       setSaving(false);
+    }
+  };
+
+  const handleExportPdf = async () => {
+    const targetUserId = staff?.userId ?? staff?.id;
+    if (!targetUserId || exportingPdf) return;
+    setExportingPdf(true);
+    setPdfError('');
+    try {
+      await downloadPdfFromApi(`/attendance-export/user/${targetUserId}/pdf`, {
+        params: { year, month },
+        fallbackFilename: buildAttendancePdfFallbackName(
+          year,
+          month,
+          staff?.fullName || 'NhanSu'
+        ),
+        fallbackError: 'Không thể xuất file PDF chấm công nhân sự.',
+      });
+    } catch (err) {
+      setPdfError(err?.message || 'Không thể xuất file PDF chấm công nhân sự.');
+    } finally {
+      setExportingPdf(false);
     }
   };
 
@@ -539,6 +564,13 @@ export default function StaffDailyAttendanceModal({
           )}
         </div>
 
+        {pdfError && (
+          <div className="mx-5 sm:mx-6 mb-3 rounded-card border border-rose-200 bg-rose-50 p-3 text-xs sm:text-sm text-rose-800 flex items-start gap-2 shrink-0">
+            <span>❌</span>
+            <span>{pdfError}</span>
+          </div>
+        )}
+
         {/* Footer */}
         <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2.5 px-5 sm:px-6 py-4 border-t border-line bg-surface-subtle/60 shrink-0">
           <div className="text-xs text-ink-secondary">
@@ -551,14 +583,33 @@ export default function StaffDailyAttendanceModal({
               <span className="text-ink-muted">Chưa có thay đổi mới.</span>
             )}
           </div>
-          <div className="flex items-center justify-end gap-2.5">
-            <SecondaryButton type="button" onClick={onClose} disabled={saving}>
+          <div className="flex flex-wrap items-center justify-end gap-2.5">
+            <SecondaryButton type="button" onClick={onClose} disabled={saving || exportingPdf}>
               Đóng
+            </SecondaryButton>
+            <SecondaryButton
+              type="button"
+              onClick={handleExportPdf}
+              disabled={loading || saving || exportingPdf}
+            >
+              {exportingPdf ? (
+                <>
+                  <span className="w-4 h-4 border-2 border-teal border-t-transparent rounded-full animate-spin" />
+                  <span>Đang xuất PDF...</span>
+                </>
+              ) : (
+                <>
+                  <svg className="w-4 h-4 shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}>
+                    <path strokeLinecap="round" strokeLinejoin="round" d="M12 10v6m0 0l-3-3m3 3l3-3m2 8H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z" />
+                  </svg>
+                  <span>Xuất PDF</span>
+                </>
+              )}
             </SecondaryButton>
             <PrimaryButton
               type="button"
               onClick={handleSave}
-              disabled={loading || saving || changedItems.length === 0}
+              disabled={loading || saving || exportingPdf || changedItems.length === 0}
             >
               {saving ? 'Đang lưu...' : 'Lưu chấm công'}
             </PrimaryButton>

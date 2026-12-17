@@ -43,7 +43,8 @@ builder.Services.AddCors(options =>
     {
         policy.WithOrigins(allowedOrigins)
               .AllowAnyMethod()
-              .AllowAnyHeader();
+              .AllowAnyHeader()
+              .WithExposedHeaders("Content-Disposition");
     });
 });
 
@@ -78,6 +79,7 @@ builder.Services.AddDbContext<RoxyDbContext>(options =>
 builder.Services.AddScoped<ITokenService, TokenService>();
 builder.Services.AddScoped<ITuitionService, TuitionService>();
 builder.Services.AddScoped<IMonthlyBillingService, MonthlyBillingService>();
+builder.Services.AddSingleton<IAttendancePdfService, AttendancePdfService>();
 builder.Services.AddHostedService<MonthlyBillingBackgroundService>();
 builder.Services.AddSingleton<IPasswordHasher<User>, PasswordHasher<User>>();
 
