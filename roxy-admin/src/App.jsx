@@ -2,6 +2,8 @@ import { BrowserRouter, Routes, Route, Navigate } from 'react-router-dom';
 import Login from './pages/Login';
 import Dashboard from './pages/Dashboard';
 import Courses from './pages/Courses';
+import Curriculum from './pages/Curriculum';
+import CourseCurriculum from './pages/CourseCurriculum';
 import CourseRegistrations from './pages/CourseRegistrations';
 import Students from './pages/Students';
 import ClassList from './pages/ClassList';
@@ -66,6 +68,8 @@ export default function App() {
 
               <Route element={<ProtectedRoute allowedRoles={EVAL_ROLES} />}>
                 <Route path="/evaluations" element={<Evaluations />} />
+                <Route path="/curriculum" element={<Curriculum />} />
+                <Route path="/courses/:courseId/curriculum" element={<CourseCurriculum />} />
               </Route>
 
               <Route element={<ProtectedRoute allowedRoles={TUITION_ROLES} />}>

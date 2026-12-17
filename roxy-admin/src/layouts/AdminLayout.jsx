@@ -143,6 +143,7 @@ export default function AdminLayout() {
         { to: '/attendance', icon: '📋', label: 'Điểm danh', visible: true },
         { to: '/teacher-attendance', icon: '👩‍🏫', label: 'Điểm danh giáo viên', visible: isStaff },
         { to: '/homeworks', icon: '📚', label: 'Bài tập', visible: true },
+        { to: '/curriculum', icon: '📘', label: 'Giáo trình', visible: isTeacher },
         { to: '/students', icon: '🎓', label: 'Hồ sơ học viên', visible: true },
         { to: '/classes', icon: '🏫', label: 'Lớp học', visible: true },
       ],
@@ -367,6 +368,8 @@ export default function AdminLayout() {
               <h2 className="text-sm md:text-base font-semibold text-ink">
                 {location.pathname.startsWith('/course-registrations')
                   ? 'Đăng ký khóa học'
+                  : location.pathname.startsWith('/curriculum') || location.pathname.includes('/curriculum')
+                  ? 'Giáo trình khóa học'
                   : location.pathname.startsWith('/courses')
                   ? 'Quản lý Khóa học'
                   : location.pathname.startsWith('/students')

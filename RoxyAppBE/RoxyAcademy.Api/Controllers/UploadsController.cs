@@ -22,6 +22,7 @@ public class UploadsController(IWebHostEnvironment env) : ControllerBase
         ".jpg",
         ".jpeg",
         ".png",
+        ".gif",
         ".webp"
     };
 
@@ -30,6 +31,7 @@ public class UploadsController(IWebHostEnvironment env) : ControllerBase
         "image/jpeg",
         "image/jpg",
         "image/png",
+        "image/gif",
         "image/webp"
     };
 
@@ -88,13 +90,14 @@ public class UploadsController(IWebHostEnvironment env) : ControllerBase
             && !string.IsNullOrEmpty(ext)
             && !string.IsNullOrEmpty(contentType)
             && AllowedDocumentContentTypes.TryGetValue(ext, out var expectedContentType)
-            && string.Equals(contentType, expectedContentType, StringComparison.Ordinal);
+            && (string.Equals(contentType, expectedContentType, StringComparison.Ordinal)
+                || string.Equals(contentType, "application/octet-stream", StringComparison.Ordinal));
 
         if (!isValidImage && !isValidDocument)
         {
             var errorMessage = isGeneralFolder
-                ? "Định dạng tệp không hợp lệ. Thư mục general chấp nhận ảnh (JPG, JPEG, PNG, WEBP) hoặc tài liệu (PDF, DOC, DOCX, XLS, XLSX)."
-                : "Định dạng tệp không hợp lệ. Chỉ chấp nhận ảnh JPG, JPEG, PNG hoặc WEBP.";
+                ? "Định dạng tệp không hợp lệ. Thư mục general chấp nhận ảnh (JPG, JPEG, PNG, GIF, WEBP) hoặc tài liệu (PDF, DOC, DOCX, XLS, XLSX)."
+                : "Định dạng tệp không hợp lệ. Chỉ chấp nhận ảnh JPG, JPEG, PNG, GIF hoặc WEBP.";
 
             return BadRequest(new { message = errorMessage });
         }

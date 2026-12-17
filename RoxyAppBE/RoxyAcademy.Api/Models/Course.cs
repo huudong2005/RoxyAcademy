@@ -28,4 +28,6 @@ public partial class Course
     public virtual ICollection<Class> Classes { get; set; } = new List<Class>();
 
     public virtual ICollection<CourseRegistrationRequest> CourseRegistrationRequests { get; set; } = new List<CourseRegistrationRequest>();
+
+    public virtual ICollection<CurriculumLesson> CurriculumLessons { get; set; } = new List<CurriculumLesson>();
 }

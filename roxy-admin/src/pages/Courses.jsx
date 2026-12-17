@@ -1,5 +1,5 @@
 import { useState, useEffect, useMemo } from 'react';
-import { Navigate } from 'react-router-dom';
+import { Link, Navigate } from 'react-router-dom';
 import axiosClient from '../api/axiosClient';
 import { formatCurrency, numberToVietnameseWords } from '../utils/formatters';
 import { getStoredUser } from '../utils/authStorage';
@@ -351,7 +351,15 @@ export default function Courses() {
                         )}
                       </td>
                       <td className="px-2 py-2.5 whitespace-nowrap text-center sticky right-0 z-10 bg-surface shadow-[-4px_0_8px_-4px_rgba(30,46,43,0.08)]">
-                        <div className="inline-flex items-center justify-center gap-1">
+                        <div className="inline-flex items-center justify-center gap-1.5">
+                          <Link
+                            to={`/courses/${c.id}/curriculum`}
+                            title="Xem giáo trình khóa học"
+                            className="inline-flex h-9 items-center gap-1.5 rounded-full border border-gold/40 bg-gold-soft/75 px-3 text-xs font-semibold text-teal hover:bg-gold-soft hover:border-gold/60 active:scale-95 transition-[transform,background-color,border-color] duration-150"
+                          >
+                            <span aria-hidden="true">📘</span>
+                            <span>Giáo trình</span>
+                          </Link>
                           <IconButton
                             variant="neutral"
                             onClick={() => handleOpenEdit(c)}
@@ -427,7 +435,14 @@ export default function Courses() {
                     </span>
                   </div>
 
-                  <div className="flex items-center justify-end gap-2 pt-2">
+                  <div className="flex flex-wrap items-center justify-end gap-2 pt-2">
+                    <Link
+                      to={`/courses/${c.id}/curriculum`}
+                      className="mr-auto inline-flex min-h-[38px] items-center gap-1.5 rounded-full border border-gold/40 bg-gold-soft/75 px-3.5 py-1.5 text-xs font-semibold text-teal hover:bg-gold-soft active:scale-95 transition-[transform,background-color,border-color] duration-150"
+                    >
+                      <span aria-hidden="true">📘</span>
+                      <span>Giáo trình</span>
+                    </Link>
                     <SecondaryButton
                       type="button"
                       onClick={() => handleOpenEdit(c)}

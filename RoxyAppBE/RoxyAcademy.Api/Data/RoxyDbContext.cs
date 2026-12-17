@@ -22,6 +22,8 @@ public partial class RoxyDbContext : DbContext
 
     public virtual DbSet<CourseRegistrationRequest> CourseRegistrationRequests { get; set; }
 
+    public virtual DbSet<CurriculumLesson> CurriculumLessons { get; set; }
+
     public virtual DbSet<Grade> Grades { get; set; }
 
     public virtual DbSet<Holiday> Holidays { get; set; }
@@ -189,6 +191,30 @@ public partial class RoxyDbContext : DbContext
             entity.Property(e => e.IsActive).HasDefaultValue(true);
         });
 
+        modelBuilder.Entity<CurriculumLesson>(entity =>
+        {
+            entity.HasIndex(e => e.CourseId, "IX_CurriculumLessons_CourseId");
+
+            entity.HasIndex(e => new { e.CourseId, e.LessonNumber }, "UX_CurriculumLessons_CourseId_LessonNumber")
+                .IsUnique()
+                .HasFilter("([IsActive]=(1))");
+
+            entity.Property(e => e.CreatedAt)
+                .HasDefaultValueSql("(getutcdate())");
+            entity.Property(e => e.HomeworkFileUrl).HasMaxLength(500);
+            entity.Property(e => e.HomeworkLink).HasMaxLength(500);
+            entity.Property(e => e.HomeworkTitle).HasMaxLength(200);
+            entity.Property(e => e.IsActive).HasDefaultValue(true);
+            entity.Property(e => e.Title).HasMaxLength(200);
+            entity.Property(e => e.UpdatedAt)
+                .HasDefaultValueSql("(getutcdate())");
+
+            entity.HasOne(d => d.Course).WithMany(p => p.CurriculumLessons)
+                .HasForeignKey(d => d.CourseId)
+                .OnDelete(DeleteBehavior.ClientSetNull)
+                .HasConstraintName("FK_CurriculumLessons_Courses");
+        });
+
         modelBuilder.Entity<Grade>(entity =>
         {
             entity.HasIndex(e => new { e.StudentId, e.ClassId }, "IX_Grades_Student_Class");
@@ -223,6 +249,9 @@ public partial class RoxyDbContext : DbContext
         {
             entity.HasIndex(e => new { e.ClassId, e.DueDate }, "IX_Homeworks_Class_Due");
 
+            entity.HasIndex(e => e.CurriculumLessonId, "IX_Homeworks_CurriculumLessonId")
+                .HasFilter("([CurriculumLessonId] IS NOT NULL)");
+
             entity.HasIndex(e => new { e.Id, e.ClassId }, "UQ_Homeworks_Id_Class").IsUnique();
 
             entity.Property(e => e.AttachmentUrl).HasMaxLength(500);
@@ -230,6 +259,7 @@ public partial class RoxyDbContext : DbContext
                 .HasPrecision(0)
                 .HasDefaultValueSql("(sysutcdatetime())");
             entity.Property(e => e.DueDate).HasPrecision(0);
+            entity.Property(e => e.ReferenceLink).HasMaxLength(500);
             entity.Property(e => e.Title).HasMaxLength(200);
 
             entity.HasOne(d => d.Class).WithMany(p => p.Homeworks)
@@ -241,6 +271,11 @@ public partial class RoxyDbContext : DbContext
                 .HasForeignKey(d => d.CreatedBy)
                 .OnDelete(DeleteBehavior.ClientSetNull)
                 .HasConstraintName("FK_Homeworks_Creator");
+
+            entity.HasOne(d => d.CurriculumLesson).WithMany(p => p.Homeworks)
+                .HasForeignKey(d => d.CurriculumLessonId)
+                .OnDelete(DeleteBehavior.ClientSetNull)
+                .HasConstraintName("FK_Homeworks_CurriculumLessons");
 
             entity.HasOne(d => d.Schedule).WithMany(p => p.Homeworks)
                 .HasPrincipalKey(p => new { p.Id, p.ClassId })

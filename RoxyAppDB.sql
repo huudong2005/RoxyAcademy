@@ -104,6 +104,27 @@ CREATE TABLE Courses (
 CREATE UNIQUE INDEX UX_Courses_CourseCode ON Courses(CourseCode) WHERE CourseCode IS NOT NULL;
 GO
 
+-- Giáo trình bài học & bài tập mẫu theo khóa học
+CREATE TABLE CurriculumLessons (
+    Id                  INT IDENTITY(1,1) CONSTRAINT PK_CurriculumLessons PRIMARY KEY,
+    CourseId            INT            NOT NULL,
+    LessonNumber        INT            NOT NULL,
+    Title               NVARCHAR(200)  NOT NULL,
+    Content             NVARCHAR(MAX)  NULL,
+    HomeworkTitle       NVARCHAR(200)  NULL,
+    HomeworkDescription NVARCHAR(MAX)  NULL,
+    HomeworkFileUrl     NVARCHAR(500)  NULL,
+    HomeworkLink        NVARCHAR(500)  NULL,
+    IsActive            BIT            NOT NULL CONSTRAINT DF_CurriculumLessons_IsActive DEFAULT 1,
+    CreatedAt           DATETIME2      NOT NULL CONSTRAINT DF_CurriculumLessons_CreatedAt DEFAULT GETUTCDATE(),
+    UpdatedAt           DATETIME2      NOT NULL CONSTRAINT DF_CurriculumLessons_UpdatedAt DEFAULT GETUTCDATE(),
+    CONSTRAINT FK_CurriculumLessons_Courses FOREIGN KEY (CourseId) REFERENCES Courses(Id),
+    CONSTRAINT CK_CurriculumLessons_LessonNumber CHECK (LessonNumber > 0)
+);
+CREATE UNIQUE INDEX UX_CurriculumLessons_CourseId_LessonNumber ON CurriculumLessons(CourseId, LessonNumber) WHERE IsActive = 1;
+CREATE INDEX IX_CurriculumLessons_CourseId ON CurriculumLessons(CourseId);
+GO
+
 CREATE TABLE Classes (
     Id                     INT IDENTITY(1,1) CONSTRAINT PK_Classes PRIMARY KEY,
     ClassName              NVARCHAR(200) NOT NULL,
@@ -224,21 +245,25 @@ GO
 
 -- Bài tập về nhà (tách riêng để theo dõi từng học viên làm/chưa làm)
 CREATE TABLE Homeworks (
-    Id            INT IDENTITY(1,1) CONSTRAINT PK_Homeworks PRIMARY KEY,
-    ClassId       INT            NOT NULL,
-    ScheduleId    INT            NULL,
-    Title         NVARCHAR(200)  NOT NULL,
-    Description   NVARCHAR(MAX)  NULL,
-    AttachmentUrl NVARCHAR(500)  NULL,
-    DueDate       DATETIME2(0)   NULL,
-    CreatedBy     INT            NOT NULL,
-    CreatedAt     DATETIME2(0)   NOT NULL CONSTRAINT DF_Homeworks_CreatedAt DEFAULT SYSUTCDATETIME(),
-    CONSTRAINT FK_Homeworks_Classes   FOREIGN KEY (ClassId)    REFERENCES Classes(Id),
-    CONSTRAINT FK_Homeworks_Schedules FOREIGN KEY (ScheduleId, ClassId) REFERENCES Schedules(Id, ClassId),
-    CONSTRAINT FK_Homeworks_Creator   FOREIGN KEY (CreatedBy)  REFERENCES Users(Id),
+    Id                 INT IDENTITY(1,1) CONSTRAINT PK_Homeworks PRIMARY KEY,
+    ClassId            INT            NOT NULL,
+    ScheduleId         INT            NULL,
+    CurriculumLessonId INT            NULL,
+    Title              NVARCHAR(200)  NOT NULL,
+    Description        NVARCHAR(MAX)  NULL,
+    AttachmentUrl      NVARCHAR(500)  NULL,
+    ReferenceLink      NVARCHAR(500)  NULL,
+    DueDate            DATETIME2(0)   NULL,
+    CreatedBy          INT            NOT NULL,
+    CreatedAt          DATETIME2(0)   NOT NULL CONSTRAINT DF_Homeworks_CreatedAt DEFAULT SYSUTCDATETIME(),
+    CONSTRAINT FK_Homeworks_Classes           FOREIGN KEY (ClassId)    REFERENCES Classes(Id),
+    CONSTRAINT FK_Homeworks_Schedules         FOREIGN KEY (ScheduleId, ClassId) REFERENCES Schedules(Id, ClassId),
+    CONSTRAINT FK_Homeworks_CurriculumLessons FOREIGN KEY (CurriculumLessonId) REFERENCES CurriculumLessons(Id),
+    CONSTRAINT FK_Homeworks_Creator           FOREIGN KEY (CreatedBy)  REFERENCES Users(Id),
     CONSTRAINT UQ_Homeworks_Id_Class UNIQUE (Id, ClassId)
 );
 CREATE INDEX IX_Homeworks_Class_Due ON Homeworks(ClassId, DueDate);
+CREATE INDEX IX_Homeworks_CurriculumLessonId ON Homeworks(CurriculumLessonId) WHERE CurriculumLessonId IS NOT NULL;
 GO
 
 CREATE TABLE HomeworkSubmissions (
