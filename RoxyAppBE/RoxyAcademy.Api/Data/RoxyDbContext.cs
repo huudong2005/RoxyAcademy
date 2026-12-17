@@ -201,6 +201,8 @@ public partial class RoxyDbContext : DbContext
                 .IsUnique()
                 .HasFilter("([IsActive]=(1))");
 
+            entity.Property(e => e.ContentFileUrl).HasMaxLength(500);
+            entity.Property(e => e.ContentLink).HasMaxLength(500);
             entity.Property(e => e.CreatedAt)
                 .HasDefaultValueSql("(getutcdate())");
             entity.Property(e => e.HomeworkFileUrl).HasMaxLength(500);

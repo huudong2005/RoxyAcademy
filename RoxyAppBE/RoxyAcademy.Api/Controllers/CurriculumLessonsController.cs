@@ -54,6 +54,8 @@ public class CurriculumLessonsController(RoxyDbContext db) : ControllerBase
         lesson.LessonNumber,
         lesson.Title,
         lesson.Content,
+        lesson.ContentFileUrl,
+        lesson.ContentLink,
         lesson.HomeworkTitle,
         lesson.HomeworkDescription,
         lesson.HomeworkFileUrl,
@@ -133,6 +135,8 @@ public class CurriculumLessonsController(RoxyDbContext db) : ControllerBase
                 l.LessonNumber,
                 l.Title,
                 l.Content,
+                l.ContentFileUrl,
+                l.ContentLink,
                 l.HomeworkTitle,
                 l.HomeworkDescription,
                 l.HomeworkFileUrl,
@@ -191,6 +195,12 @@ public class CurriculumLessonsController(RoxyDbContext db) : ControllerBase
             return BadRequest(new { message = "Tiêu đề bài học không được để trống." });
         }
 
+        var contentLink = NormalizeOptional(req.ContentLink);
+        if (!IsValidHttpUrl(contentLink))
+        {
+            return BadRequest(new { message = "Liên kết nội dung bài học phải là URL hợp lệ (bắt đầu bằng http:// hoặc https://)." });
+        }
+
         var homeworkLink = NormalizeOptional(req.HomeworkLink);
         if (!IsValidHttpUrl(homeworkLink))
         {
@@ -220,6 +230,8 @@ public class CurriculumLessonsController(RoxyDbContext db) : ControllerBase
             LessonNumber = req.LessonNumber,
             Title = title,
             Content = NormalizeOptional(req.Content),
+            ContentFileUrl = NormalizeOptional(req.ContentFileUrl),
+            ContentLink = contentLink,
             HomeworkTitle = NormalizeOptional(req.HomeworkTitle),
             HomeworkDescription = NormalizeOptional(req.HomeworkDescription),
             HomeworkFileUrl = NormalizeOptional(req.HomeworkFileUrl),
@@ -267,6 +279,12 @@ public class CurriculumLessonsController(RoxyDbContext db) : ControllerBase
             return BadRequest(new { message = "Tiêu đề bài học không được để trống." });
         }
 
+        var contentLink = NormalizeOptional(req.ContentLink);
+        if (!IsValidHttpUrl(contentLink))
+        {
+            return BadRequest(new { message = "Liên kết nội dung bài học phải là URL hợp lệ (bắt đầu bằng http:// hoặc https://)." });
+        }
+
         var homeworkLink = NormalizeOptional(req.HomeworkLink);
         if (!IsValidHttpUrl(homeworkLink))
         {
@@ -291,6 +309,8 @@ public class CurriculumLessonsController(RoxyDbContext db) : ControllerBase
         lesson.LessonNumber = req.LessonNumber;
         lesson.Title = title;
         lesson.Content = NormalizeOptional(req.Content);
+        lesson.ContentFileUrl = NormalizeOptional(req.ContentFileUrl);
+        lesson.ContentLink = contentLink;
         lesson.HomeworkTitle = NormalizeOptional(req.HomeworkTitle);
         lesson.HomeworkDescription = NormalizeOptional(req.HomeworkDescription);
         lesson.HomeworkFileUrl = NormalizeOptional(req.HomeworkFileUrl);

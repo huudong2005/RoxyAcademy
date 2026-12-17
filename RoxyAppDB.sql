@@ -114,6 +114,8 @@ CREATE TABLE CurriculumLessons (
     LessonNumber        INT            NOT NULL,
     Title               NVARCHAR(200)  NOT NULL,
     Content             NVARCHAR(MAX)  NULL,
+    ContentFileUrl      NVARCHAR(500)  NULL,
+    ContentLink         NVARCHAR(500)  NULL,
     HomeworkTitle       NVARCHAR(200)  NULL,
     HomeworkDescription NVARCHAR(MAX)  NULL,
     HomeworkFileUrl     NVARCHAR(500)  NULL,

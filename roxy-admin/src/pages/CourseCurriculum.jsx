@@ -586,35 +586,74 @@ export default function CourseCurriculum() {
                           </td>
 
                           <td className="px-3 py-3 whitespace-nowrap">
-                            <div className="flex flex-wrap items-center gap-1.5">
-                              {lesson.homeworkFileUrl && (
-                                <a
-                                  href={lesson.homeworkFileUrl}
-                                  target="_blank"
-                                  rel="noopener noreferrer"
-                                  title={`Mở/tải tệp: ${getFileNameFromUrl(lesson.homeworkFileUrl)}`}
-                                  className="inline-flex items-center gap-1 rounded-full border border-line bg-surface px-2.5 py-1 text-xs font-semibold text-teal hover:bg-gold-soft hover:border-gold/50 transition-colors"
-                                >
-                                  <span aria-hidden="true">📎</span>
-                                  <span>File</span>
-                                </a>
-                              )}
-                              {lesson.homeworkLink && (
-                                <a
-                                  href={lesson.homeworkLink}
-                                  target="_blank"
-                                  rel="noopener noreferrer"
-                                  title={`Mở liên kết: ${lesson.homeworkLink}`}
-                                  className="inline-flex items-center gap-1 rounded-full border border-blue-200 bg-blue-50 px-2.5 py-1 text-xs font-semibold text-blue-700 hover:bg-blue-100 transition-colors"
-                                >
-                                  <span aria-hidden="true">🔗</span>
-                                  <span>Link</span>
-                                </a>
-                              )}
-                              {!lesson.homeworkFileUrl && !lesson.homeworkLink && (
-                                <span className="text-ink-muted">—</span>
-                              )}
-                            </div>
+                            {(lesson.contentFileUrl || lesson.contentLink || lesson.homeworkFileUrl || lesson.homeworkLink) ? (
+                              <div className="space-y-1.5">
+                                {(lesson.contentFileUrl || lesson.contentLink) && (
+                                  <div className="flex flex-wrap items-center gap-1.5">
+                                    <span className="text-[10px] font-semibold uppercase tracking-wider text-ink-muted">
+                                      Bài học:
+                                    </span>
+                                    {lesson.contentFileUrl && (
+                                      <a
+                                        href={lesson.contentFileUrl}
+                                        target="_blank"
+                                        rel="noopener noreferrer"
+                                        title={`Mở/tải file nội dung: ${getFileNameFromUrl(lesson.contentFileUrl)}`}
+                                        className="inline-flex items-center gap-1 rounded-full border border-teal/30 bg-teal/5 px-2.5 py-0.5 text-xs font-semibold text-teal hover:bg-teal/10 transition-colors"
+                                      >
+                                        <span aria-hidden="true">📄</span>
+                                        <span>File nội dung</span>
+                                      </a>
+                                    )}
+                                    {lesson.contentLink && (
+                                      <a
+                                        href={lesson.contentLink}
+                                        target="_blank"
+                                        rel="noopener noreferrer"
+                                        title={`Mở link nội dung: ${lesson.contentLink}`}
+                                        className="inline-flex items-center gap-1 rounded-full border border-indigo-200 bg-indigo-50 px-2.5 py-0.5 text-xs font-semibold text-indigo-700 hover:bg-indigo-100 transition-colors"
+                                      >
+                                        <span aria-hidden="true">🔗</span>
+                                        <span>Link nội dung</span>
+                                      </a>
+                                    )}
+                                  </div>
+                                )}
+                                {(lesson.homeworkFileUrl || lesson.homeworkLink) && (
+                                  <div className="flex flex-wrap items-center gap-1.5">
+                                    <span className="text-[10px] font-semibold uppercase tracking-wider text-ink-muted">
+                                      Bài tập:
+                                    </span>
+                                    {lesson.homeworkFileUrl && (
+                                      <a
+                                        href={lesson.homeworkFileUrl}
+                                        target="_blank"
+                                        rel="noopener noreferrer"
+                                        title={`Mở/tải file bài tập: ${getFileNameFromUrl(lesson.homeworkFileUrl)}`}
+                                        className="inline-flex items-center gap-1 rounded-full border border-line bg-surface px-2.5 py-0.5 text-xs font-semibold text-teal hover:bg-gold-soft hover:border-gold/50 transition-colors"
+                                      >
+                                        <span aria-hidden="true">📎</span>
+                                        <span>File bài tập</span>
+                                      </a>
+                                    )}
+                                    {lesson.homeworkLink && (
+                                      <a
+                                        href={lesson.homeworkLink}
+                                        target="_blank"
+                                        rel="noopener noreferrer"
+                                        title={`Mở link bài tập: ${lesson.homeworkLink}`}
+                                        className="inline-flex items-center gap-1 rounded-full border border-blue-200 bg-blue-50 px-2.5 py-0.5 text-xs font-semibold text-blue-700 hover:bg-blue-100 transition-colors"
+                                      >
+                                        <span aria-hidden="true">🔗</span>
+                                        <span>Link bài tập</span>
+                                      </a>
+                                    )}
+                                  </div>
+                                )}
+                              </div>
+                            ) : (
+                              <span className="text-ink-muted">—</span>
+                            )}
                           </td>
 
                           <td className="px-3 py-3 text-center whitespace-nowrap">
@@ -711,6 +750,36 @@ export default function CourseCurriculum() {
                         </p>
                       )}
 
+                      {(lesson.contentFileUrl || lesson.contentLink) && (
+                        <div className="rounded-xl border border-teal/25 bg-teal/5 p-2.5 space-y-1.5 text-xs">
+                          <div className="text-teal font-semibold">Tài liệu nội dung bài học</div>
+                          <div className="flex flex-wrap items-center gap-2">
+                            {lesson.contentFileUrl && (
+                              <a
+                                href={lesson.contentFileUrl}
+                                target="_blank"
+                                rel="noopener noreferrer"
+                                className="inline-flex items-center gap-1 rounded-full border border-teal/30 bg-surface px-2.5 py-1 text-xs font-semibold text-teal"
+                              >
+                                <span aria-hidden="true">📄</span>
+                                <span>File nội dung</span>
+                              </a>
+                            )}
+                            {lesson.contentLink && (
+                              <a
+                                href={lesson.contentLink}
+                                target="_blank"
+                                rel="noopener noreferrer"
+                                className="inline-flex items-center gap-1 rounded-full border border-indigo-200 bg-indigo-50 px-2.5 py-1 text-xs font-semibold text-indigo-700"
+                              >
+                                <span aria-hidden="true">🔗</span>
+                                <span>Link nội dung</span>
+                              </a>
+                            )}
+                          </div>
+                        </div>
+                      )}
+
                       <div className="rounded-xl border border-line/70 bg-surface-subtle p-2.5 space-y-1.5 text-xs">
                         <div className="text-ink-muted font-medium">
                           Bài tập mẫu:{' '}
@@ -727,8 +796,8 @@ export default function CourseCurriculum() {
                                 rel="noopener noreferrer"
                                 className="inline-flex items-center gap-1 rounded-full border border-line bg-surface px-2.5 py-1 text-xs font-semibold text-teal"
                               >
-                                <span>📎</span>
-                                <span>Mở / tải file</span>
+                                <span aria-hidden="true">📎</span>
+                                <span>File bài tập</span>
                               </a>
                             )}
                             {lesson.homeworkLink && (
@@ -738,8 +807,8 @@ export default function CourseCurriculum() {
                                 rel="noopener noreferrer"
                                 className="inline-flex items-center gap-1 rounded-full border border-blue-200 bg-blue-50 px-2.5 py-1 text-xs font-semibold text-blue-700"
                               >
-                                <span>🔗</span>
-                                <span>Mở link</span>
+                                <span aria-hidden="true">🔗</span>
+                                <span>Link bài tập</span>
                               </a>
                             )}
                           </div>
@@ -833,6 +902,52 @@ export default function CourseCurriculum() {
   );
 }
 
+// ==================== COMPONENT HIỂN THỊ TỆP ĐÍNH KÈM TRONG CHI TIẾT ====================
+function FileAttachmentCard({ url, emptyText, icon = '📎' }) {
+  if (!url) {
+    return <p className="text-xs text-ink-muted italic">{emptyText}</p>;
+  }
+
+  const fileIsImage = isImageUrl(url);
+  const fileName = getFileNameFromUrl(url);
+
+  return (
+    <div className="flex flex-col sm:flex-row sm:items-center gap-3 rounded-xl border border-line bg-surface-subtle p-3">
+      {fileIsImage && (
+        <a
+          href={url}
+          target="_blank"
+          rel="noopener noreferrer"
+          className="shrink-0"
+        >
+          <img
+            src={url}
+            alt={fileName}
+            className="h-16 w-16 rounded-lg border border-line object-cover bg-surface"
+          />
+        </a>
+      )}
+      <div className="min-w-0 flex-1">
+        <p className="text-xs font-semibold text-ink truncate" title={fileName}>
+          {icon} {fileName}
+        </p>
+        <p className="text-[11px] text-ink-muted truncate" title={url}>
+          {url}
+        </p>
+      </div>
+      <SecondaryButton
+        as="a"
+        href={url}
+        target="_blank"
+        rel="noopener noreferrer"
+        className="px-3.5 py-1.5 text-xs shrink-0"
+      >
+        Mở / Tải file ↗
+      </SecondaryButton>
+    </div>
+  );
+}
+
 // ==================== MODAL XEM CHI TIẾT BÀI HỌC ====================
 function LessonDetailModal({ lesson, isSuperAdmin, onClose, onEdit }) {
   useEffect(() => {
@@ -842,9 +957,6 @@ function LessonDetailModal({ lesson, isSuperAdmin, onClose, onEdit }) {
     window.addEventListener('keydown', handleKeyDown);
     return () => window.removeEventListener('keydown', handleKeyDown);
   }, [onClose]);
-
-  const fileIsImage = isImageUrl(lesson.homeworkFileUrl);
-  const fileName = getFileNameFromUrl(lesson.homeworkFileUrl);
 
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-teal-deep/40 backdrop-blur-[2px] modal-backdrop overflow-y-auto">
@@ -893,14 +1005,53 @@ function LessonDetailModal({ lesson, isSuperAdmin, onClose, onEdit }) {
 
         {/* Body */}
         <div className="p-6 space-y-5 max-h-[calc(85vh-140px)] overflow-y-auto">
-          {/* Nội dung học */}
-          <section className="space-y-2">
-            <h3 className="text-xs font-bold uppercase tracking-wider text-ink-muted">
+          {/* Nội dung bài học */}
+          <section className="space-y-3">
+            <h3 className="text-xs font-bold uppercase tracking-wider text-teal">
               Nội dung bài học
             </h3>
-            <div className="rounded-card border border-line/70 bg-surface-subtle p-4 text-sm text-ink leading-relaxed whitespace-pre-line">
-              {lesson.content || (
-                <span className="text-ink-muted italic">Chưa cập nhật nội dung chi tiết cho buổi học này.</span>
+            <div className="rounded-card border border-line/70 bg-surface p-4 space-y-3">
+              <div className="rounded-xl border border-line/60 bg-surface-subtle p-3.5 text-sm text-ink leading-relaxed whitespace-pre-line">
+                {lesson.content || (
+                  <span className="text-ink-muted italic">Chưa cập nhật nội dung chi tiết cho buổi học này.</span>
+                )}
+              </div>
+
+              {(lesson.contentFileUrl || lesson.contentLink) && (
+                <>
+                  {/* Tệp nội dung bài học */}
+                  {lesson.contentFileUrl && (
+                    <div className="pt-2 border-t border-line/60 space-y-2">
+                      <p className="text-[11px] font-semibold uppercase tracking-wider text-ink-muted">
+                        Tệp nội dung bài học
+                      </p>
+                      <FileAttachmentCard
+                        url={lesson.contentFileUrl}
+                        emptyText="Không có tệp nội dung bài học."
+                        icon="📄"
+                      />
+                    </div>
+                  )}
+
+                  {/* Link nội dung bài học */}
+                  {lesson.contentLink && (
+                    <div className="pt-2 border-t border-line/60 space-y-1.5">
+                      <p className="text-[11px] font-semibold uppercase tracking-wider text-ink-muted">
+                        Link nội dung bài học
+                      </p>
+                      <a
+                        href={lesson.contentLink}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        className="inline-flex items-center gap-1.5 text-xs md:text-sm font-medium text-teal hover:text-gold-active underline underline-offset-2 break-all"
+                      >
+                        <span>🔗</span>
+                        <span>{lesson.contentLink}</span>
+                        <span aria-hidden="true">↗</span>
+                      </a>
+                    </div>
+                  )}
+                </>
               )}
             </div>
           </section>
@@ -936,51 +1087,19 @@ function LessonDetailModal({ lesson, isSuperAdmin, onClose, onEdit }) {
               {/* Tệp đính kèm */}
               <div className="pt-2 border-t border-line/60 space-y-2">
                 <p className="text-[11px] font-semibold uppercase tracking-wider text-ink-muted">
-                  Tệp đính kèm
+                  Tệp đính kèm bài tập mẫu
                 </p>
-                {lesson.homeworkFileUrl ? (
-                  <div className="flex flex-col sm:flex-row sm:items-center gap-3 rounded-xl border border-line bg-surface-subtle p-3">
-                    {fileIsImage && (
-                      <a
-                        href={lesson.homeworkFileUrl}
-                        target="_blank"
-                        rel="noopener noreferrer"
-                        className="shrink-0"
-                      >
-                        <img
-                          src={lesson.homeworkFileUrl}
-                          alt={fileName}
-                          className="h-16 w-16 rounded-lg border border-line object-cover bg-surface"
-                        />
-                      </a>
-                    )}
-                    <div className="min-w-0 flex-1">
-                      <p className="text-xs font-semibold text-ink truncate" title={fileName}>
-                        📎 {fileName}
-                      </p>
-                      <p className="text-[11px] text-ink-muted truncate" title={lesson.homeworkFileUrl}>
-                        {lesson.homeworkFileUrl}
-                      </p>
-                    </div>
-                    <SecondaryButton
-                      as="a"
-                      href={lesson.homeworkFileUrl}
-                      target="_blank"
-                      rel="noopener noreferrer"
-                      className="px-3.5 py-1.5 text-xs shrink-0"
-                    >
-                      Mở / Tải file ↗
-                    </SecondaryButton>
-                  </div>
-                ) : (
-                  <p className="text-xs text-ink-muted italic">Không có tệp đính kèm.</p>
-                )}
+                <FileAttachmentCard
+                  url={lesson.homeworkFileUrl}
+                  emptyText="Không có tệp đính kèm."
+                  icon="📎"
+                />
               </div>
 
               {/* Link tham khảo */}
               <div className="pt-2 border-t border-line/60 space-y-1.5">
                 <p className="text-[11px] font-semibold uppercase tracking-wider text-ink-muted">
-                  Link tham khảo
+                  Link tham khảo bài tập mẫu
                 </p>
                 {lesson.homeworkLink ? (
                   <a
@@ -1017,6 +1136,118 @@ function LessonDetailModal({ lesson, isSuperAdmin, onClose, onEdit }) {
   );
 }
 
+// ==================== FIELD UPLOAD FILE DÙNG CHUNG ====================
+function FileUploadField({
+  label,
+  fileUrl,
+  uploadedFileName,
+  uploading,
+  uploadError,
+  disabled,
+  icon = '📎',
+  uploadButtonText = 'Tải tệp đính kèm',
+  onUploadFile,
+  onRemoveFile,
+}) {
+  const inputRef = useRef(null);
+
+  const handleChange = (e) => {
+    const file = e.target.files?.[0];
+    e.target.value = '';
+    if (file) {
+      onUploadFile(file);
+    }
+  };
+
+  return (
+    <div>
+      <label className="block text-xs font-semibold text-ink mb-1.5">
+        {label}
+      </label>
+
+      <input
+        ref={inputRef}
+        type="file"
+        accept={ACCEPT_UPLOAD_ATTR}
+        onChange={handleChange}
+        disabled={uploading || disabled}
+        className="hidden"
+      />
+
+      <div className="flex flex-wrap items-center gap-2.5">
+        <SecondaryButton
+          type="button"
+          onClick={() => inputRef.current?.click()}
+          disabled={uploading || disabled}
+          className="px-4 py-2 text-xs"
+        >
+          {uploading ? (
+            <>
+              <span className="h-3.5 w-3.5 rounded-full border-2 border-teal border-t-transparent animate-spin" />
+              <span>Đang tải lên...</span>
+            </>
+          ) : (
+            <>
+              <span aria-hidden="true">{icon}</span>
+              <span>{fileUrl ? 'Chọn tệp khác' : uploadButtonText}</span>
+            </>
+          )}
+        </SecondaryButton>
+        <span className="text-[11px] text-ink-muted">
+          Ảnh (JPG, PNG, GIF, WEBP) hoặc PDF, DOC, DOCX, XLS, XLSX • Tối đa 5 MB
+        </span>
+      </div>
+
+      {uploadError && (
+        <p className="mt-1.5 text-xs font-medium text-rose-600">{uploadError}</p>
+      )}
+
+      {fileUrl && (
+        <div className="mt-2.5 flex items-center justify-between gap-3 rounded-xl border border-line bg-surface p-2.5">
+          <div className="min-w-0 flex-1">
+            <a
+              href={fileUrl}
+              target="_blank"
+              rel="noopener noreferrer"
+              className="text-xs font-semibold text-teal hover:text-gold-active underline underline-offset-2 truncate block"
+              title={fileUrl}
+            >
+              {icon} {uploadedFileName || getFileNameFromUrl(fileUrl)}
+            </a>
+          </div>
+          <button
+            type="button"
+            onClick={onRemoveFile}
+            disabled={uploading || disabled}
+            className="inline-flex shrink-0 items-center gap-1 rounded-full border border-rose-200 bg-rose-50 px-2.5 py-1 text-xs font-semibold text-rose-700 hover:bg-rose-100 cursor-pointer disabled:opacity-50"
+          >
+            <span>✕</span>
+            <span>Gỡ file</span>
+          </button>
+        </div>
+      )}
+    </div>
+  );
+}
+
+function extractApiErrorMessage(err, fallback) {
+  const data = err?.response?.data;
+  if (typeof data?.message === 'string' && data.message.trim()) {
+    return data.message;
+  }
+  if (data?.errors && typeof data.errors === 'object') {
+    const firstKey = Object.keys(data.errors)[0];
+    const firstErr = firstKey ? data.errors[firstKey] : null;
+    if (Array.isArray(firstErr) && firstErr[0]) {
+      return firstErr[0];
+    }
+    if (typeof firstErr === 'string' && firstErr.trim()) {
+      return firstErr;
+    }
+  }
+  return fallback;
+}
+
 // ==================== MODAL THÊM / SỬA BÀI HỌC (CHỈ SUPERADMIN) ====================
 function LessonFormModal({
   mode,
@@ -1028,57 +1259,67 @@ function LessonFormModal({
   onSuccess,
 }) {
   const isEdit = mode === 'EDIT';
-  const fileInputRef = useRef(null);
 
+  // Phần 1: Nội dung bài học
   const [lessonNumber, setLessonNumber] = useState(
     isEdit ? String(lesson?.lessonNumber ?? 1) : String(suggestedLessonNumber || 1)
   );
   const [title, setTitle] = useState(lesson?.title || '');
   const [content, setContent] = useState(lesson?.content || '');
+  const [contentFileUrl, setContentFileUrl] = useState(lesson?.contentFileUrl || '');
+  const [uploadedContentFileName, setUploadedContentFileName] = useState(
+    lesson?.contentFileUrl ? getFileNameFromUrl(lesson.contentFileUrl) : ''
+  );
+  const [contentLink, setContentLink] = useState(lesson?.contentLink || '');
+  const [uploadingContentFile, setUploadingContentFile] = useState(false);
+  const [contentFileUploadError, setContentFileUploadError] = useState('');
+
+  // Phần 2: Bài tập mẫu
   const [homeworkTitle, setHomeworkTitle] = useState(lesson?.homeworkTitle || '');
   const [homeworkDescription, setHomeworkDescription] = useState(
     lesson?.homeworkDescription || ''
   );
   const [homeworkFileUrl, setHomeworkFileUrl] = useState(lesson?.homeworkFileUrl || '');
-  const [uploadedFileName, setUploadedFileName] = useState(
+  const [uploadedHomeworkFileName, setUploadedHomeworkFileName] = useState(
     lesson?.homeworkFileUrl ? getFileNameFromUrl(lesson.homeworkFileUrl) : ''
   );
   const [homeworkLink, setHomeworkLink] = useState(lesson?.homeworkLink || '');
-  const [isActive, setIsActive] = useState(lesson?.isActive ?? true);
+  const [uploadingHomeworkFile, setUploadingHomeworkFile] = useState(false);
+  const [homeworkFileUploadError, setHomeworkFileUploadError] = useState('');
 
-  const [uploadingFile, setUploadingFile] = useState(false);
-  const [fileUploadError, setFileUploadError] = useState('');
+  const [isActive, setIsActive] = useState(lesson?.isActive ?? true);
   const [submitting, setSubmitting] = useState(false);
   const [formError, setFormError] = useState('');
 
+  const isUploadingAny = uploadingContentFile || uploadingHomeworkFile;
+
   useEffect(() => {
     const handleKeyDown = (e) => {
-      if (e.key === 'Escape' && !submitting && !uploadingFile) {
+      if (e.key === 'Escape' && !submitting && !isUploadingAny) {
         onClose();
       }
     };
     window.addEventListener('keydown', handleKeyDown);
     return () => window.removeEventListener('keydown', handleKeyDown);
-  }, [onClose, submitting, uploadingFile]);
+  }, [onClose, submitting, isUploadingAny]);
 
-  const handleFileChange = async (e) => {
-    const file = e.target.files?.[0];
-    e.target.value = '';
-    if (!file) return;
-
-    setFileUploadError('');
+  const uploadGeneralFile = async (
+    file,
+    { setUploading, setErrorMsg, setFileUrl, setFileName }
+  ) => {
+    setErrorMsg('');
 
     const lowerName = (file.name || '').toLowerCase();
     const hasValidExt = ALLOWED_UPLOAD_EXTENSIONS.some((ext) => lowerName.endsWith(ext));
     if (!hasValidExt) {
-      setFileUploadError(
+      setErrorMsg(
         'Định dạng tệp không hợp lệ. Chỉ chấp nhận ảnh (JPG, JPEG, PNG, GIF, WEBP) hoặc tài liệu (PDF, DOC, DOCX, XLS, XLSX).'
       );
       return;
     }
 
     if (file.size > MAX_UPLOAD_SIZE_BYTES) {
-      setFileUploadError('Dung lượng tệp vượt quá 5 MB. Vui lòng chọn tệp nhỏ hơn.');
+      setErrorMsg('Dung lượng tệp vượt quá 5 MB. Vui lòng chọn tệp nhỏ hơn.');
       return;
     }
 
@@ -1086,34 +1327,59 @@ function LessonFormModal({
     formData.append('file', file);
     formData.append('folder', 'general');
 
-    setUploadingFile(true);
+    setUploading(true);
     try {
       const res = await axiosClient.post('/uploads/image?folder=general', formData, {
         headers: { 'Content-Type': 'multipart/form-data' },
       });
       const url = res.data?.url;
       if (url) {
-        setHomeworkFileUrl(url);
-        setUploadedFileName(file.name);
+        setFileUrl(url);
+        setFileName(file.name);
       } else {
-        setFileUploadError('Không nhận được đường dẫn tệp từ máy chủ. Vui lòng thử lại.');
+        setErrorMsg('Không nhận được đường dẫn tệp từ máy chủ. Vui lòng thử lại.');
       }
     } catch (err) {
-      console.error('Lỗi khi tải tệp bài tập mẫu:', err);
-      setFileUploadError(
-        err.response?.data?.message ||
+      console.error('Lỗi khi tải tệp lên:', err);
+      setErrorMsg(
+        extractApiErrorMessage(
+          err,
           'Tải tệp lên thất bại. Vui lòng kiểm tra kết nối máy chủ và thử lại.'
+        )
       );
     } finally {
-      setUploadingFile(false);
+      setUploading(false);
     }
   };
 
-  const handleRemoveFile = () => {
-    if (uploadingFile || submitting) return;
+  const handleUploadContentFile = (file) =>
+    uploadGeneralFile(file, {
+      setUploading: setUploadingContentFile,
+      setErrorMsg: setContentFileUploadError,
+      setFileUrl: setContentFileUrl,
+      setFileName: setUploadedContentFileName,
+    });
+
+  const handleRemoveContentFile = () => {
+    if (uploadingContentFile || submitting) return;
+    setContentFileUrl('');
+    setUploadedContentFileName('');
+    setContentFileUploadError('');
+  };
+
+  const handleUploadHomeworkFile = (file) =>
+    uploadGeneralFile(file, {
+      setUploading: setUploadingHomeworkFile,
+      setErrorMsg: setHomeworkFileUploadError,
+      setFileUrl: setHomeworkFileUrl,
+      setFileName: setUploadedHomeworkFileName,
+    });
+
+  const handleRemoveHomeworkFile = () => {
+    if (uploadingHomeworkFile || submitting) return;
     setHomeworkFileUrl('');
-    setUploadedFileName('');
-    setFileUploadError('');
+    setUploadedHomeworkFileName('');
+    setHomeworkFileUploadError('');
   };
 
   const handleSubmit = async (e) => {
@@ -1132,9 +1398,15 @@ function LessonFormModal({
       return;
     }
 
-    const trimmedLink = homeworkLink.trim();
-    if (trimmedLink && !isValidHttpUrl(trimmedLink)) {
-      setFormError('Link tham khảo phải là URL hợp lệ bắt đầu bằng http:// hoặc https://.');
+    const trimmedContentLink = contentLink.trim();
+    if (trimmedContentLink && !isValidHttpUrl(trimmedContentLink)) {
+      setFormError('Link nội dung bài học phải là URL hợp lệ bắt đầu bằng http:// hoặc https://.');
+      return;
+    }
+
+    const trimmedHomeworkLink = homeworkLink.trim();
+    if (trimmedHomeworkLink && !isValidHttpUrl(trimmedHomeworkLink)) {
+      setFormError('Link tham khảo bài tập mẫu phải là URL hợp lệ bắt đầu bằng http:// hoặc https://.');
       return;
     }
 
@@ -1144,10 +1416,12 @@ function LessonFormModal({
         lessonNumber: parsedLessonNumber,
         title: trimmedTitle,
         content: content.trim() || null,
+        contentFileUrl: contentFileUrl.trim() || null,
+        contentLink: trimmedContentLink || null,
         homeworkTitle: homeworkTitle.trim() || null,
         homeworkDescription: homeworkDescription.trim() || null,
         homeworkFileUrl: homeworkFileUrl.trim() || null,
-        homeworkLink: trimmedLink || null,
+        homeworkLink: trimmedHomeworkLink || null,
       };
 
       if (isEdit) {
@@ -1167,13 +1441,17 @@ function LessonFormModal({
       console.error('Lỗi khi lưu bài học giáo trình:', err);
       if (err.response?.status === 409) {
         setFormError(
-          err.response?.data?.message ||
+          extractApiErrorMessage(
+            err,
             `Khóa học này đã có bài học số ${parsedLessonNumber} đang hoạt động. Vui lòng chọn số buổi khác.`
+          )
         );
       } else {
         setFormError(
-          err.response?.data?.message ||
+          extractApiErrorMessage(
+            err,
             'Không thể lưu bài học. Vui lòng kiểm tra kết nối máy chủ và thử lại.'
+          )
         );
       }
     } finally {
@@ -1204,7 +1482,7 @@ function LessonFormModal({
             <button
               type="button"
               onClick={onClose}
-              disabled={submitting || uploadingFile}
+              disabled={submitting || isUploadingAny}
               aria-label="Đóng hộp thoại"
               className="w-9 h-9 rounded-full flex items-center justify-center text-ink-muted hover:bg-surface hover:text-ink cursor-pointer disabled:opacity-50"
             >
@@ -1213,7 +1491,7 @@ function LessonFormModal({
           </div>
 
           {/* Body */}
-          <div className="p-6 space-y-4 max-h-[calc(85vh-135px)] overflow-y-auto">
+          <div className="p-6 space-y-5 max-h-[calc(85vh-135px)] overflow-y-auto">
             {formError && (
               <div
                 role="alert"
@@ -1224,64 +1502,105 @@ function LessonFormModal({
               </div>
             )}
 
-            {/* Số buổi + Tên bài */}
-            <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
+            {/* PHẦN 1: NỘI DUNG BÀI HỌC */}
+            <div className="rounded-card border border-teal/25 bg-teal/[0.03] p-4 space-y-4">
+              <div className="flex items-center justify-between gap-2 pb-2 border-b border-teal/15">
+                <h3 className="text-xs font-bold uppercase tracking-wider text-teal">
+                  Phần 1: Nội dung bài học
+                </h3>
+                <span className="text-[11px] text-ink-muted">Thông tin chính của buổi học</span>
+              </div>
+
+              {/* Số buổi + Tên bài */}
+              <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
+                <div>
+                  <label htmlFor="lesson-number-input" className="block text-xs font-semibold text-ink mb-1.5">
+                    Số buổi <span className="text-rose-600">*</span>
+                  </label>
+                  <InputPill
+                    id="lesson-number-input"
+                    type="number"
+                    required
+                    min={1}
+                    step={1}
+                    value={lessonNumber}
+                    onChange={(e) => setLessonNumber(e.target.value)}
+                    className="font-mono"
+                  />
+                  <p className="mt-1 text-[11px] text-ink-muted">
+                    {isEdit
+                      ? 'Đổi số buổi để sắp xếp lại thứ tự bài.'
+                      : `Tự động gợi ý buổi tiếp theo (${suggestedLessonNumber}).`}
+                  </p>
+                </div>
+
+                <div className="sm:col-span-2">
+                  <label htmlFor="lesson-title-input" className="block text-xs font-semibold text-ink mb-1.5">
+                    Tên bài học <span className="text-rose-600">*</span>
+                  </label>
+                  <InputPill
+                    id="lesson-title-input"
+                    type="text"
+                    required
+                    placeholder="VD: Làm quen nét cơ bản, Tư duy phân loại..."
+                    value={title}
+                    onChange={(e) => setTitle(e.target.value)}
+                  />
+                </div>
+              </div>
+
+              {/* Nội dung chính */}
               <div>
-                <label htmlFor="lesson-number-input" className="block text-xs font-semibold text-ink mb-1.5">
-                  Số buổi <span className="text-rose-600">*</span>
+                <label htmlFor="lesson-content-input" className="block text-xs font-semibold text-ink mb-1.5">
+                  Nội dung chính <span className="text-ink-muted font-normal">(tùy chọn)</span>
+                </label>
+                <textarea
+                  id="lesson-content-input"
+                  rows={4}
+                  placeholder="Mục tiêu buổi học, kiến thức trọng tâm, hoạt động trên lớp..."
+                  value={content}
+                  onChange={(e) => setContent(e.target.value)}
+                  className="w-full p-3.5 text-xs md:text-sm bg-surface border border-line rounded-2xl text-ink focus:outline-none focus:border-gold focus:ring-2 focus:ring-gold/25 placeholder:text-ink-muted"
+                />
+              </div>
+
+              {/* File nội dung bài học */}
+              <FileUploadField
+                label="File nội dung bài học"
+                fileUrl={contentFileUrl}
+                uploadedFileName={uploadedContentFileName}
+                uploading={uploadingContentFile}
+                uploadError={contentFileUploadError}
+                disabled={submitting}
+                icon="📄"
+                uploadButtonText="Tải file nội dung"
+                onUploadFile={handleUploadContentFile}
+                onRemoveFile={handleRemoveContentFile}
+              />
+
+              {/* Link nội dung bài học */}
+              <div>
+                <label htmlFor="content-link-input" className="block text-xs font-semibold text-ink mb-1.5">
+                  Link nội dung bài học
                 </label>
                 <InputPill
-                  id="lesson-number-input"
-                  type="number"
-                  required
-                  min={1}
-                  step={1}
-                  value={lessonNumber}
-                  onChange={(e) => setLessonNumber(e.target.value)}
-                  className="font-mono"
+                  id="content-link-input"
+                  type="url"
+                  placeholder="https://..."
+                  value={contentLink}
+                  onChange={(e) => setContentLink(e.target.value)}
                 />
                 <p className="mt-1 text-[11px] text-ink-muted">
-                  {isEdit
-                    ? 'Đổi số buổi để sắp xếp lại thứ tự bài.'
-                    : `Tự động gợi ý buổi tiếp theo (${suggestedLessonNumber}).`}
+                  Nhập đường dẫn bắt đầu bằng http:// hoặc https:// (slide bài giảng, Google Drive, video...).
                 </p>
               </div>
-
-              <div className="sm:col-span-2">
-                <label htmlFor="lesson-title-input" className="block text-xs font-semibold text-ink mb-1.5">
-                  Tên bài học <span className="text-rose-600">*</span>
-                </label>
-                <InputPill
-                  id="lesson-title-input"
-                  type="text"
-                  required
-                  placeholder="VD: Làm quen nét cơ bản, Tư duy phân loại..."
-                  value={title}
-                  onChange={(e) => setTitle(e.target.value)}
-                />
-              </div>
             </div>
 
-            {/* Nội dung học */}
-            <div>
-              <label htmlFor="lesson-content-input" className="block text-xs font-semibold text-ink mb-1.5">
-                Nội dung học <span className="text-ink-muted font-normal">(tùy chọn)</span>
-              </label>
-              <textarea
-                id="lesson-content-input"
-                rows={4}
-                placeholder="Mục tiêu buổi học, kiến thức trọng tâm, hoạt động trên lớp..."
-                value={content}
-                onChange={(e) => setContent(e.target.value)}
-                className="w-full p-3.5 text-xs md:text-sm bg-surface border border-line rounded-2xl text-ink focus:outline-none focus:border-gold focus:ring-2 focus:ring-gold/25 placeholder:text-ink-muted"
-              />
-            </div>
-
-            {/* Phần Bài tập mẫu */}
+            {/* PHẦN 2: BÀI TẬP MẪU */}
             <div className="rounded-card border border-line/80 bg-surface-subtle/60 p-4 space-y-4">
-              <div className="flex items-center justify-between gap-2">
+              <div className="flex items-center justify-between gap-2 pb-2 border-b border-line/60">
                 <h3 className="text-xs font-bold uppercase tracking-wider text-teal">
-                  Bài tập mẫu đi kèm
+                  Phần 2: Bài tập mẫu
                 </h3>
                 <span className="text-[11px] text-ink-muted">Tùy chọn</span>
               </div>
@@ -1315,79 +1634,24 @@ function LessonFormModal({
                 />
               </div>
 
-              {/* Đính file */}
-              <div>
-                <label className="block text-xs font-semibold text-ink mb-1.5">
-                  Đính tệp bài tập mẫu
-                </label>
-
-                <input
-                  ref={fileInputRef}
-                  type="file"
-                  accept={ACCEPT_UPLOAD_ATTR}
-                  onChange={handleFileChange}
-                  disabled={uploadingFile || submitting}
-                  className="hidden"
-                />
-
-                <div className="flex flex-wrap items-center gap-2.5">
-                  <SecondaryButton
-                    type="button"
-                    onClick={() => fileInputRef.current?.click()}
-                    disabled={uploadingFile || submitting}
-                    className="px-4 py-2 text-xs"
-                  >
-                    {uploadingFile ? (
-                      <>
-                        <span className="h-3.5 w-3.5 rounded-full border-2 border-teal border-t-transparent animate-spin" />
-                        <span>Đang tải lên...</span>
-                      </>
-                    ) : (
-                      <>
-                        <span aria-hidden="true">📎</span>
-                        <span>{homeworkFileUrl ? 'Chọn tệp khác' : 'Tải tệp đính kèm'}</span>
-                      </>
-                    )}
-                  </SecondaryButton>
-                  <span className="text-[11px] text-ink-muted">
-                    Ảnh (JPG, PNG, GIF, WEBP) hoặc PDF, DOC, DOCX, XLS, XLSX • Tối đa 5 MB
-                  </span>
-                </div>
-
-                {fileUploadError && (
-                  <p className="mt-1.5 text-xs font-medium text-rose-600">{fileUploadError}</p>
-                )}
-
-                {homeworkFileUrl && (
-                  <div className="mt-2.5 flex items-center justify-between gap-3 rounded-xl border border-line bg-surface p-2.5">
-                    <div className="min-w-0 flex-1">
-                      <a
-                        href={homeworkFileUrl}
-                        target="_blank"
-                        rel="noopener noreferrer"
-                        className="text-xs font-semibold text-teal hover:text-gold-active underline underline-offset-2 truncate block"
-                        title={homeworkFileUrl}
-                      >
-                        📎 {uploadedFileName || getFileNameFromUrl(homeworkFileUrl)}
-                      </a>
-                    </div>
-                    <button
-                      type="button"
-                      onClick={handleRemoveFile}
-                      disabled={uploadingFile || submitting}
-                      className="inline-flex shrink-0 items-center gap-1 rounded-full border border-rose-200 bg-rose-50 px-2.5 py-1 text-xs font-semibold text-rose-700 hover:bg-rose-100 cursor-pointer disabled:opacity-50"
-                    >
-                      <span>✕</span>
-                      <span>Gỡ file</span>
-                    </button>
-                  </div>
-                )}
-              </div>
+              {/* Đính file bài tập mẫu */}
+              <FileUploadField
+                label="Đính tệp bài tập mẫu"
+                fileUrl={homeworkFileUrl}
+                uploadedFileName={uploadedHomeworkFileName}
+                uploading={uploadingHomeworkFile}
+                uploadError={homeworkFileUploadError}
+                disabled={submitting}
+                icon="📎"
+                uploadButtonText="Tải tệp đính kèm"
+                onUploadFile={handleUploadHomeworkFile}
+                onRemoveFile={handleRemoveHomeworkFile}
+              />
 
               {/* Link tham khảo */}
               <div>
                 <label htmlFor="homework-link-input" className="block text-xs font-semibold text-ink mb-1.5">
-                  Link tham khảo
+                  Link tham khảo bài tập mẫu
                 </label>
                 <InputPill
                   id="homework-link-input"
@@ -1425,13 +1689,13 @@ function LessonFormModal({
             <SecondaryButton
               type="button"
               onClick={onClose}
-              disabled={submitting || uploadingFile}
+              disabled={submitting || isUploadingAny}
             >
               Hủy
             </SecondaryButton>
             <PrimaryButton
               type="submit"
-              disabled={submitting || uploadingFile}
+              disabled={submitting || isUploadingAny}
             >
               {submitting ? 'Đang lưu...' : isEdit ? 'Lưu thay đổi' : 'Thêm bài học'}
             </PrimaryButton>

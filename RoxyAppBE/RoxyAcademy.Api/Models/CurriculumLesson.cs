@@ -15,6 +15,10 @@ public partial class CurriculumLesson
 
     public string? Content { get; set; }
 
+    public string? ContentFileUrl { get; set; }
+
+    public string? ContentLink { get; set; }
+
     public string? HomeworkTitle { get; set; }
 
     public string? HomeworkDescription { get; set; }

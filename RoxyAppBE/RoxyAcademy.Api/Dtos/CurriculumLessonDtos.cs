@@ -19,6 +19,8 @@ public record CurriculumLessonDto(
     int LessonNumber,
     string Title,
     string? Content,
+    string? ContentFileUrl,
+    string? ContentLink,
     string? HomeworkTitle,
     string? HomeworkDescription,
     string? HomeworkFileUrl,
@@ -42,6 +44,12 @@ public class CreateCurriculumLessonRequest
 
     public string? Content { get; set; }
 
+    [StringLength(500, ErrorMessage = "Đường dẫn tệp nội dung bài học không được vượt quá 500 ký tự.")]
+    public string? ContentFileUrl { get; set; }
+
+    [StringLength(500, ErrorMessage = "Liên kết nội dung bài học không được vượt quá 500 ký tự.")]
+    public string? ContentLink { get; set; }
+
     [StringLength(200, ErrorMessage = "Tiêu đề bài tập mẫu không được vượt quá 200 ký tự.")]
     public string? HomeworkTitle { get; set; }
 
@@ -64,6 +72,12 @@ public class UpdateCurriculumLessonRequest
     public string Title { get; set; } = "";
 
     public string? Content { get; set; }
+
+    [StringLength(500, ErrorMessage = "Đường dẫn tệp nội dung bài học không được vượt quá 500 ký tự.")]
+    public string? ContentFileUrl { get; set; }
+
+    [StringLength(500, ErrorMessage = "Liên kết nội dung bài học không được vượt quá 500 ký tự.")]
+    public string? ContentLink { get; set; }
 
     [StringLength(200, ErrorMessage = "Tiêu đề bài tập mẫu không được vượt quá 200 ký tự.")]
     public string? HomeworkTitle { get; set; }
