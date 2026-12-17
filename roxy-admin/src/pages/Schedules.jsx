@@ -76,6 +76,7 @@ export default function Schedules() {
 
   const isSuperAdmin = currentUser.role === 'SuperAdmin';
   const isBranchManager = currentUser.role === 'BranchManager';
+  const isTeacher = currentUser.role === 'Teacher';
   const canDelete = isSuperAdmin || isBranchManager;
   const canCreateEdit = canDelete;
   const isStaffManager = isSuperAdmin || isBranchManager;
@@ -733,19 +734,25 @@ export default function Schedules() {
           </div>
         </div>
 
-        {/* Cột 2: Tên lớp (bấm mở điểm danh HS) */}
+        {/* Cột 2: Tên lớp (giáo viên bấm mở điểm danh HS, quản lý bấm xem chi tiết) */}
         <div className="min-w-0 lg:w-[21%] lg:shrink-0">
-          <button
-            type="button"
-            onClick={(e) => {
-              e.stopPropagation();
-              navigate(`/attendance?scheduleId=${item.id}`);
-            }}
-            title="Nhấn để điểm danh học sinh"
-            className="text-left font-semibold text-sm text-teal hover:text-gold-active hover:underline cursor-pointer break-words lg:truncate lg:block lg:max-w-full"
-          >
-            {item.className}
-          </button>
+          {isTeacher ? (
+            <button
+              type="button"
+              onClick={(e) => {
+                e.stopPropagation();
+                navigate(`/attendance?scheduleId=${item.id}`);
+              }}
+              title="Nhấn để điểm danh học sinh"
+              className="text-left font-semibold text-sm text-teal hover:text-gold-active hover:underline cursor-pointer break-words lg:truncate lg:block lg:max-w-full"
+            >
+              {item.className}
+            </button>
+          ) : (
+            <span className="font-semibold text-sm text-ink break-words lg:truncate lg:block lg:max-w-full">
+              {item.className}
+            </span>
+          )}
         </div>
 
         {/* Cột 3: Phòng học */}
@@ -784,21 +791,23 @@ export default function Schedules() {
           {renderStudentAttendanceBadge(item)}
         </div>
 
-        {/* Cột 6: Đủ thao tác (Điểm danh HS, Xem chi tiết, Sửa, Hủy buổi, Xóa buổi) */}
+        {/* Cột 6: Thao tác (Điểm danh HS cho GV, Xem chi tiết, Sửa, Hủy buổi, Xóa buổi) */}
         <div
           className="flex items-center justify-end gap-1 shrink-0 pt-2 border-t border-line/50 lg:pt-0 lg:border-t-0"
           onClick={(e) => e.stopPropagation()}
         >
-          <IconButton
-            variant="neutral"
-            onClick={() => navigate(`/attendance?scheduleId=${item.id}`)}
-            title="Điểm danh học sinh"
-            className="!h-8 !w-8 !bg-emerald-50 !border-emerald-200 !text-emerald-700 hover:!bg-emerald-100"
-          >
-            <svg className="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2.2}>
-              <path strokeLinecap="round" strokeLinejoin="round" d="M5 13l4 4L19 7" />
-            </svg>
-          </IconButton>
+          {isTeacher && (
+            <IconButton
+              variant="neutral"
+              onClick={() => navigate(`/attendance?scheduleId=${item.id}`)}
+              title="Điểm danh học sinh"
+              className="!h-8 !w-8 !bg-emerald-50 !border-emerald-200 !text-emerald-700 hover:!bg-emerald-100"
+            >
+              <svg className="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2.2}>
+                <path strokeLinecap="round" strokeLinejoin="round" d="M5 13l4 4L19 7" />
+              </svg>
+            </IconButton>
+          )}
 
           <IconButton
             variant="neutral"
@@ -1847,17 +1856,19 @@ export default function Schedules() {
                       Sửa buổi học
                     </SecondaryButton>
                   )}
-                  <PrimaryButton
-                    type="button"
-                    onClick={() => {
-                      const id = detailSchedule.id;
-                      setDetailSchedule(null);
-                      navigate(`/attendance?scheduleId=${id}`);
-                    }}
-                    className="!px-4 !py-2 !text-xs"
-                  >
-                    Điểm danh học sinh
-                  </PrimaryButton>
+                  {isTeacher && (
+                    <PrimaryButton
+                      type="button"
+                      onClick={() => {
+                        const id = detailSchedule.id;
+                        setDetailSchedule(null);
+                        navigate(`/attendance?scheduleId=${id}`);
+                      }}
+                      className="!px-4 !py-2 !text-xs"
+                    >
+                      Điểm danh học sinh
+                    </PrimaryButton>
+                  )}
                 </div>
               </div>
             </div>

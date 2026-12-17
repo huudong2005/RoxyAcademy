@@ -456,7 +456,7 @@ export default function Dashboard() {
                 </p>
               </div>
               <span className="text-xs font-semibold text-teal group-hover:text-gold-active group-hover:translate-x-0.5 transition-[transform,color] duration-150 ease-out">
-                Mở điểm danh →
+                {isTeacher ? 'Mở điểm danh →' : 'Xem chi tiết →'}
               </span>
             </div>
 
@@ -537,9 +537,9 @@ export default function Dashboard() {
                     label: s.status || 'Chưa rõ',
                     className: 'bg-surface-subtle text-ink-secondary border-line',
                   };
-                  const targetUrl = isFamily
-                    ? '/schedules'
-                    : `/attendance?scheduleId=${s.id}`;
+                  const targetUrl = isTeacher
+                    ? `/attendance?scheduleId=${s.id}`
+                    : '/schedules';
 
                   return (
                     <Link
@@ -583,7 +583,7 @@ export default function Dashboard() {
 
                       <div className="shrink-0 self-end sm:self-center">
                         <span className="text-xs font-semibold text-teal group-hover:text-gold-active group-hover:translate-x-0.5 inline-block transition-[transform,color] duration-150 ease-out">
-                          {isFamily ? 'Xem lịch →' : 'Điểm danh →'}
+                          {isTeacher ? 'Điểm danh →' : 'Xem lịch →'}
                         </span>
                       </div>
                     </Link>
