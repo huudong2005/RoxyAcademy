@@ -171,6 +171,13 @@ public class AttendancesController(RoxyDbContext db) : ControllerBase
             return StatusCode(StatusCodes.Status403Forbidden, new { message = "Bạn không có quyền điểm danh buổi học này." });
         }
 
+        // Chặn điểm danh cho buổi học trong tương lai (theo giờ Việt Nam UTC+7)
+        var todayVn = DateOnly.FromDateTime(DateTime.UtcNow.AddHours(7));
+        if (schedule.StudyDate > todayVn)
+        {
+            return BadRequest(new { message = "Không thể điểm danh cho buổi học trong tương lai." });
+        }
+
         // Lấy danh sách học viên hiện đang ở trong lớp (tránh điểm danh cho người đã nghỉ)
         var enrolledStudentIds = await db.StudentClasses
             .Where(sc => sc.ClassId == schedule.ClassId && sc.Status == "Active")

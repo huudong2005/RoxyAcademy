@@ -127,6 +127,14 @@ public class SessionEvaluationsController(RoxyDbContext db) : ControllerBase
             });
         }
 
+        // Chặn chấm sao mới/sửa sao cho buổi học trong tương lai (theo giờ Việt Nam UTC+7),
+        // nhưng vẫn cho phép xóa sao (Stars == null) để dọn dữ liệu đã lỡ chấm trước đây.
+        var todayVn = DateOnly.FromDateTime(VnNow);
+        if (schedule.StudyDate > todayVn && deduped.Values.Any(item => item.Stars.HasValue))
+        {
+            return BadRequest(new { message = "Không thể chấm sao cho buổi học trong tương lai." });
+        }
+
         var studentIds = deduped.Keys.ToList();
 
         var enrolledIds = (await db.StudentClasses

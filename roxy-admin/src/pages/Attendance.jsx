@@ -19,6 +19,19 @@ function isAbsentStatus(status) {
   return ABSENT_STATUSES.includes(status);
 }
 
+function getTodayVN() {
+  const parts = new Intl.DateTimeFormat('en-CA', {
+    timeZone: 'Asia/Ho_Chi_Minh',
+    year: 'numeric',
+    month: '2-digit',
+    day: '2-digit',
+  }).formatToParts(new Date());
+  const year = parts.find((p) => p.type === 'year')?.value;
+  const month = parts.find((p) => p.type === 'month')?.value;
+  const day = parts.find((p) => p.type === 'day')?.value;
+  return `${year}-${month}-${day}`;
+}
+
 function StarRatingInput({
   value,
   onChange,
@@ -119,18 +132,11 @@ export default function Attendance() {
   const isManager = isSuperAdmin || isBranchManager;
   const isTeacher = currentUser.role === 'Teacher';
 
-  // Format Date sang YYYY-MM-DD
-  const formatDateISO = (d) => {
-    const year = d.getFullYear();
-    const month = String(d.getMonth() + 1).padStart(2, '0');
-    const day = String(d.getDate()).padStart(2, '0');
-    return `${year}-${month}-${day}`;
-  };
+  // Ngày hôm nay theo giờ Việt Nam (Asia/Ho_Chi_Minh, YYYY-MM-DD)
+  const todayVN = useMemo(() => getTodayVN(), []);
 
-  const todayISO = useMemo(() => formatDateISO(new Date()), []);
-
-  // Ngày đang chọn (mặc định hôm nay)
-  const [selectedDate, setSelectedDate] = useState(todayISO);
+  // Ngày đang chọn (mặc định hôm nay theo giờ VN)
+  const [selectedDate, setSelectedDate] = useState(todayVN);
 
   // Buổi học trong ngày
   const [daySchedules, setDaySchedules] = useState([]);
@@ -333,11 +339,15 @@ export default function Attendance() {
     };
   }, [selectedScheduleId, reloadAttendanceKey, canLoadSessionEvaluations]);
 
-  // 4. Kiểm tra phân quyền sửa điểm danh (RBAC)
+  // 4. Kiểm tra buổi tương lai & phân quyền sửa điểm danh (RBAC)
+  // Buổi học tương lai (studyDate > todayVN): chỉ xem (read-only) với mọi vai trò
   // SuperAdmin / BranchManager: chỉ xem (read-only)
-  // Teacher: đúng buổi học mà mình dạy chính hoặc dạy thay
+  // Teacher: đúng buổi học mà mình dạy chính hoặc dạy thay (buổi hôm nay / đã qua)
+  const selectedStudyDate = selectedSchedule?.studyDate?.split('T')[0] || '';
+  const isFutureSchedule = Boolean(selectedStudyDate && selectedStudyDate > todayVN);
+
   const canEditAttendance = useMemo(() => {
-    if (!selectedSchedule) return false;
+    if (!selectedSchedule || isFutureSchedule) return false;
     if (isTeacher) {
       return (
         Number(currentUser.id) === Number(selectedSchedule.mainTeacherId) ||
@@ -346,7 +356,7 @@ export default function Attendance() {
       );
     }
     return false;
-  }, [selectedSchedule, isTeacher, currentUser]);
+  }, [selectedSchedule, isFutureSchedule, isTeacher, currentUser]);
 
   // 5. Thống kê theo thời gian thực (Metric Pills)
   const metrics = useMemo(() => {
@@ -614,7 +624,7 @@ export default function Attendance() {
               />
               <SecondaryButton
                 type="button"
-                onClick={() => setSelectedDate(todayISO)}
+                onClick={() => setSelectedDate(todayVN)}
                 className="!h-10 !px-4 !text-xs whitespace-nowrap shrink-0"
                 title="Nhảy về ngày hôm nay"
               >
@@ -726,7 +736,15 @@ export default function Attendance() {
       </Card>
 
       {/* BANNER THÔNG BÁO QUYỀN READ-ONLY */}
-      {isManager ? (
+      {isFutureSchedule ? (
+        <div className="rounded-card border border-amber-200 bg-amber-50 px-3.5 py-2.5 text-xs md:text-sm text-amber-800 flex items-center gap-2">
+          <span aria-hidden="true">ℹ️</span>
+          <span>
+            <strong>Chế độ chỉ xem:</strong> Buổi học chưa diễn ra. Chỉ có thể điểm danh và
+            chấm sao từ ngày học trở đi.
+          </span>
+        </div>
+      ) : isManager ? (
         <div className="rounded-card border border-line bg-mint-canvas/70 px-3.5 py-2.5 text-xs text-teal flex items-center gap-2">
           <span aria-hidden="true">ℹ️</span>
           <span>Quản lý chỉ xem, giáo viên phụ trách buổi học thực hiện điểm danh.</span>
