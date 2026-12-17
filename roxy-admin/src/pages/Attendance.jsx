@@ -597,7 +597,7 @@ export default function Attendance() {
       {/* HEADER TRANG */}
       <PageHeader
         eyebrow="Điểm danh hằng ngày"
-        title="Điểm danh lớp học"
+        title={isManager ? 'DS điểm danh học sinh' : 'Điểm danh học sinh'}
         description="Ghi nhận hiện diện, đi trễ, nghỉ phép của học viên theo từng buổi học"
         actions={
           <SecondaryButton type="button" onClick={() => navigate('/schedules')}>

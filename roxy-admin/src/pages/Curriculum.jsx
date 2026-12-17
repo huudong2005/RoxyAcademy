@@ -78,7 +78,7 @@ export default function Curriculum() {
         eyebrow="Chương trình đào tạo"
         title={
           <span className="inline-flex items-center gap-2.5 flex-wrap">
-            <span>Giáo trình khóa học</span>
+            <span>Giáo trình</span>
             <Badge variant="gold">{courses.length} khóa học</Badge>
           </span>
         }

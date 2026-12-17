@@ -1023,7 +1023,7 @@ export default function ClassList() {
         eyebrow="Quản lý đào tạo"
         title={
           <span className="inline-flex flex-wrap items-center gap-2.5">
-            <span>Quản lý Lớp học</span>
+            <span>Quản lý lớp học</span>
             <Badge variant="gold">Tổng số: {classes.length} lớp</Badge>
           </span>
         }

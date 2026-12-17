@@ -355,7 +355,7 @@ export default function CourseRegistrations() {
         eyebrow="Tuyển sinh & Tư vấn"
         title={
           <span className="inline-flex items-center gap-2.5 flex-wrap">
-            <span>Đăng ký khóa học</span>
+            <span>DS đăng ký học</span>
             <Badge variant="gold">{summaryCounts.total} yêu cầu</Badge>
           </span>
         }

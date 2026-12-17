@@ -138,14 +138,19 @@ export default function AdminLayout() {
       title: 'HẰNG NGÀY',
       items: [
         { to: '/', end: true, icon: '📊', label: 'Tổng quan', visible: true },
-        { to: '/course-registrations', icon: '📩', label: 'Đăng ký khóa học', visible: isStaff },
-        { to: '/schedules', icon: '📅', label: 'Lịch học', visible: true },
-        { to: '/attendance', icon: '📋', label: 'Điểm danh', visible: true },
+        { to: '/course-registrations', icon: '📩', label: 'DS đăng ký học', visible: isStaff },
+        { to: '/students', icon: '🎓', label: 'Hồ sơ học viên', visible: true },
+        { to: '/classes', icon: '🏫', label: 'Quản lý lớp học', visible: true },
+        {
+          to: '/attendance',
+          icon: '📋',
+          label: isStaff ? 'DS điểm danh học sinh' : 'Điểm danh học sinh',
+          visible: true,
+        },
         { to: '/teacher-attendance', icon: '👩‍🏫', label: 'Điểm danh giáo viên', visible: isStaff },
         { to: '/homeworks', icon: '📚', label: 'Bài tập', visible: true },
-        { to: '/curriculum', icon: '📘', label: 'Giáo trình', visible: isTeacher },
-        { to: '/students', icon: '🎓', label: 'Hồ sơ học viên', visible: true },
-        { to: '/classes', icon: '🏫', label: 'Lớp học', visible: true },
+        { to: '/curriculum', icon: '📘', label: 'Giáo trình', visible: isStaff || isTeacher },
+        { to: '/schedules', icon: '📅', label: 'Lịch học', visible: true },
       ],
     },
     {
@@ -367,21 +372,23 @@ export default function AdminLayout() {
             <div>
               <h2 className="text-sm md:text-base font-semibold text-ink">
                 {location.pathname.startsWith('/course-registrations')
-                  ? 'Đăng ký khóa học'
-                  : location.pathname.startsWith('/curriculum') || location.pathname.includes('/curriculum')
+                  ? 'DS đăng ký học'
+                  : location.pathname.startsWith('/curriculum')
+                  ? 'Giáo trình'
+                  : location.pathname.includes('/curriculum')
                   ? 'Giáo trình khóa học'
                   : location.pathname.startsWith('/courses')
                   ? 'Quản lý Khóa học'
                   : location.pathname.startsWith('/students')
                   ? 'Quản lý Học viên'
                   : location.pathname.startsWith('/classes')
-                  ? 'Quản lý Lớp học'
+                  ? 'Quản lý lớp học'
                   : location.pathname.startsWith('/schedules')
                   ? 'Lịch học & Thời khóa biểu'
                   : location.pathname.startsWith('/holidays')
                   ? 'Quản lý Ngày nghỉ lễ'
                   : location.pathname.startsWith('/attendance')
-                  ? 'Điểm danh học viên'
+                  ? (isStaff ? 'DS điểm danh học sinh' : 'Điểm danh học sinh')
                   : location.pathname.startsWith('/homeworks')
                   ? 'Quản lý Bài tập về nhà'
                   : location.pathname.startsWith('/grades')
