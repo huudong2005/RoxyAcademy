@@ -1153,6 +1153,7 @@ Quản lý danh mục khóa học của Roxy Academy (Tiền tiểu học, Luy�
 
 ### 10.1. Lấy danh sách khóa học — `GET /api/Courses`
 - **Quyền truy cập:** Đã đăng nhập (`SuperAdmin`, `BranchManager`, `Teacher`, `Parent`, `Student`).
+  - Vai trò `Parent` và `Student` chỉ nhận các khóa học đang hoạt động (`isActive = true`).
 - **Response:** `200 OK`
   ```json
   [
@@ -1164,7 +1165,10 @@ Quản lý danh mục khóa học của Roxy Academy (Tiền tiểu học, Luy�
       "totalSessions": 24,
       "defaultFee": 3000000,
       "isActive": true,
-      "createdAt": "2026-11-01T00:00:00Z"
+      "createdAt": "2026-11-01T00:00:00Z",
+      "imageUrl": "https://api.roxy.edu.vn/uploads/courses/<guid>.jpg",
+      "introduction": "Khóa học giúp bé làm quen mặt chữ, con số và tâm thế tự tin vào lớp 1.",
+      "content": "Lộ trình 24 buổi gồm làm quen chữ cái, toán tư duy cơ bản, kỹ năng tập trung và nề nếp học tập."
     }
   ]
   ```
@@ -1173,36 +1177,49 @@ Quản lý danh mục khóa học của Roxy Academy (Tiền tiểu học, Luy�
 
 ### 10.2. Lấy chi tiết khóa học — `GET /api/Courses/{id}`
 - **Quyền truy cập:** Đã đăng nhập (`SuperAdmin`, `BranchManager`, `Teacher`, `Parent`, `Student`).
-- **Response:** `200 OK` hoặc `404 Not Found` (`{"message": "Không tìm thấy khóa học này."}`).
+  - Vai trò `Parent` và `Student` chỉ xem được khóa học đang hoạt động (`isActive = true`); khóa học đã ẩn trả về `404 Not Found`.
+- **Response:** `200 OK` (đầy đủ trường như `GET /api/Courses`, bao gồm `imageUrl`, `introduction`, `content`) hoặc `404 Not Found` (`{"message": "Không tìm thấy khóa học này."}`).
 
 ---
 
 ### 10.3. Thêm khóa học mới — `POST /api/Courses`
 - **Quyền truy cập:** `SuperAdmin`, `BranchManager`.
-- **Ràng buộc:** Nếu có `courseCode`, kiểm tra không trùng mã khóa học đã có trong hệ thống (`409 Conflict`).
+- **Ràng buộc:**
+  - Nếu có `courseCode`, kiểm tra không trùng mã khóa học đã có trong hệ thống (`409 Conflict`).
+  - `imageUrl`: tùy chọn, tối đa 500 ký tự (chuỗi rỗng / khoảng trắng sẽ lưu `null`).
+  - `introduction`: tùy chọn, tối đa 1000 ký tự (chuỗi rỗng / khoảng trắng sẽ lưu `null`).
+  - `content`: tùy chọn, `NVARCHAR(MAX)` (chuỗi rỗng / khoảng trắng sẽ lưu `null`).
 - **Request Body:**
   ```json
   {
     "courseCode": "LCD-01",
     "courseName": "Luyện chữ đẹp",
     "description": "Rèn chữ viết chuẩn và tư thế ngồi học đúng",
+    "imageUrl": "https://api.roxy.edu.vn/uploads/courses/<guid>.jpg",
+    "introduction": "Khóa học luyện chữ đẹp dành cho học sinh tiểu học.",
+    "content": "Nội dung chi tiết 12 buổi rèn nét cơ bản, chữ hoa sáng tạo và tư thế cầm bút.",
     "totalSessions": 12,
     "defaultFee": 2500000
   }
   ```
-- **Response:** `201 Created`
+- **Response:** `201 Created` (trả về `CourseDto` đầy đủ).
 
 ---
 
 ### 10.4. Cập nhật khóa học — `PUT /api/Courses/{id}`
 - **Quyền truy cập:** `SuperAdmin`, `BranchManager`.
-- **Ràng buộc:** Kiểm tra mã `courseCode` không trùng với khóa học khác (`409 Conflict`).
+- **Ràng buộc:**
+  - Kiểm tra mã `courseCode` không trùng với khóa học khác (`409 Conflict`).
+  - Hỗ trợ xóa ảnh/giới thiệu/nội dung khi gửi `null` hoặc `""` → hệ thống chuẩn hóa và lưu `null`.
 - **Request Body:**
   ```json
   {
     "courseCode": "LCD-01",
     "courseName": "Luyện chữ đẹp & Rèn nếp",
     "description": "Rèn chữ viết chuẩn và tư thế ngồi học đúng",
+    "imageUrl": null,
+    "introduction": "Khóa học luyện chữ đẹp dành cho học sinh tiểu học.",
+    "content": "Nội dung chi tiết cập nhật...",
     "totalSessions": 12,
     "defaultFee": 2500000,
     "isActive": true
@@ -1476,9 +1493,9 @@ Cung cấp endpoint tải tệp lên máy chủ và trả về URL công khai (p
 - **Quyền truy cập:** Đã đăng nhập (`SuperAdmin`, `BranchManager`, `Teacher`, `Parent`, `Student`). Chưa đăng nhập trả về `401 Unauthorized`.
 - **Request (`multipart/form-data`):**
   - `file` (`IFormFile`, bắt buộc): Tệp cần tải lên.
-  - `folder` (`string`, tùy chọn — nhận qua form field hoặc query string): Thư mục con lưu trữ. Chỉ chấp nhận 1 trong 3 giá trị: `payments`, `newsfeed`, `general`. Mặc định là `general`.
+  - `folder` (`string`, tùy chọn — nhận qua form field hoặc query string, VD: `POST /api/Uploads/image?folder=courses`): Thư mục con lưu trữ. Chỉ chấp nhận 1 trong 4 giá trị: `payments`, `newsfeed`, `courses`, `general`. Mặc định là `general`.
 - **Giới hạn & Kiểm tra hợp lệ:**
-  - Thư mục `payments`, `newsfeed`: chỉ nhận ảnh `.jpg`, `.jpeg`, `.png`, `.webp` (kiểm tra **cả đuôi file** và **`Content-Type`**: `image/jpeg`, `image/jpg`, `image/png`, `image/webp`).
+  - Thư mục `payments`, `newsfeed`, `courses`: chỉ nhận ảnh `.jpg`, `.jpeg`, `.png`, `.gif`, `.webp` (kiểm tra **cả đuôi file** và **`Content-Type`**: `image/jpeg`, `image/jpg`, `image/png`, `image/gif`, `image/webp`). Từ chối mọi file tài liệu như `.pdf`/`.docx` với `400 Bad Request`.
   - Thư mục `general`: ngoài các định dạng ảnh trên, chấp nhận thêm tài liệu (kiểm tra **cả đuôi file** và **`Content-Type` tương ứng**):
     - `.pdf` → `application/pdf`
     - `.doc` → `application/msword`
@@ -1491,15 +1508,15 @@ Cung cấp endpoint tải tệp lên máy chủ và trả về URL công khai (p
   - `200 OK`:
     ```json
     {
-      "url": "http://localhost:5123/uploads/payments/<guid>.jpg"
+      "url": "https://api.roxy.edu.vn/uploads/courses/<guid>.jpg"
     }
     ```
   - `400 Bad Request`:
     - Thiếu file hoặc file rỗng: `{ "message": "Vui lòng chọn tệp ảnh để tải lên." }`
     - Vượt quá 5MB: `{ "message": "Dung lượng ảnh vượt quá giới hạn cho phép (tối đa 5MB)." }`
-    - Sai đuôi file hoặc sai `Content-Type` (thư mục `payments`, `newsfeed`): `{ "message": "Định dạng tệp không hợp lệ. Chỉ chấp nhận ảnh JPG, JPEG, PNG hoặc WEBP." }`
-    - Sai đuôi file hoặc sai `Content-Type` (thư mục `general`): `{ "message": "Định dạng tệp không hợp lệ. Thư mục general chấp nhận ảnh (JPG, JPEG, PNG, WEBP) hoặc tài liệu (PDF, DOC, DOCX, XLS, XLSX)." }`
-    - `folder` ngoài whitelist (`payments`, `newsfeed`, `general`): `{ "message": "Thư mục lưu ảnh không hợp lệ. Chỉ chấp nhận: payments, newsfeed, general." }`
+    - Sai đuôi file hoặc sai `Content-Type` (thư mục `payments`, `newsfeed`, `courses`): `{ "message": "Định dạng tệp không hợp lệ. Chỉ chấp nhận ảnh JPG, JPEG, PNG, GIF hoặc WEBP." }`
+    - Sai đuôi file hoặc sai `Content-Type` (thư mục `general`): `{ "message": "Định dạng tệp không hợp lệ. Thư mục general chấp nhận ảnh (JPG, JPEG, PNG, GIF, WEBP) hoặc tài liệu (PDF, DOC, DOCX, XLS, XLSX)." }`
+    - `folder` ngoài whitelist (`payments`, `newsfeed`, `courses`, `general`): `{ "message": "Thư mục lưu ảnh không hợp lệ. Chỉ chấp nhận: payments, newsfeed, courses, general." }`
   - `401 Unauthorized`: Chưa đăng nhập hoặc token không hợp lệ.
 
 - **Lưu ý deploy production (QUAN TRỌNG):**

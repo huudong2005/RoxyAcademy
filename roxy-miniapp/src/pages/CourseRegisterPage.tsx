@@ -5,11 +5,11 @@ import {
   fetchBranches,
   fetchCourseById,
 } from '@/api/academicApi';
+import CourseCoverImage from '@/components/CourseCoverImage';
 import {
   AlertTriangleOutlineIcon,
   ChevronLeftOutlineIcon,
   ClockOutlineIcon,
-  GraduationCapOutlineIcon,
   RefreshOutlineIcon,
   WalletOutlineIcon,
 } from '@/components/icons';
@@ -255,9 +255,11 @@ export default function CourseRegisterPage() {
       ) : course ? (
         <Card className="border-gold/40 bg-gold-soft/40 p-4">
           <div className="flex items-start gap-3">
-            <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full border border-gold/50 bg-surface text-teal">
-              <GraduationCapOutlineIcon className="h-5 w-5" />
-            </div>
+            <CourseCoverImage
+              imageUrl={course.imageUrl}
+              courseName={course.courseName}
+              variant="thumb"
+            />
             <div className="min-w-0 flex-1">
               <p className="text-[11px] font-semibold uppercase tracking-wider text-ink-muted">
                 Khóa học đang đăng ký

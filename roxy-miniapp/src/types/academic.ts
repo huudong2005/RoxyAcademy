@@ -598,6 +598,9 @@ export interface CourseDto {
   defaultFee?: number | null;
   isActive: boolean;
   createdAt?: string | null;
+  imageUrl?: string | null;
+  introduction?: string | null;
+  content?: string | null;
 }
 
 export interface CreateCourseRegistrationPayload {
@@ -619,6 +622,9 @@ export interface CourseRegistrationDto {
   studentDob?: string | null;
   courseId: number;
   courseName: string;
+  courseImageUrl?: string | null;
+  courseIntroduction?: string | null;
+  courseContent?: string | null;
   branchId: number;
   branchName: string;
   note?: string | null;

@@ -13,17 +13,32 @@ namespace RoxyAcademy.Api.Controllers;
 [Authorize]
 public class CoursesController(RoxyDbContext db) : ControllerBase
 {
+    private static string? NormalizeOptional(string? value)
+        => string.IsNullOrWhiteSpace(value) ? null : value.Trim();
+
     [HttpGet]
     public async Task<ActionResult<IEnumerable<CourseDto>>> GetCourses()
     {
         var query = db.Courses.AsQueryable();
-        if (User.GetRole() == "Parent")
+        var role = User.GetRole();
+        if (role == "Parent" || role == "Student")
         {
             query = query.Where(c => c.IsActive);
         }
 
         var courses = await query
-            .Select(c => new CourseDto(c.Id, c.CourseCode, c.CourseName, c.Description, c.TotalSessions, c.DefaultFee, c.IsActive, c.CreatedAt))
+            .Select(c => new CourseDto(
+                c.Id,
+                c.CourseCode,
+                c.CourseName,
+                c.Description,
+                c.TotalSessions,
+                c.DefaultFee,
+                c.IsActive,
+                c.CreatedAt,
+                c.ImageUrl,
+                c.Introduction,
+                c.Content))
             .ToListAsync();
 
         return Ok(courses);
@@ -35,7 +50,24 @@ public class CoursesController(RoxyDbContext db) : ControllerBase
         var c = await db.Courses.FindAsync(id);
         if (c == null) return NotFound(new { message = "Không tìm thấy khóa học này." });
 
-        return Ok(new CourseDto(c.Id, c.CourseCode, c.CourseName, c.Description, c.TotalSessions, c.DefaultFee, c.IsActive, c.CreatedAt));
+        var role = User.GetRole();
+        if ((role == "Parent" || role == "Student") && !c.IsActive)
+        {
+            return NotFound(new { message = "Không tìm thấy khóa học này." });
+        }
+
+        return Ok(new CourseDto(
+            c.Id,
+            c.CourseCode,
+            c.CourseName,
+            c.Description,
+            c.TotalSessions,
+            c.DefaultFee,
+            c.IsActive,
+            c.CreatedAt,
+            c.ImageUrl,
+            c.Introduction,
+            c.Content));
     }
 
     [HttpPost]
@@ -52,6 +84,9 @@ public class CoursesController(RoxyDbContext db) : ControllerBase
             CourseCode = req.CourseCode,
             CourseName = req.CourseName,
             Description = req.Description,
+            ImageUrl = NormalizeOptional(req.ImageUrl),
+            Introduction = NormalizeOptional(req.Introduction),
+            Content = NormalizeOptional(req.Content),
             TotalSessions = req.TotalSessions,
             DefaultFee = req.DefaultFee,
             IsActive = true,
@@ -61,7 +96,18 @@ public class CoursesController(RoxyDbContext db) : ControllerBase
         db.Courses.Add(course);
         await db.SaveChangesAsync();
 
-        var dto = new CourseDto(course.Id, course.CourseCode, course.CourseName, course.Description, course.TotalSessions, course.DefaultFee, course.IsActive, course.CreatedAt);
+        var dto = new CourseDto(
+            course.Id,
+            course.CourseCode,
+            course.CourseName,
+            course.Description,
+            course.TotalSessions,
+            course.DefaultFee,
+            course.IsActive,
+            course.CreatedAt,
+            course.ImageUrl,
+            course.Introduction,
+            course.Content);
         return CreatedAtAction(nameof(GetCourse), new { id = course.Id }, dto);
     }
 
@@ -80,6 +126,9 @@ public class CoursesController(RoxyDbContext db) : ControllerBase
         course.CourseCode = req.CourseCode;
         course.CourseName = req.CourseName;
         course.Description = req.Description;
+        course.ImageUrl = NormalizeOptional(req.ImageUrl);
+        course.Introduction = NormalizeOptional(req.Introduction);
+        course.Content = NormalizeOptional(req.Content);
         course.TotalSessions = req.TotalSessions;
         course.DefaultFee = req.DefaultFee;
         course.IsActive = req.IsActive;

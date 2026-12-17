@@ -184,6 +184,8 @@ public partial class RoxyDbContext : DbContext
                 .IsUnicode(false);
             entity.Property(e => e.CourseName).HasMaxLength(200);
             entity.Property(e => e.CourseNameEn).HasMaxLength(200);
+            entity.Property(e => e.ImageUrl).HasMaxLength(500);
+            entity.Property(e => e.Introduction).HasMaxLength(1000);
             entity.Property(e => e.CreatedAt)
                 .HasPrecision(0)
                 .HasDefaultValueSql("(sysutcdatetime())");

@@ -117,7 +117,10 @@ public class CourseRegistrationsController(RoxyDbContext db) : ControllerBase
             branch.BranchName,
             entity.Note,
             entity.Status,
-            DateTime.SpecifyKind(entity.CreatedAt, DateTimeKind.Utc)
+            DateTime.SpecifyKind(entity.CreatedAt, DateTimeKind.Utc),
+            course.ImageUrl,
+            course.Introduction,
+            course.Content
         );
 
         return CreatedAtAction(nameof(GetCourseRegistration), new { id = entity.Id }, dto);
@@ -221,6 +224,9 @@ public class CourseRegistrationsController(RoxyDbContext db) : ControllerBase
         x.Branch.BranchName,
         x.Note,
         x.Status,
-        DateTime.SpecifyKind(x.CreatedAt, DateTimeKind.Utc)
+        DateTime.SpecifyKind(x.CreatedAt, DateTimeKind.Utc),
+        x.Course.ImageUrl,
+        x.Course.Introduction,
+        x.Course.Content
     );
 }

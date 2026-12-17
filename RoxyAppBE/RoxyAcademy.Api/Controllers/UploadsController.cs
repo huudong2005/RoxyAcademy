@@ -14,6 +14,7 @@ public class UploadsController(IWebHostEnvironment env) : ControllerBase
     {
         "payments",
         "newsfeed",
+        "courses",
         "general"
     };
 
@@ -63,7 +64,7 @@ public class UploadsController(IWebHostEnvironment env) : ControllerBase
         {
             return BadRequest(new
             {
-                message = "Thư mục lưu ảnh không hợp lệ. Chỉ chấp nhận: payments, newsfeed, general."
+                message = "Thư mục lưu ảnh không hợp lệ. Chỉ chấp nhận: payments, newsfeed, courses, general."
             });
         }
 

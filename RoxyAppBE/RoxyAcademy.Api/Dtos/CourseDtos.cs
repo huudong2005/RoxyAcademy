@@ -11,7 +11,10 @@ public record CourseDto(
     int? TotalSessions,
     decimal? DefaultFee,
     bool IsActive,
-    DateTime CreatedAt
+    DateTime CreatedAt,
+    string? ImageUrl = null,
+    string? Introduction = null,
+    string? Content = null
 );
 
 // Dùng để nhận dữ liệu khi Thêm mới (Create)
@@ -25,6 +28,14 @@ public class CreateCourseRequest
 
     [StringLength(500)]
     public string? Description { get; set; }
+
+    [StringLength(500, ErrorMessage = "Đường dẫn ảnh không được vượt quá 500 ký tự")]
+    public string? ImageUrl { get; set; }
+
+    [StringLength(1000, ErrorMessage = "Giới thiệu không được vượt quá 1000 ký tự")]
+    public string? Introduction { get; set; }
+
+    public string? Content { get; set; }
 
     [Range(1, 1000, ErrorMessage = "Số buổi học phải lớn hơn 0")]
     public int? TotalSessions { get; set; }
@@ -44,6 +55,14 @@ public class UpdateCourseRequest
 
     [StringLength(500)]
     public string? Description { get; set; }
+
+    [StringLength(500, ErrorMessage = "Đường dẫn ảnh không được vượt quá 500 ký tự")]
+    public string? ImageUrl { get; set; }
+
+    [StringLength(1000, ErrorMessage = "Giới thiệu không được vượt quá 1000 ký tự")]
+    public string? Introduction { get; set; }
+
+    public string? Content { get; set; }
 
     [Range(1, 1000, ErrorMessage = "Số buổi học phải lớn hơn 0")]
     public int? TotalSessions { get; set; }

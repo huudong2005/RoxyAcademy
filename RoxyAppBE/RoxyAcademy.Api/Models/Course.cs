@@ -17,6 +17,12 @@ public partial class Course
 
     public string? DescriptionEn { get; set; }
 
+    public string? ImageUrl { get; set; }
+
+    public string? Introduction { get; set; }
+
+    public string? Content { get; set; }
+
     public int? TotalSessions { get; set; }
 
     public decimal? DefaultFee { get; set; }

@@ -1,11 +1,11 @@
 import React, { useCallback, useEffect, useState } from 'react';
 import { useLocation, useNavigate, useParams } from 'react-router-dom';
 import { fetchCourseById } from '@/api/academicApi';
+import CourseCoverImage from '@/components/CourseCoverImage';
 import {
   AlertTriangleOutlineIcon,
   ChevronLeftOutlineIcon,
   ClockOutlineIcon,
-  GraduationCapOutlineIcon,
   RefreshOutlineIcon,
   WalletOutlineIcon,
 } from '@/components/icons';
@@ -78,14 +78,17 @@ export default function CourseDetailPage() {
       </button>
 
       {loading && !course ? (
-        <Card large className="p-5 animate-pulse space-y-3">
-          <div className="h-4 w-24 rounded bg-surface-subtle" />
-          <div className="h-6 w-3/4 rounded bg-surface-subtle" />
-          <div className="grid grid-cols-2 gap-3 pt-2">
-            <div className="h-16 rounded-card bg-surface-subtle" />
-            <div className="h-16 rounded-card bg-surface-subtle" />
+        <Card large className="overflow-hidden animate-pulse">
+          <div className="aspect-[16/10] w-full bg-surface-subtle" />
+          <div className="p-5 space-y-3">
+            <div className="h-4 w-24 rounded bg-surface-subtle" />
+            <div className="h-6 w-3/4 rounded bg-surface-subtle" />
+            <div className="grid grid-cols-2 gap-3 pt-2">
+              <div className="h-16 rounded-card bg-surface-subtle" />
+              <div className="h-16 rounded-card bg-surface-subtle" />
+            </div>
+            <div className="h-24 w-full rounded-card bg-surface-subtle" />
           </div>
-          <div className="h-24 w-full rounded-card bg-surface-subtle" />
         </Card>
       ) : error && !course ? (
         <Card className="p-5 text-center">
@@ -103,76 +106,117 @@ export default function CourseDetailPage() {
           </SecondaryButton>
         </Card>
       ) : course ? (
-        <>
-          <Card large className="p-5 space-y-4">
-            <div className="flex items-start gap-3">
-              <div className="flex h-12 w-12 shrink-0 items-center justify-center rounded-full border border-gold/40 bg-gold-soft text-teal">
-                <GraduationCapOutlineIcon className="h-6 w-6" />
-              </div>
-              <div className="min-w-0 flex-1">
-                {course.courseCode && (
-                  <Badge variant="gold" className="mb-1.5">
-                    {course.courseCode}
-                  </Badge>
-                )}
-                <h2 className="text-lg font-bold leading-snug text-ink">
-                  {course.courseName}
-                </h2>
-              </div>
-            </div>
+        (() => {
+          const introText =
+            course.introduction?.trim() || course.description?.trim() || '';
+          const contentText = course.content?.trim() || '';
+          const hasAnyDetail = Boolean(introText || contentText);
 
-            {/* Thông số chính: Số buổi & Học phí */}
-            <div className="grid grid-cols-2 gap-3">
-              <div className="rounded-card border border-line/80 bg-surface-subtle p-3.5">
-                <div className="flex items-center gap-1.5 text-[11px] font-medium text-ink-muted">
-                  <ClockOutlineIcon className="h-3.5 w-3.5 text-teal" />
-                  <span>Thời lượng</span>
+          return (
+            <>
+              <Card large className="overflow-hidden">
+                {/* Ảnh lớn khóa học (fallback thương hiệu Roxy Academy) */}
+                <div className="border-b border-line/60">
+                  <CourseCoverImage
+                    imageUrl={course.imageUrl}
+                    courseName={course.courseName}
+                    variant="hero"
+                  />
                 </div>
-                <p className="mt-1 text-sm font-bold text-ink tabular-nums">
-                  {course.totalSessions != null
-                    ? `${course.totalSessions} buổi`
-                    : 'Liên hệ'}
-                </p>
-              </div>
 
-              <div className="rounded-card border border-gold/40 bg-gold-soft/50 p-3.5">
-                <div className="flex items-center gap-1.5 text-[11px] font-medium text-teal">
-                  <WalletOutlineIcon className="h-3.5 w-3.5 text-gold-active" />
-                  <span>Học phí</span>
+                <div className="p-5 space-y-4">
+                  <div>
+                    {course.courseCode && (
+                      <Badge variant="gold" className="mb-2">
+                        {course.courseCode}
+                      </Badge>
+                    )}
+                    <h2 className="text-lg font-bold leading-snug text-ink">
+                      {course.courseName}
+                    </h2>
+                  </div>
+
+                  {/* Thông số chính: Số buổi & Học phí */}
+                  <div className="grid grid-cols-2 gap-3">
+                    <div className="rounded-card border border-line/80 bg-surface-subtle p-3.5">
+                      <div className="flex items-center gap-1.5 text-[11px] font-medium text-ink-muted">
+                        <ClockOutlineIcon className="h-3.5 w-3.5 text-teal" />
+                        <span>Thời lượng</span>
+                      </div>
+                      <p className="mt-1 text-sm font-bold text-ink tabular-nums">
+                        {course.totalSessions != null
+                          ? `${course.totalSessions} buổi`
+                          : 'Liên hệ'}
+                      </p>
+                    </div>
+
+                    <div className="rounded-card border border-gold/40 bg-gold-soft/50 p-3.5">
+                      <div className="flex items-center gap-1.5 text-[11px] font-medium text-teal">
+                        <WalletOutlineIcon className="h-3.5 w-3.5 text-gold-active" />
+                        <span>Học phí</span>
+                      </div>
+                      <p className="mt-1 text-sm font-bold text-teal tabular-nums">
+                        {course.defaultFee != null
+                          ? formatVnd(course.defaultFee)
+                          : 'Liên hệ'}
+                      </p>
+                    </div>
+                  </div>
+
+                  {/* Giới thiệu khóa học (ưu tiên introduction, fallback description) */}
+                  {introText && (
+                    <div className="border-t border-line/70 pt-4">
+                      <h3 className="text-xs font-bold uppercase tracking-wider text-ink-muted">
+                        Giới thiệu khóa học
+                      </h3>
+                      <p className="mt-2 whitespace-pre-line text-sm leading-relaxed text-ink-secondary">
+                        {introText}
+                      </p>
+                    </div>
+                  )}
+
+                  {/* Nội dung khóa học đầy đủ */}
+                  {contentText && (
+                    <div className="border-t border-line/70 pt-4">
+                      <h3 className="text-xs font-bold uppercase tracking-wider text-ink-muted">
+                        Nội dung khóa học
+                      </h3>
+                      <div className="mt-2 whitespace-pre-line text-sm leading-relaxed text-ink-secondary">
+                        {contentText}
+                      </div>
+                    </div>
+                  )}
+
+                  {/* Fallback khi khóa cũ chưa có cả giới thiệu lẫn nội dung */}
+                  {!hasAnyDetail && (
+                    <div className="border-t border-line/70 pt-4">
+                      <h3 className="text-xs font-bold uppercase tracking-wider text-ink-muted">
+                        Thông tin khóa học
+                      </h3>
+                      <p className="mt-2 text-sm leading-relaxed text-ink-secondary">
+                        Chưa có mô tả chi tiết cho khóa học này. Phụ huynh vui
+                        lòng nhấn &quot;Đăng ký&quot; để trung tâm tư vấn cụ
+                        thể.
+                      </p>
+                    </div>
+                  )}
                 </div>
-                <p className="mt-1 text-sm font-bold text-teal tabular-nums">
-                  {course.defaultFee != null
-                    ? formatVnd(course.defaultFee)
-                    : 'Liên hệ'}
-                </p>
-              </div>
-            </div>
+              </Card>
 
-            {/* Mô tả chi tiết */}
-            <div className="border-t border-line/70 pt-4">
-              <h3 className="text-xs font-bold uppercase tracking-wider text-ink-muted">
-                Mô tả khóa học
-              </h3>
-              <p className="mt-2 whitespace-pre-line text-sm leading-relaxed text-ink-secondary">
-                {course.description?.trim()
-                  ? course.description
-                  : 'Chưa có mô tả chi tiết cho khóa học này. Phụ huynh vui lòng nhấn "Đăng ký" để trung tâm tư vấn cụ thể.'}
-              </p>
-            </div>
-          </Card>
-
-          <PrimaryButton
-            type="button"
-            onClick={() =>
-              navigate(`/courses/${course.id}/register`, {
-                state: { course },
-              })
-            }
-            className="w-full"
-          >
-            Đăng ký
-          </PrimaryButton>
-        </>
+              <PrimaryButton
+                type="button"
+                onClick={() =>
+                  navigate(`/courses/${course.id}/register`, {
+                    state: { course },
+                  })
+                }
+                className="w-full"
+              >
+                Đăng ký
+              </PrimaryButton>
+            </>
+          );
+        })()
       ) : null}
     </div>
   );

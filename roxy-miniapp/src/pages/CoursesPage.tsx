@@ -14,6 +14,7 @@ import {
   RefreshOutlineIcon,
   WalletOutlineIcon,
 } from '@/components/icons';
+import CourseCoverImage from '@/components/CourseCoverImage';
 import TodayTopBar from '@/components/TodayTopBar';
 import { Badge, Card, SecondaryButton } from '@/components/ui';
 import {
@@ -150,21 +151,27 @@ export default function CoursesPage() {
       {/* Danh sách khóa học */}
       {coursesLoading ? (
         <div className="space-y-3 animate-pulse">
-          <Card className="p-4 space-y-2.5">
-            <div className="h-4 w-2/3 rounded bg-surface-subtle" />
-            <div className="h-3 w-full rounded bg-surface-subtle" />
-            <div className="h-3 w-4/5 rounded bg-surface-subtle" />
-            <div className="flex gap-2 pt-1">
-              <div className="h-6 w-20 rounded-pill bg-surface-subtle" />
-              <div className="h-6 w-28 rounded-pill bg-surface-subtle" />
+          <Card className="overflow-hidden">
+            <div className="aspect-[16/9] w-full bg-surface-subtle" />
+            <div className="p-4 space-y-2.5">
+              <div className="h-4 w-2/3 rounded bg-surface-subtle" />
+              <div className="h-3 w-full rounded bg-surface-subtle" />
+              <div className="h-3 w-4/5 rounded bg-surface-subtle" />
+              <div className="flex justify-between gap-2 pt-2">
+                <div className="h-5 w-20 rounded-pill bg-surface-subtle" />
+                <div className="h-5 w-28 rounded-pill bg-surface-subtle" />
+              </div>
             </div>
           </Card>
-          <Card className="p-4 space-y-2.5">
-            <div className="h-4 w-1/2 rounded bg-surface-subtle" />
-            <div className="h-3 w-full rounded bg-surface-subtle" />
-            <div className="flex gap-2 pt-1">
-              <div className="h-6 w-20 rounded-pill bg-surface-subtle" />
-              <div className="h-6 w-28 rounded-pill bg-surface-subtle" />
+          <Card className="overflow-hidden">
+            <div className="aspect-[16/9] w-full bg-surface-subtle" />
+            <div className="p-4 space-y-2.5">
+              <div className="h-4 w-1/2 rounded bg-surface-subtle" />
+              <div className="h-3 w-full rounded bg-surface-subtle" />
+              <div className="flex justify-between gap-2 pt-2">
+                <div className="h-5 w-20 rounded-pill bg-surface-subtle" />
+                <div className="h-5 w-28 rounded-pill bg-surface-subtle" />
+              </div>
             </div>
           </Card>
         </div>
@@ -194,64 +201,74 @@ export default function CoursesPage() {
           </p>
         </Card>
       ) : (
-        <div className="flex flex-col gap-3">
-          {courses.map((course) => (
-            <Card
-              key={course.id}
-              interactive
-              role="button"
-              tabIndex={0}
-              onClick={() =>
-                navigate(`/courses/${course.id}`, { state: { course } })
-              }
-              onKeyDown={(e) => {
-                if (e.key === 'Enter' || e.key === ' ') {
-                  e.preventDefault();
-                  navigate(`/courses/${course.id}`, { state: { course } });
+        <div className="flex flex-col gap-3.5">
+          {courses.map((course) => {
+            const shortIntro =
+              course.introduction?.trim() || course.description?.trim() || '';
+
+            return (
+              <Card
+                key={course.id}
+                interactive
+                role="button"
+                tabIndex={0}
+                onClick={() =>
+                  navigate(`/courses/${course.id}`, { state: { course } })
                 }
-              }}
-              className="p-4 cursor-pointer"
-            >
-              <div className="flex items-start justify-between gap-3">
-                <div className="flex items-start gap-3 min-w-0 flex-1">
-                  <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full border border-gold/40 bg-gold-soft text-teal">
-                    <GraduationCapOutlineIcon className="h-5 w-5" />
+                onKeyDown={(e) => {
+                  if (e.key === 'Enter' || e.key === ' ') {
+                    e.preventDefault();
+                    navigate(`/courses/${course.id}`, { state: { course } });
+                  }
+                }}
+                className="overflow-hidden cursor-pointer"
+              >
+                <div className="relative border-b border-line/60">
+                  <CourseCoverImage
+                    imageUrl={course.imageUrl}
+                    courseName={course.courseName}
+                    variant="card"
+                  />
+                  {course.courseCode && (
+                    <span className="absolute left-3 top-3 inline-flex items-center rounded-pill border border-gold/50 bg-surface/95 px-2.5 py-0.5 text-[10px] font-bold uppercase tracking-wider text-teal shadow-xs backdrop-blur-xs">
+                      {course.courseCode}
+                    </span>
+                  )}
+                </div>
+
+                <div className="p-4">
+                  <div className="flex items-start justify-between gap-2.5">
+                    <div className="min-w-0 flex-1">
+                      <h3 className="text-[15px] font-bold text-ink leading-snug">
+                        {course.courseName}
+                      </h3>
+                      {shortIntro && (
+                        <p className="mt-1.5 line-clamp-2 text-xs leading-relaxed text-ink-secondary">
+                          {shortIntro}
+                        </p>
+                      )}
+                    </div>
+                    <ChevronRightOutlineIcon className="mt-0.5 h-4 w-4 shrink-0 text-ink-muted" />
                   </div>
-                  <div className="min-w-0 flex-1">
-                    {course.courseCode && (
-                      <p className="text-[11px] font-semibold uppercase tracking-wider text-ink-muted">
-                        {course.courseCode}
-                      </p>
-                    )}
-                    <h3 className="text-sm font-bold text-ink leading-snug">
-                      {course.courseName}
-                    </h3>
-                    {course.description && (
-                      <p className="mt-1 line-clamp-2 text-xs leading-relaxed text-ink-secondary">
-                        {course.description}
-                      </p>
-                    )}
+
+                  <div className="mt-3 flex flex-wrap items-center justify-between gap-2 border-t border-line/60 pt-2.5 text-xs">
+                    <span className="inline-flex items-center gap-1.5 font-medium text-ink-secondary">
+                      <ClockOutlineIcon className="h-3.5 w-3.5 text-teal" />
+                      {course.totalSessions != null
+                        ? `${course.totalSessions} buổi`
+                        : 'Liên hệ'}
+                    </span>
+                    <span className="inline-flex items-center gap-1.5 font-bold text-teal tabular-nums">
+                      <WalletOutlineIcon className="h-3.5 w-3.5 text-gold-active" />
+                      {course.defaultFee != null
+                        ? formatVnd(course.defaultFee)
+                        : 'Liên hệ học phí'}
+                    </span>
                   </div>
                 </div>
-                <ChevronRightOutlineIcon className="mt-1 h-4 w-4 shrink-0 text-ink-muted" />
-              </div>
-
-              <div className="mt-3 flex flex-wrap items-center justify-between gap-2 border-t border-line/60 pt-2.5 text-xs">
-                <span className="inline-flex items-center gap-1.5 font-medium text-ink-secondary">
-                  <ClockOutlineIcon className="h-3.5 w-3.5 text-teal" />
-                  {course.totalSessions != null
-                    ? `${course.totalSessions} buổi`
-                    : 'Liên hệ'}
-                </span>
-                <span className="inline-flex items-center gap-1.5 font-bold text-teal tabular-nums">
-                  <WalletOutlineIcon className="h-3.5 w-3.5 text-gold-active" />
-                  {course.defaultFee != null
-                    ? formatVnd(course.defaultFee)
-                    : 'Liên hệ học phí'}
-                </span>
-              </div>
-            </Card>
-          ))}
+              </Card>
+            );
+          })}
         </div>
       )}
 

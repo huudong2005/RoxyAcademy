@@ -47,5 +47,8 @@ public record CourseRegistrationDto(
     string BranchName,
     string? Note,
     string Status,
-    DateTime CreatedAt
+    DateTime CreatedAt,
+    string? CourseImageUrl = null,
+    string? CourseIntroduction = null,
+    string? CourseContent = null
 );

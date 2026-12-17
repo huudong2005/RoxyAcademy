@@ -1,4 +1,4 @@
-import { useState, useEffect, useMemo } from 'react';
+import { useState, useEffect, useMemo, useRef } from 'react';
 import { Link, Navigate } from 'react-router-dom';
 import axiosClient from '../api/axiosClient';
 import { formatCurrency, numberToVietnameseWords } from '../utils/formatters';
@@ -13,6 +13,56 @@ import {
   InputPill,
   CustomSelect,
 } from '../components/ui';
+
+const COURSE_IMAGE_ALLOWED_EXTENSIONS = ['.jpg', '.jpeg', '.png', '.gif', '.webp'];
+const COURSE_IMAGE_ALLOWED_MIME_TYPES = [
+  'image/jpeg',
+  'image/jpg',
+  'image/png',
+  'image/gif',
+  'image/webp',
+];
+const COURSE_IMAGE_MAX_BYTES = 5 * 1024 * 1024; // 5MB
+
+function CourseThumbnail({ src, alt, className = 'h-12 w-16' }) {
+  const [failedUrl, setFailedUrl] = useState('');
+  const showImage = Boolean(src && failedUrl !== src);
+
+  return (
+    <div
+      className={`relative shrink-0 overflow-hidden rounded-xl border border-line bg-surface-subtle flex items-center justify-center ${className}`}
+    >
+      {showImage ? (
+        <img
+          src={src}
+          alt={alt}
+          loading="lazy"
+          onError={() => setFailedUrl(src)}
+          className="h-full w-full object-cover"
+        />
+      ) : (
+        <div
+          className="flex h-full w-full items-center justify-center bg-gold-soft/50 text-teal/60"
+          aria-hidden="true"
+        >
+          <svg
+            className="h-5 w-5"
+            fill="none"
+            stroke="currentColor"
+            viewBox="0 0 24 24"
+            strokeWidth={1.7}
+          >
+            <path
+              strokeLinecap="round"
+              strokeLinejoin="round"
+              d="M4 16l4.586-4.586a2 2 0 012.828 0L16 16m-2-2l1.586-1.586a2 2 0 012.828 0L20 14m-6-6h.01M6 20h12a2 2 0 002-2V6a2 2 0 00-2-2H6a2 2 0 00-2 2v12a2 2 0 002 2z"
+            />
+          </svg>
+        </div>
+      )}
+    </div>
+  );
+}
 
 export default function Courses() {
   // 1. Phân quyền truy cập: Chỉ SuperAdmin và BranchManager
@@ -310,156 +360,184 @@ export default function Courses() {
               <table className="w-full text-left text-xs md:text-sm border-collapse">
                 <thead>
                   <tr className="border-b border-line bg-surface-subtle text-[11px] font-semibold uppercase tracking-wider text-ink-muted">
-                    <th className="px-2 py-2.5">Mã khóa</th>
-                    <th className="px-2 py-2.5">Tên khóa học</th>
-                    <th className="px-2 py-2.5">Mô tả</th>
-                    <th className="px-2 py-2.5 text-center">Số buổi</th>
-                    <th className="px-2 py-2.5 text-right">Học phí chuẩn</th>
-                    <th className="px-2 py-2.5 text-center">Trạng thái</th>
-                    <th scope="col" className="px-2 py-2.5 text-center whitespace-nowrap sticky right-0 z-20 bg-surface-subtle shadow-[-4px_0_8px_-4px_rgba(30,46,43,0.08)]">Thao tác</th>
+                    <th className="px-3 py-2.5 whitespace-nowrap">Mã khóa</th>
+                    <th className="px-3 py-2.5">Khóa học</th>
+                    <th className="px-3 py-2.5">Giới thiệu ngắn</th>
+                    <th className="px-3 py-2.5 text-center whitespace-nowrap">Số buổi</th>
+                    <th className="px-3 py-2.5 text-right whitespace-nowrap">Học phí chuẩn</th>
+                    <th className="px-3 py-2.5 text-center whitespace-nowrap">Trạng thái</th>
+                    <th scope="col" className="px-3 py-2.5 text-center whitespace-nowrap sticky right-0 z-20 bg-surface-subtle shadow-[-4px_0_8px_-4px_rgba(30,46,43,0.08)]">Thao tác</th>
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-line/60">
-                  {filteredCourses.map((c) => (
-                    <tr key={c.id} className="hover:bg-mint-canvas/60 transition-colors">
-                      <td className="px-2 py-2.5 font-mono font-medium text-ink">
-                        {c.courseCode ? (
-                          <span className="inline-block rounded-full bg-surface-subtle px-2.5 py-0.5 text-xs font-semibold text-ink border border-line">
-                            {c.courseCode}
-                          </span>
-                        ) : (
-                          <span className="text-ink-muted">—</span>
-                        )}
-                      </td>
-                      <td className="px-2 py-2.5 font-semibold text-ink">
-                        {c.courseName}
-                      </td>
-                      <td className="px-2 py-2.5 text-ink-secondary max-w-xs truncate" title={c.description}>
-                        {c.description || <span className="text-ink-muted italic">Chưa có mô tả</span>}
-                      </td>
-                      <td className="px-2 py-2.5 text-center font-medium text-ink tabular-nums">
-                        {c.totalSessions ? `${c.totalSessions} buổi` : '—'}
-                      </td>
-                      <td className="px-2 py-2.5 text-right font-semibold text-teal font-mono tabular-nums">
-                        {formatCurrency(c.defaultFee)}
-                      </td>
-                      <td className="px-2 py-2.5 text-center">
-                        {c.isActive ? (
-                          <Badge variant="emerald">Đang mở</Badge>
-                        ) : (
-                          <Badge variant="neutral">Tạm ngưng</Badge>
-                        )}
-                      </td>
-                      <td className="px-2 py-2.5 whitespace-nowrap text-center sticky right-0 z-10 bg-surface shadow-[-4px_0_8px_-4px_rgba(30,46,43,0.08)]">
-                        <div className="inline-flex items-center justify-center gap-1.5">
-                          <Link
-                            to={`/courses/${c.id}/curriculum`}
-                            title="Xem giáo trình khóa học"
-                            className="inline-flex h-9 items-center gap-1.5 rounded-full border border-gold/40 bg-gold-soft/75 px-3 text-xs font-semibold text-teal hover:bg-gold-soft hover:border-gold/60 active:scale-95 transition-[transform,background-color,border-color] duration-150"
-                          >
-                            <span aria-hidden="true">📘</span>
-                            <span>Giáo trình</span>
-                          </Link>
-                          <IconButton
-                            variant="neutral"
-                            onClick={() => handleOpenEdit(c)}
-                            title="Chỉnh sửa khóa học"
-                            aria-label="Chỉnh sửa khóa học"
-                          >
-                            <svg className="h-4 w-4" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true">
-                              <path
-                                strokeLinecap="round"
-                                strokeLinejoin="round"
-                                strokeWidth={1.8}
-                                d="M11 5H6a2 2 0 00-2 2v11a2 2 0 002 2h11a2 2 0 002-2v-5m-1.414-9.414a2 2 0 112.828 2.828L11.828 15H9v-2.828l8.586-8.586z"
-                              />
-                            </svg>
-                          </IconButton>
-                          <IconButton
-                            variant="danger"
-                            onClick={() => handleOpenDelete(c)}
-                            title="Xóa khóa học"
-                            aria-label="Xóa khóa học"
-                          >
-                            <svg className="h-4 w-4" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true">
-                              <path
-                                strokeLinecap="round"
-                                strokeLinejoin="round"
-                                strokeWidth={1.8}
-                                d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16"
-                              />
-                            </svg>
-                          </IconButton>
-                        </div>
-                      </td>
-                    </tr>
-                  ))}
+                  {filteredCourses.map((c) => {
+                    const summaryText = c.introduction || c.description || '';
+                    return (
+                      <tr key={c.id} className="hover:bg-mint-canvas/60 transition-colors">
+                        <td className="px-3 py-2.5 font-mono font-medium text-ink whitespace-nowrap">
+                          {c.courseCode ? (
+                            <span className="inline-block rounded-full bg-surface-subtle px-2.5 py-0.5 text-xs font-semibold text-ink border border-line">
+                              {c.courseCode}
+                            </span>
+                          ) : (
+                            <span className="text-ink-muted">—</span>
+                          )}
+                        </td>
+                        <td className="px-3 py-2.5">
+                          <div className="flex items-center gap-3 min-w-[200px]">
+                            <CourseThumbnail
+                              src={c.imageUrl}
+                              alt={c.courseName || 'Ảnh khóa học'}
+                              className="h-11 w-16"
+                            />
+                            <span className="font-semibold text-ink leading-snug">
+                              {c.courseName}
+                            </span>
+                          </div>
+                        </td>
+                        <td className="px-3 py-2.5 text-ink-secondary max-w-xs" title={summaryText || undefined}>
+                          {summaryText ? (
+                            <p className="line-clamp-2 leading-relaxed">{summaryText}</p>
+                          ) : (
+                            <span className="text-ink-muted italic">Chưa có giới thiệu</span>
+                          )}
+                        </td>
+                        <td className="px-3 py-2.5 text-center font-medium text-ink tabular-nums whitespace-nowrap">
+                          {c.totalSessions ? `${c.totalSessions} buổi` : '—'}
+                        </td>
+                        <td className="px-3 py-2.5 text-right font-semibold text-teal font-mono tabular-nums whitespace-nowrap">
+                          {formatCurrency(c.defaultFee)}
+                        </td>
+                        <td className="px-3 py-2.5 text-center whitespace-nowrap">
+                          {c.isActive ? (
+                            <Badge variant="emerald">Đang mở</Badge>
+                          ) : (
+                            <Badge variant="neutral">Tạm ngưng</Badge>
+                          )}
+                        </td>
+                        <td className="px-3 py-2.5 whitespace-nowrap text-center sticky right-0 z-10 bg-surface shadow-[-4px_0_8px_-4px_rgba(30,46,43,0.08)]">
+                          <div className="inline-flex items-center justify-center gap-1.5">
+                            <Link
+                              to={`/courses/${c.id}/curriculum`}
+                              title="Xem giáo trình khóa học"
+                              className="inline-flex h-9 items-center gap-1.5 rounded-full border border-gold/40 bg-gold-soft/75 px-3 text-xs font-semibold text-teal hover:bg-gold-soft hover:border-gold/60 active:scale-95 transition-[transform,background-color,border-color] duration-150"
+                            >
+                              <span aria-hidden="true">📘</span>
+                              <span>Giáo trình</span>
+                            </Link>
+                            <IconButton
+                              variant="neutral"
+                              onClick={() => handleOpenEdit(c)}
+                              title="Chỉnh sửa khóa học"
+                              aria-label="Chỉnh sửa khóa học"
+                            >
+                              <svg className="h-4 w-4" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true">
+                                <path
+                                  strokeLinecap="round"
+                                  strokeLinejoin="round"
+                                  strokeWidth={1.8}
+                                  d="M11 5H6a2 2 0 00-2 2v11a2 2 0 002 2h11a2 2 0 002-2v-5m-1.414-9.414a2 2 0 112.828 2.828L11.828 15H9v-2.828l8.586-8.586z"
+                                />
+                              </svg>
+                            </IconButton>
+                            <IconButton
+                              variant="danger"
+                              onClick={() => handleOpenDelete(c)}
+                              title="Xóa khóa học"
+                              aria-label="Xóa khóa học"
+                            >
+                              <svg className="h-4 w-4" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true">
+                                <path
+                                  strokeLinecap="round"
+                                  strokeLinejoin="round"
+                                  strokeWidth={1.8}
+                                  d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16"
+                                />
+                              </svg>
+                            </IconButton>
+                          </div>
+                        </td>
+                      </tr>
+                    );
+                  })}
                 </tbody>
               </table>
             </div>
 
             {/* MOBILE CARDS VIEW */}
             <div className="block md:hidden divide-y divide-line/60">
-              {filteredCourses.map((c) => (
-                <div key={c.id} className="p-4 space-y-2.5">
-                  <div className="flex items-start justify-between gap-2">
-                    <div>
-                      {c.courseCode && (
-                        <span className="inline-block rounded-full bg-surface-subtle px-2.5 py-0.5 text-[11px] font-semibold text-ink border border-line mb-1 font-mono">
-                          {c.courseCode}
-                        </span>
-                      )}
-                      <h4 className="font-bold text-ink text-sm">{c.courseName}</h4>
+              {filteredCourses.map((c) => {
+                const summaryText = c.introduction || c.description || '';
+                return (
+                  <div key={c.id} className="p-4 space-y-2.5">
+                    <div className="flex items-start gap-3">
+                      <CourseThumbnail
+                        src={c.imageUrl}
+                        alt={c.courseName || 'Ảnh khóa học'}
+                        className="h-14 w-20"
+                      />
+                      <div className="min-w-0 flex-1">
+                        <div className="flex items-start justify-between gap-2">
+                          <div className="min-w-0">
+                            {c.courseCode && (
+                              <span className="inline-block rounded-full bg-surface-subtle px-2.5 py-0.5 text-[11px] font-semibold text-ink border border-line mb-1 font-mono">
+                                {c.courseCode}
+                              </span>
+                            )}
+                            <h4 className="font-bold text-ink text-sm leading-snug">{c.courseName}</h4>
+                          </div>
+                          <div className="shrink-0">
+                            {c.isActive ? (
+                              <Badge variant="emerald">Đang mở</Badge>
+                            ) : (
+                              <Badge variant="neutral">Tạm ngưng</Badge>
+                            )}
+                          </div>
+                        </div>
+                      </div>
                     </div>
-                    <div>
-                      {c.isActive ? (
-                        <Badge variant="emerald">Đang mở</Badge>
-                      ) : (
-                        <Badge variant="neutral">Tạm ngưng</Badge>
-                      )}
+
+                    {summaryText && (
+                      <p className="text-xs text-ink-secondary line-clamp-2 leading-relaxed">
+                        {summaryText}
+                      </p>
+                    )}
+
+                    <div className="flex items-center justify-between text-xs pt-1 border-t border-line/60">
+                      <span className="text-ink-muted">
+                        Thời lượng: <strong className="text-ink">{c.totalSessions || 0} buổi</strong>
+                      </span>
+                      <span className="font-bold text-teal font-mono tabular-nums">
+                        {formatCurrency(c.defaultFee)}
+                      </span>
+                    </div>
+
+                    <div className="flex flex-wrap items-center justify-end gap-2 pt-2">
+                      <Link
+                        to={`/courses/${c.id}/curriculum`}
+                        className="mr-auto inline-flex min-h-[38px] items-center gap-1.5 rounded-full border border-gold/40 bg-gold-soft/75 px-3.5 py-1.5 text-xs font-semibold text-teal hover:bg-gold-soft active:scale-95 transition-[transform,background-color,border-color] duration-150"
+                      >
+                        <span aria-hidden="true">📘</span>
+                        <span>Giáo trình</span>
+                      </Link>
+                      <SecondaryButton
+                        type="button"
+                        onClick={() => handleOpenEdit(c)}
+                        className="px-3.5 py-1.5 text-xs"
+                      >
+                        Sửa
+                      </SecondaryButton>
+                      <button
+                        type="button"
+                        onClick={() => handleOpenDelete(c)}
+                        className="min-h-[38px] px-3.5 py-1.5 text-xs font-semibold text-rose-700 bg-rose-50 border border-rose-200 rounded-full hover:bg-rose-100 active:scale-95 transition-[transform,background-color,border-color,color,box-shadow] duration-150 ease-out cursor-pointer"
+                      >
+                        Xóa
+                      </button>
                     </div>
                   </div>
-
-                  {c.description && (
-                    <p className="text-xs text-ink-secondary line-clamp-2 leading-relaxed">
-                      {c.description}
-                    </p>
-                  )}
-
-                  <div className="flex items-center justify-between text-xs pt-1 border-t border-line/60">
-                    <span className="text-ink-muted">
-                      Thời lượng: <strong className="text-ink">{c.totalSessions || 0} buổi</strong>
-                    </span>
-                    <span className="font-bold text-teal font-mono tabular-nums">
-                      {formatCurrency(c.defaultFee)}
-                    </span>
-                  </div>
-
-                  <div className="flex flex-wrap items-center justify-end gap-2 pt-2">
-                    <Link
-                      to={`/courses/${c.id}/curriculum`}
-                      className="mr-auto inline-flex min-h-[38px] items-center gap-1.5 rounded-full border border-gold/40 bg-gold-soft/75 px-3.5 py-1.5 text-xs font-semibold text-teal hover:bg-gold-soft active:scale-95 transition-[transform,background-color,border-color] duration-150"
-                    >
-                      <span aria-hidden="true">📘</span>
-                      <span>Giáo trình</span>
-                    </Link>
-                    <SecondaryButton
-                      type="button"
-                      onClick={() => handleOpenEdit(c)}
-                      className="px-3.5 py-1.5 text-xs"
-                    >
-                      Sửa
-                    </SecondaryButton>
-                    <button
-                      type="button"
-                      onClick={() => handleOpenDelete(c)}
-                      className="min-h-[38px] px-3.5 py-1.5 text-xs font-semibold text-rose-700 bg-rose-50 border border-rose-200 rounded-full hover:bg-rose-100 active:scale-95 transition-[transform,background-color,border-color,color,box-shadow] duration-150 ease-out cursor-pointer"
-                    >
-                      Xóa
-                    </button>
-                  </div>
-                </div>
-              ))}
+                );
+              })}
             </div>
           </>
         )}
@@ -537,9 +615,13 @@ export default function Courses() {
 // ==================== MODAL THÊM / SỬA KHÓA HỌC ====================
 function CourseFormModal({ mode, course, onClose, onSuccess }) {
   const isEdit = mode === 'EDIT';
+  const fileInputRef = useRef(null);
 
   const [courseName, setCourseName] = useState(course?.courseName || '');
   const [courseCode, setCourseCode] = useState(course?.courseCode || '');
+  const [imageUrl, setImageUrl] = useState(course?.imageUrl || null);
+  const [introduction, setIntroduction] = useState(course?.introduction || '');
+  const [content, setContent] = useState(course?.content || '');
   const [description, setDescription] = useState(course?.description || '');
   const [totalSessions, setTotalSessions] = useState(
     course?.totalSessions !== undefined ? String(course.totalSessions) : '12'
@@ -549,16 +631,80 @@ function CourseFormModal({ mode, course, onClose, onSuccess }) {
   );
   const [isActive, setIsActive] = useState(course?.isActive ?? true);
 
+  const [uploadingImage, setUploadingImage] = useState(false);
+  const [imageError, setImageError] = useState('');
+  const [previewFailedUrl, setPreviewFailedUrl] = useState('');
+
   const [submitting, setSubmitting] = useState(false);
   const [formError, setFormError] = useState('');
 
   const numFee = Number(defaultFee) || 0;
   const numSessions = Number(totalSessions) || 0;
+  const hasPreviewError = Boolean(imageUrl && previewFailedUrl === imageUrl);
+
+  const handleImageFileChange = async (e) => {
+    const file = e.target.files?.[0];
+    e.target.value = '';
+    if (!file) return;
+
+    setImageError('');
+
+    const fileName = (file.name || '').toLowerCase();
+    const hasValidExt = COURSE_IMAGE_ALLOWED_EXTENSIONS.some((ext) => fileName.endsWith(ext));
+    const hasValidMime =
+      !file.type || COURSE_IMAGE_ALLOWED_MIME_TYPES.includes(file.type.toLowerCase());
+
+    if (!hasValidExt || !hasValidMime) {
+      setImageError('Chỉ chấp nhận ảnh định dạng JPG, JPEG, PNG, GIF hoặc WEBP.');
+      return;
+    }
+
+    if (file.size > COURSE_IMAGE_MAX_BYTES) {
+      setImageError('Dung lượng ảnh vượt quá 5MB. Vui lòng chọn ảnh nhỏ hơn.');
+      return;
+    }
+
+    const formData = new FormData();
+    formData.append('file', file);
+
+    setUploadingImage(true);
+    try {
+      const res = await axiosClient.post('/uploads/image?folder=courses', formData, {
+        headers: { 'Content-Type': 'multipart/form-data' },
+      });
+      const uploadedUrl = res.data?.url;
+      if (uploadedUrl) {
+        setPreviewFailedUrl('');
+        setImageUrl(uploadedUrl);
+      } else {
+        setImageError('Không nhận được đường dẫn ảnh từ máy chủ. Vui lòng thử lại.');
+      }
+    } catch (err) {
+      console.error('Lỗi khi tải ảnh khóa học:', err);
+      setImageError(
+        err.response?.data?.message ||
+          'Tải ảnh lên thất bại. Vui lòng kiểm tra kết nối máy chủ và thử lại.'
+      );
+    } finally {
+      setUploadingImage(false);
+    }
+  };
+
+  const handleRemoveImage = () => {
+    if (uploadingImage || submitting) return;
+    setImageError('');
+    setPreviewFailedUrl('');
+    setImageUrl(null);
+  };
 
   const handleSubmit = async (e) => {
     e.preventDefault();
     setFormError('');
 
+    if (uploadingImage) {
+      setFormError('Vui lòng đợi ảnh khóa học tải lên hoàn tất.');
+      return;
+    }
     if (!courseName.trim()) {
       setFormError('Vui lòng nhập tên khóa học.');
       return;
@@ -571,8 +717,12 @@ function CourseFormModal({ mode, course, onClose, onSuccess }) {
       setFormError('Mã khóa học không được vượt quá 30 ký tự.');
       return;
     }
+    if (introduction.trim().length > 1000) {
+      setFormError('Giới thiệu ngắn không được vượt quá 1000 ký tự.');
+      return;
+    }
     if (description.trim().length > 500) {
-      setFormError('Mô tả không được vượt quá 500 ký tự.');
+      setFormError('Mô tả chương trình không được vượt quá 500 ký tự.');
       return;
     }
     if (numSessions <= 0) {
@@ -589,10 +739,13 @@ function CourseFormModal({ mode, course, onClose, onSuccess }) {
       const payload = {
         courseName: courseName.trim(),
         courseCode: courseCode.trim() || null,
+        imageUrl: imageUrl && imageUrl.trim() ? imageUrl.trim() : null,
+        introduction: introduction.trim() || null,
+        content: content.trim() || null,
         description: description.trim() || null,
         totalSessions: numSessions,
         defaultFee: numFee,
-        isActive: Boolean(isActive),
+        isActive: isEdit ? Boolean(isActive) : true,
       };
 
       if (isEdit) {
@@ -607,7 +760,10 @@ function CourseFormModal({ mode, course, onClose, onSuccess }) {
       if (err.response?.status === 409) {
         setFormError('Mã khóa học này đã tồn tại trong hệ thống, vui lòng chọn mã khác.');
       } else {
-        setFormError(err.response?.data?.message || 'Không thể lưu thông tin khóa học.');
+        setFormError(
+          err.response?.data?.message ||
+            'Không thể lưu thông tin khóa học. Vui lòng kiểm tra kết nối máy chủ.'
+        );
       }
     } finally {
       setSubmitting(false);
@@ -615,158 +771,364 @@ function CourseFormModal({ mode, course, onClose, onSuccess }) {
   };
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-teal-deep/40 backdrop-blur-[2px] modal-backdrop overflow-y-auto">
+    <div className="fixed inset-0 z-50 flex items-center justify-center p-3 sm:p-5 bg-teal-deep/40 backdrop-blur-[2px] modal-backdrop">
       <div
         role="dialog"
         aria-modal="true"
-        className="relative w-full max-w-lg bg-surface rounded-card-lg shadow-modal border border-line/60 overflow-hidden my-8 modal-panel"
+        className="relative w-full max-w-4xl max-h-[92vh] flex flex-col bg-surface rounded-card-lg shadow-modal border border-line/60 overflow-hidden modal-panel"
       >
-        <form onSubmit={handleSubmit}>
+        <form onSubmit={handleSubmit} className="flex flex-col min-h-0 flex-1">
           {/* Header */}
-          <div className="flex items-center justify-between px-6 py-4 border-b border-line/60 bg-surface-subtle">
-            <div>
-              <h2 className="text-base font-bold text-ink flex items-center gap-1.5">
-                <span>{isEdit ? '✏️' : '✨'}</span>
-                <span>{isEdit ? 'Chỉnh sửa Khóa học' : 'Thêm Khóa học mới'}</span>
+          <div className="flex items-center justify-between px-5 sm:px-6 py-4 border-b border-line/60 bg-surface-subtle shrink-0">
+            <div className="min-w-0 pr-3">
+              <h2 className="text-base sm:text-lg font-bold text-ink flex items-center gap-2">
+                <span aria-hidden="true">{isEdit ? '✏️' : '✨'}</span>
+                <span className="truncate">{isEdit ? 'Chỉnh sửa Khóa học' : 'Thêm Khóa học mới'}</span>
               </h2>
-              <p className="text-xs text-ink-secondary mt-0.5">
+              <p className="text-xs text-ink-secondary mt-0.5 truncate">
                 {isEdit
-                  ? `Cập nhật thông tin cho khóa "${course?.courseName}"`
-                  : 'Thiết lập chương trình đào tạo mới tại trung tâm'}
+                  ? `Cập nhật thông tin, hình ảnh và nội dung cho khóa "${course?.courseName}"`
+                  : 'Thiết lập chương trình đào tạo và thông tin giới thiệu hiển thị cho phụ huynh'}
               </p>
             </div>
             <button
               type="button"
               onClick={onClose}
+              disabled={submitting || uploadingImage}
               aria-label="Đóng hộp thoại"
-              className="w-9 h-9 rounded-full flex items-center justify-center text-ink-muted hover:bg-surface hover:text-ink cursor-pointer"
+              className="w-9 h-9 shrink-0 rounded-full flex items-center justify-center text-ink-muted hover:bg-surface hover:text-ink transition-colors cursor-pointer disabled:opacity-50"
             >
               ✕
             </button>
           </div>
 
           {/* Body */}
-          <div className="p-6 space-y-4 max-h-[calc(85vh-130px)] overflow-y-auto">
+          <div className="p-5 sm:p-6 space-y-6 overflow-y-auto flex-1 min-h-0">
             {formError && (
-              <div className="p-3 bg-rose-50 border border-rose-200 rounded-card text-xs text-rose-800 flex items-start gap-2">
+              <div className="p-3.5 bg-rose-50 border border-rose-200 rounded-card text-xs text-rose-800 flex items-start gap-2">
                 <span className="shrink-0 text-sm">⚠️</span>
                 <span>{formError}</span>
               </div>
             )}
 
-            {/* Tên khóa học */}
-            <div>
-              <label className="block text-xs font-semibold text-ink mb-1.5">
-                Tên khóa học <span className="text-rose-600">*</span>
-              </label>
-              <InputPill
-                type="text"
-                required
-                maxLength={150}
-                placeholder="VD: Luyện chữ đẹp, Tiền tiểu học..."
-                value={courseName}
-                onChange={(e) => setCourseName(e.target.value)}
-              />
-              <span className="text-[10px] text-ink-muted float-right mt-1">{courseName.length}/150</span>
-            </div>
+            {/* PHÂN KHU 1: ẢNH KHÓA HỌC & THÔNG TIN CƠ BẢN */}
+            <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">
+              {/* Cột trái: Ảnh khóa học */}
+              <div className="lg:col-span-5 space-y-2.5">
+                <div>
+                  <label className="block text-xs font-semibold text-ink">
+                    Ảnh khóa học <span className="text-ink-muted font-normal">(tùy chọn)</span>
+                  </label>
+                  <p className="text-[11px] text-ink-muted mt-0.5">
+                    Hiển thị ở danh sách và trang chi tiết khóa học trên Mini App phụ huynh.
+                  </p>
+                </div>
 
-            {/* Mã khóa học & Số buổi học */}
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-              <div>
-                <label className="block text-xs font-semibold text-ink mb-1.5">
-                  Mã khóa học <span className="text-ink-muted font-normal">(tùy chọn)</span>
-                </label>
-                <InputPill
-                  type="text"
-                  maxLength={30}
-                  placeholder="VD: LCD-01, TTH-24..."
-                  value={courseCode}
-                  onChange={(e) => setCourseCode(e.target.value.toUpperCase())}
-                  className="font-mono uppercase"
+                <input
+                  ref={fileInputRef}
+                  type="file"
+                  accept=".jpg,.jpeg,.png,.gif,.webp"
+                  onChange={handleImageFileChange}
+                  disabled={uploadingImage || submitting}
+                  className="hidden"
                 />
+
+                {imageUrl ? (
+                  <div className="overflow-hidden rounded-card border border-line bg-surface-subtle">
+                    <div className="relative aspect-[16/10] w-full bg-surface-subtle flex items-center justify-center overflow-hidden">
+                      {hasPreviewError ? (
+                        <div className="flex flex-col items-center justify-center px-4 text-center text-ink-muted">
+                          <svg
+                            className="h-8 w-8 mb-1.5 text-ink-muted/70"
+                            fill="none"
+                            stroke="currentColor"
+                            viewBox="0 0 24 24"
+                            strokeWidth={1.6}
+                          >
+                            <path
+                              strokeLinecap="round"
+                              strokeLinejoin="round"
+                              d="M12 9v3.75m9-.75a9 9 0 11-18 0 9 9 0 0118 0zm-9 3.75h.008v.008H12v-.008z"
+                            />
+                          </svg>
+                          <p className="text-xs font-medium">Không thể tải ảnh xem trước</p>
+                          <p className="text-[11px] mt-0.5">Bạn có thể đổi ảnh khác hoặc xóa ảnh này.</p>
+                        </div>
+                      ) : (
+                        <img
+                          src={imageUrl}
+                          alt="Xem trước ảnh khóa học"
+                          onError={() => setPreviewFailedUrl(imageUrl)}
+                          className="h-full w-full object-cover"
+                        />
+                      )}
+                      {uploadingImage && (
+                        <div className="absolute inset-0 bg-teal-deep/45 backdrop-blur-[1px] flex flex-col items-center justify-center text-white gap-2">
+                          <span className="h-6 w-6 rounded-full border-2 border-white border-t-transparent animate-spin" />
+                          <span className="text-xs font-medium">Đang tải ảnh lên...</span>
+                        </div>
+                      )}
+                    </div>
+                  </div>
+                ) : (
+                  <button
+                    type="button"
+                    onClick={() => fileInputRef.current?.click()}
+                    disabled={uploadingImage || submitting}
+                    className="group w-full aspect-[16/10] rounded-card border-2 border-dashed border-line-strong bg-surface-subtle hover:border-gold hover:bg-gold-soft/30 transition-[border-color,background-color] duration-150 flex flex-col items-center justify-center px-4 text-center cursor-pointer disabled:opacity-60 disabled:cursor-not-allowed"
+                  >
+                    {uploadingImage ? (
+                      <>
+                        <span className="h-7 w-7 rounded-full border-2 border-teal border-t-transparent animate-spin mb-2" />
+                        <span className="text-xs font-semibold text-teal">Đang tải ảnh lên...</span>
+                      </>
+                    ) : (
+                      <>
+                        <div className="h-11 w-11 rounded-full bg-gold-soft/80 text-teal flex items-center justify-center mb-2.5 group-hover:scale-105 transition-transform duration-150">
+                          <svg
+                            className="h-5 w-5"
+                            fill="none"
+                            stroke="currentColor"
+                            viewBox="0 0 24 24"
+                            strokeWidth={1.8}
+                            aria-hidden="true"
+                          >
+                            <path
+                              strokeLinecap="round"
+                              strokeLinejoin="round"
+                              d="M4 16l4.586-4.586a2 2 0 012.828 0L16 16m-2-2l1.586-1.586a2 2 0 012.828 0L20 14m-6-6h.01M6 20h12a2 2 0 002-2V6a2 2 0 00-2-2H6a2 2 0 00-2 2v12a2 2 0 002 2z"
+                            />
+                          </svg>
+                        </div>
+                        <span className="text-xs font-semibold text-teal">
+                          Bấm để chọn ảnh khóa học
+                        </span>
+                        <span className="text-[11px] text-ink-muted mt-1">
+                          JPG, JPEG, PNG, GIF, WEBP • Tối đa 5MB
+                        </span>
+                      </>
+                    )}
+                  </button>
+                )}
+
+                <div className="flex flex-wrap items-center gap-2 pt-0.5">
+                  <SecondaryButton
+                    type="button"
+                    onClick={() => fileInputRef.current?.click()}
+                    disabled={uploadingImage || submitting}
+                    className="px-3.5 py-2 text-xs"
+                  >
+                    <svg
+                      className="h-3.5 w-3.5"
+                      fill="none"
+                      stroke="currentColor"
+                      viewBox="0 0 24 24"
+                      strokeWidth={2}
+                      aria-hidden="true"
+                    >
+                      <path
+                        strokeLinecap="round"
+                        strokeLinejoin="round"
+                        d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-8l-4-4m0 0L8 8m4-4v12"
+                      />
+                    </svg>
+                    <span>
+                      {uploadingImage ? 'Đang tải...' : imageUrl ? 'Đổi ảnh' : 'Tải ảnh'}
+                    </span>
+                  </SecondaryButton>
+
+                  {imageUrl && (
+                    <button
+                      type="button"
+                      onClick={handleRemoveImage}
+                      disabled={uploadingImage || submitting}
+                      className="inline-flex items-center gap-1.5 rounded-full border border-rose-200 bg-rose-50/70 px-3.5 py-2 text-xs font-semibold text-rose-700 hover:bg-rose-100 active:scale-[0.98] transition-[transform,background-color,border-color] duration-150 cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed"
+                    >
+                      <span aria-hidden="true">✕</span>
+                      <span>Xóa ảnh</span>
+                    </button>
+                  )}
+                </div>
+
+                {imageError && (
+                  <p className="text-xs font-medium text-rose-600">{imageError}</p>
+                )}
               </div>
 
-              <div>
-                <label className="block text-xs font-semibold text-ink mb-1.5">
-                  Số buổi học <span className="text-rose-600">*</span>
-                </label>
-                <InputPill
-                  type="number"
-                  required
-                  min={1}
-                  max={365}
-                  value={totalSessions}
-                  onChange={(e) => setTotalSessions(e.target.value)}
-                />
+              {/* Cột phải: Thông tin cơ bản */}
+              <div className="lg:col-span-7 space-y-4">
+                {/* Tên khóa học */}
+                <div>
+                  <label className="block text-xs font-semibold text-ink mb-1.5">
+                    Tên khóa học <span className="text-rose-600">*</span>
+                  </label>
+                  <InputPill
+                    type="text"
+                    required
+                    maxLength={150}
+                    placeholder="VD: Luyện chữ đẹp, Tiền tiểu học..."
+                    value={courseName}
+                    onChange={(e) => setCourseName(e.target.value)}
+                  />
+                  <div className="flex justify-end mt-1">
+                    <span className="text-[11px] text-ink-muted tabular-nums">{courseName.length}/150</span>
+                  </div>
+                </div>
+
+                {/* Mã khóa học & Số buổi học */}
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                  <div>
+                    <label className="block text-xs font-semibold text-ink mb-1.5">
+                      Mã khóa học <span className="text-ink-muted font-normal">(tùy chọn)</span>
+                    </label>
+                    <InputPill
+                      type="text"
+                      maxLength={30}
+                      placeholder="VD: LCD-01, TTH-24..."
+                      value={courseCode}
+                      onChange={(e) => setCourseCode(e.target.value.toUpperCase())}
+                      className="font-mono uppercase"
+                    />
+                  </div>
+
+                  <div>
+                    <label className="block text-xs font-semibold text-ink mb-1.5">
+                      Số buổi học <span className="text-rose-600">*</span>
+                    </label>
+                    <InputPill
+                      type="number"
+                      required
+                      min={1}
+                      max={365}
+                      value={totalSessions}
+                      onChange={(e) => setTotalSessions(e.target.value)}
+                    />
+                  </div>
+                </div>
+
+                {/* Học phí tiêu chuẩn */}
+                <div>
+                  <label className="block text-xs font-semibold text-ink mb-1.5">
+                    Học phí tiêu chuẩn (VNĐ) <span className="text-rose-600">*</span>
+                  </label>
+                  <InputPill
+                    type="number"
+                    required
+                    min={0}
+                    step={50000}
+                    value={defaultFee}
+                    onChange={(e) => setDefaultFee(e.target.value)}
+                    className="font-mono"
+                  />
+                  {numFee > 0 && (
+                    <p className="mt-1.5 text-xs text-teal bg-gold-soft/70 border border-gold/40 rounded-card p-2.5 italic leading-relaxed">
+                      Bằng chữ: <strong>{numberToVietnameseWords(numFee)}</strong>
+                    </p>
+                  )}
+                </div>
+
+                {/* Trạng thái Kích hoạt (khi chỉnh sửa) */}
+                {isEdit && (
+                  <div className="pt-1">
+                    <label className="inline-flex items-center gap-2.5 cursor-pointer select-none rounded-card border border-line/80 bg-surface-subtle px-3.5 py-2.5">
+                      <input
+                        type="checkbox"
+                        checked={isActive}
+                        onChange={(e) => setIsActive(e.target.checked)}
+                        className="w-4 h-4 accent-teal rounded cursor-pointer"
+                      />
+                      <span className="text-xs font-semibold text-ink">
+                        Kích hoạt khóa học (cho phép mở lớp và hiển thị trên Mini App)
+                      </span>
+                    </label>
+                  </div>
+                )}
               </div>
             </div>
 
-            {/* Học phí tiêu chuẩn */}
-            <div>
-              <label className="block text-xs font-semibold text-ink mb-1.5">
-                Học phí tiêu chuẩn (VNĐ) <span className="text-rose-600">*</span>
-              </label>
-              <InputPill
-                type="number"
-                required
-                min={0}
-                step={50000}
-                value={defaultFee}
-                onChange={(e) => setDefaultFee(e.target.value)}
-                className="font-mono"
-              />
-              {/* Phiên âm số tiền thành chữ tiếng Việt */}
-              {numFee > 0 && (
-                <p className="mt-1.5 text-xs text-teal bg-gold-soft/70 border border-gold/40 rounded-card p-2.5 italic leading-relaxed">
-                  Bằng chữ: <strong>{numberToVietnameseWords(numFee)}</strong>
+            {/* PHÂN KHU 2: NỘI DUNG HIỂN THỊ CHO PHỤ HUYNH (MINI APP) */}
+            <div className="border-t border-line/70 pt-5 space-y-4">
+              <div>
+                <h3 className="text-sm font-bold text-teal">
+                  Nội dung hiển thị cho phụ huynh (Mini App)
+                </h3>
+                <p className="text-xs text-ink-secondary mt-0.5">
+                  Thông tin giới thiệu và nội dung chi tiết giúp phụ huynh hiểu rõ chương trình khi xem khóa học trên Zalo Mini App.
                 </p>
-              )}
+              </div>
+
+              {/* Giới thiệu ngắn */}
+              <div>
+                <div className="flex items-baseline justify-between gap-2 mb-1.5">
+                  <label className="block text-xs font-semibold text-ink">
+                    Giới thiệu ngắn <span className="text-ink-muted font-normal">(tùy chọn)</span>
+                  </label>
+                  <span className="text-[11px] text-ink-muted tabular-nums">
+                    {introduction.length}/1000
+                  </span>
+                </div>
+                <textarea
+                  rows={3}
+                  maxLength={1000}
+                  placeholder="Tóm tắt ngắn gọn điểm nổi bật, độ tuổi phù hợp và kết quả mong đợi — phần này sẽ hiển thị cho phụ huynh ngay ở danh sách khóa học..."
+                  value={introduction}
+                  onChange={(e) => setIntroduction(e.target.value)}
+                  className="w-full p-3.5 text-xs md:text-sm bg-surface border border-line rounded-2xl text-ink leading-relaxed focus:outline-none focus:border-gold focus:ring-2 focus:ring-gold/25 placeholder:text-ink-muted"
+                />
+                <p className="mt-1 text-[11px] text-ink-muted">
+                  Gợi ý: Viết 2–3 câu súc tích để phụ huynh dễ đọc ở danh sách khóa học (tối đa 1000 ký tự).
+                </p>
+              </div>
+
+              {/* Nội dung khóa học */}
+              <div>
+                <label className="block text-xs font-semibold text-ink mb-1.5">
+                  Nội dung khóa học <span className="text-ink-muted font-normal">(tùy chọn)</span>
+                </label>
+                <textarea
+                  rows={7}
+                  placeholder={'Nhập nội dung chi tiết hiển thị cho phụ huynh trong Mini App:\n- Đối tượng học viên & độ tuổi phù hợp\n- Mục tiêu đầu ra & phương pháp giảng dạy\n- Lộ trình học tập & kỹ năng đạt được...'}
+                  value={content}
+                  onChange={(e) => setContent(e.target.value)}
+                  className="w-full p-3.5 text-xs md:text-sm bg-surface border border-line rounded-2xl text-ink leading-relaxed focus:outline-none focus:border-gold focus:ring-2 focus:ring-gold/25 placeholder:text-ink-muted"
+                />
+                <p className="mt-1 text-[11px] text-ink-muted">
+                  Phần này hiển thị đầy đủ ở trang chi tiết khóa học trên Zalo Mini App dành cho phụ huynh.
+                </p>
+              </div>
             </div>
 
-            {/* Mô tả khóa học */}
-            <div>
-              <label className="block text-xs font-semibold text-ink mb-1.5">
-                Mô tả chương trình <span className="text-ink-muted font-normal">(tùy chọn)</span>
-              </label>
+            {/* PHÂN KHU 3: MÔ TẢ CHƯƠNG TRÌNH (NỘI BỘ) */}
+            <div className="border-t border-line/70 pt-5">
+              <div className="flex items-baseline justify-between gap-2 mb-1.5">
+                <label className="block text-xs font-semibold text-ink">
+                  Mô tả chương trình <span className="text-ink-muted font-normal">(tùy chọn • ghi chú nội bộ)</span>
+                </label>
+                <span className="text-[11px] text-ink-muted tabular-nums">{description.length}/500</span>
+              </div>
               <textarea
-                rows={3}
+                rows={2}
                 maxLength={500}
-                placeholder="Mô tả mục tiêu đầu ra, đối tượng học viên hoặc đặc điểm nổi bật..."
+                placeholder="Ghi chú thêm về mục tiêu đầu ra, giáo cụ hoặc đặc điểm chương trình cho đội ngũ quản lý..."
                 value={description}
                 onChange={(e) => setDescription(e.target.value)}
-                className="w-full p-3.5 text-xs md:text-sm bg-surface border border-line rounded-2xl text-ink focus:outline-none focus:border-gold focus:ring-2 focus:ring-gold/25 placeholder:text-ink-muted"
+                className="w-full p-3.5 text-xs md:text-sm bg-surface border border-line rounded-2xl text-ink leading-relaxed focus:outline-none focus:border-gold focus:ring-2 focus:ring-gold/25 placeholder:text-ink-muted"
               />
-              <span className="text-[10px] text-ink-muted float-right mt-1">{description.length}/500</span>
-            </div>
-
-            {/* Trạng thái Kích hoạt */}
-            <div className="pt-2">
-              <label className="inline-flex items-center gap-2 cursor-pointer select-none">
-                <input
-                  type="checkbox"
-                  checked={isActive}
-                  onChange={(e) => setIsActive(e.target.checked)}
-                  className="w-4 h-4 accent-teal rounded cursor-pointer"
-                />
-                <span className="text-xs font-semibold text-ink">
-                  Kích hoạt khóa học (cho phép mở lớp và đăng ký)
-                </span>
-              </label>
             </div>
           </div>
 
           {/* Footer */}
-          <div className="flex items-center justify-end gap-3 px-6 py-4 border-t border-line/60 bg-surface-subtle">
+          <div className="flex items-center justify-end gap-3 px-5 sm:px-6 py-4 border-t border-line/60 bg-surface-subtle shrink-0">
             <SecondaryButton
               type="button"
               onClick={onClose}
-              disabled={submitting}
+              disabled={submitting || uploadingImage}
             >
               Hủy
             </SecondaryButton>
             <PrimaryButton
               type="submit"
-              disabled={submitting}
+              disabled={submitting || uploadingImage}
             >
               {submitting ? 'Đang lưu...' : isEdit ? 'Cập nhật' : 'Thêm mới'}
             </PrimaryButton>

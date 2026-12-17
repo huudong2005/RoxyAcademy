@@ -96,6 +96,9 @@ CREATE TABLE Courses (
     CourseNameEn  NVARCHAR(200)  NULL,
     Description   NVARCHAR(MAX)  NULL,
     DescriptionEn NVARCHAR(MAX)  NULL,
+    ImageUrl      NVARCHAR(500)  NULL,
+    Introduction  NVARCHAR(1000) NULL,
+    Content       NVARCHAR(MAX)  NULL,
     TotalSessions INT            NULL,                -- VD: Giáo dục giới tính = 3 buổi, Luyện chữ đẹp = 12 tuần
     DefaultFee    DECIMAL(18,0)  NULL,                -- Học phí gợi ý, lớp có thể ghi đè
     IsActive      BIT            NOT NULL CONSTRAINT DF_Courses_IsActive DEFAULT 1,
