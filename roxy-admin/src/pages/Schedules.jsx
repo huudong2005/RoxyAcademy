@@ -14,6 +14,60 @@ import {
   Badge,
 } from '../components/ui';
 
+// Bảng màu viền trái ổn định theo cơ sở (dùng cho lưới trục giờ Xem Tuần)
+const BRANCH_COLOR_PALETTE = [
+  {
+    key: 'teal',
+    border: 'border-l-teal',
+    dot: 'bg-teal',
+    tint: 'bg-teal/[0.06] hover:bg-teal/[0.12]',
+    text: 'text-teal',
+  },
+  {
+    key: 'amber',
+    border: 'border-l-amber-500',
+    dot: 'bg-amber-500',
+    tint: 'bg-amber-50/85 hover:bg-amber-100/80',
+    text: 'text-amber-950',
+  },
+  {
+    key: 'blue',
+    border: 'border-l-blue-500',
+    dot: 'bg-blue-500',
+    tint: 'bg-blue-50/85 hover:bg-blue-100/80',
+    text: 'text-blue-950',
+  },
+  {
+    key: 'violet',
+    border: 'border-l-violet-500',
+    dot: 'bg-violet-500',
+    tint: 'bg-violet-50/85 hover:bg-violet-100/80',
+    text: 'text-violet-950',
+  },
+  {
+    key: 'rose',
+    border: 'border-l-rose-500',
+    dot: 'bg-rose-500',
+    tint: 'bg-rose-50/85 hover:bg-rose-100/80',
+    text: 'text-rose-950',
+  },
+  {
+    key: 'emerald',
+    border: 'border-l-emerald-500',
+    dot: 'bg-emerald-500',
+    tint: 'bg-emerald-50/85 hover:bg-emerald-100/80',
+    text: 'text-emerald-950',
+  },
+];
+
+const FALLBACK_BRANCH_COLOR = {
+  key: 'neutral',
+  border: 'border-l-ink-muted',
+  dot: 'bg-ink-muted',
+  tint: 'bg-surface-subtle hover:bg-mint-canvas/70',
+  text: 'text-ink',
+};
+
 export default function Schedules() {
   const navigate = useNavigate();
 
@@ -208,27 +262,107 @@ export default function Schedules() {
     });
   }, [schedules, searchQuery]);
 
-  // Gom lịch học theo ngày (dùng cho Xem Tuần): { "YYYY-MM-DD": [s1, s2] }
-  const schedulesByDate = useMemo(() => {
-    const map = {};
-    weekDays.forEach((d) => {
-      map[formatDateISO(d)] = [];
+  // Bản đồ màu ổn định theo branchId (dùng cho lưới Xem Tuần & chú thích cơ sở)
+  const branchColorMap = useMemo(() => {
+    const idSet = new Set();
+    branches.forEach((b) => {
+      if (b?.id != null) idSet.add(Number(b.id));
     });
-    filteredSchedules.forEach((item) => {
-      const dateKey = item.studyDate?.split('T')[0];
-      if (map[dateKey]) {
-        map[dateKey].push(item);
-      } else {
-        map[dateKey] = [item];
-      }
+    schedules.forEach((s) => {
+      if (s?.branchId != null) idSet.add(Number(s.branchId));
     });
-
-    // Sắp xếp các buổi học trong ngày theo giờ bắt đầu
-    Object.keys(map).forEach((k) => {
-      map[k].sort((a, b) => (a.startTime || '').localeCompare(b.startTime || ''));
+    const sortedIds = Array.from(idSet).sort((a, b) => a - b);
+    const map = new Map();
+    sortedIds.forEach((id, idx) => {
+      map.set(id, BRANCH_COLOR_PALETTE[idx % BRANCH_COLOR_PALETTE.length]);
     });
     return map;
-  }, [weekDays, filteredSchedules]);
+  }, [branches, schedules]);
+
+  const getBranchColor = (branchId) => {
+    if (branchId == null) return FALLBACK_BRANCH_COLOR;
+    const numericId = Number(branchId);
+    if (branchColorMap.has(numericId)) return branchColorMap.get(numericId);
+    if (Number.isFinite(numericId)) {
+      return BRANCH_COLOR_PALETTE[Math.abs(numericId - 1) % BRANCH_COLOR_PALETTE.length];
+    }
+    return FALLBACK_BRANCH_COLOR;
+  };
+
+  // Danh sách ngày ISO trong tuần (Thứ Hai -> Chủ Nhật)
+  const weekDateKeys = useMemo(() => weekDays.map((d) => formatDateISO(d)), [weekDays]);
+
+  // Danh sách buổi học trong 7 ngày của tuần đang xem (đã áp dụng bộ lọc & tìm nhanh)
+  const weekSchedules = useMemo(() => {
+    const validDates = new Set(weekDateKeys);
+    return filteredSchedules.filter((item) => {
+      const dateKey = item.studyDate?.split('T')[0];
+      return dateKey && validDates.has(dateKey);
+    });
+  }, [filteredSchedules, weekDateKeys]);
+
+  // Tập duy nhất các khung giờ bắt đầu (HH:mm) trong tuần, sắp xếp tăng dần
+  const weekTimeSlots = useMemo(() => {
+    const slotSet = new Set();
+    weekSchedules.forEach((item) => {
+      const startKey = item.startTime ? item.startTime.slice(0, 5) : '--:--';
+      slotSet.add(startKey);
+    });
+    return Array.from(slotSet).sort((a, b) => a.localeCompare(b));
+  }, [weekSchedules]);
+
+  // Bản đồ ô lưới tuần: "YYYY-MM-DD|HH:mm" -> [buổi học...]
+  const weekGridMap = useMemo(() => {
+    const map = new Map();
+    weekSchedules.forEach((item) => {
+      const dateKey = item.studyDate?.split('T')[0];
+      const startKey = item.startTime ? item.startTime.slice(0, 5) : '--:--';
+      const cellKey = `${dateKey}|${startKey}`;
+      if (!map.has(cellKey)) {
+        map.set(cellKey, []);
+      }
+      map.get(cellKey).push(item);
+    });
+
+    map.forEach((list) => {
+      list.sort((a, b) => {
+        const branchDiff = (Number(a.branchId) || 0) - (Number(b.branchId) || 0);
+        if (branchDiff !== 0) return branchDiff;
+        const endCmp = (a.endTime || '').localeCompare(b.endTime || '');
+        if (endCmp !== 0) return endCmp;
+        return (a.className || '').localeCompare(b.className || '', 'vi');
+      });
+    });
+
+    return map;
+  }, [weekSchedules]);
+
+  // Danh sách cơ sở xuất hiện trong tuần (dùng cho chú thích màu cơ sở phía trên lưới tuần)
+  const weekLegendBranches = useMemo(() => {
+    const map = new Map();
+    weekSchedules.forEach((item) => {
+      const key = item.branchId != null ? String(item.branchId) : 'none';
+      if (!map.has(key)) {
+        map.set(key, {
+          branchId: item.branchId ?? null,
+          branchName: item.branchName || 'Chưa gắn cơ sở',
+          count: 0,
+        });
+      }
+      map.get(key).count += 1;
+    });
+    return Array.from(map.values()).sort((a, b) => {
+      if (a.branchId == null && b.branchId == null) return 0;
+      if (a.branchId == null) return 1;
+      if (b.branchId == null) return -1;
+      return Number(a.branchId) - Number(b.branchId);
+    });
+  }, [weekSchedules]);
+
+  const hasCancelledInWeek = useMemo(
+    () => weekSchedules.some((item) => item.status === 'Cancelled'),
+    [weekSchedules]
+  );
 
   // Format giờ từ "08:30:00" -> "08:30"
   const formatTime = (timeStr) => {
@@ -369,11 +503,6 @@ export default function Schedules() {
       'Thứ Bảy',
       'Chủ Nhật',
     ];
-    return names[index];
-  };
-
-  const getShortDayName = (index) => {
-    const names = ['T2', 'T3', 'T4', 'T5', 'T6', 'T7', 'CN'];
     return names[index];
   };
 
@@ -733,28 +862,40 @@ export default function Schedules() {
     );
   };
 
-  // Thẻ buổi học gọn (Xem Tuần) — chỉ hiển thị giờ và tên lớp, bấm mở modal Chi tiết
-  const renderScheduleCard = (item) => {
+  // Chia cột gọn cho các buổi trùng giờ trong cùng ô lưới tuần
+  const getCellGridColsClass = (count) => {
+    if (count <= 1) return 'grid-cols-1';
+    if (count === 2) return 'grid-cols-2';
+    if (count === 3) return 'grid-cols-3';
+    return 'grid-cols-2';
+  };
+
+  // Khối buổi học gọn trong lưới trục giờ (Xem Tuần) — chỉ ghi tên lớp, viền trái theo cơ sở
+  const renderWeekGridBlock = (item) => {
     const isCancelled = item.status === 'Cancelled';
+    const branchColor = getBranchColor(item.branchId);
+    const timeRange = `${formatTime(item.startTime)} - ${formatTime(item.endTime)}`;
+    const tooltipParts = [item.className || 'Lớp học', timeRange];
+    if (item.branchName) tooltipParts.push(item.branchName);
+    if (isCancelled) tooltipParts.push('Đã hủy');
 
     return (
       <button
         key={item.id}
         type="button"
         onClick={() => handleOpenDetail(item)}
-        title="Nhấn để xem chi tiết buổi học"
-        className={`w-full rounded-xl px-2.5 py-2 border shadow-card hover:border-teal/40 hover:bg-mint-canvas/40 hover:shadow-card-hover active:scale-[0.99] transition-[transform,box-shadow,border-color,background-color] duration-150 ease-out flex flex-col gap-0.5 text-left cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-gold/50 ${
+        title={tooltipParts.join(' • ')}
+        className={`min-w-0 w-full rounded-md px-1.5 py-1 border border-line/70 border-l-[3px] text-left cursor-pointer active:scale-[0.98] transition-[transform,background-color,border-color,box-shadow] duration-150 ease-out focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-gold/60 ${
+          branchColor.border
+        } ${
           isCancelled
-            ? 'opacity-50 bg-surface-subtle/70 border-line/60'
-            : 'bg-surface border-line/80'
+            ? 'opacity-45 bg-surface-subtle/80 hover:opacity-65'
+            : `${branchColor.tint} hover:border-teal/40 hover:shadow-xs`
         }`}
       >
-        <span className="text-[11px] font-semibold text-ink-secondary tabular-nums whitespace-nowrap">
-          {formatTime(item.startTime)} - {formatTime(item.endTime)}
-        </span>
         <span
-          className={`text-xs font-semibold leading-snug break-words line-clamp-2 ${
-            isCancelled ? 'line-through text-ink-secondary' : 'text-teal'
+          className={`block text-[11px] font-semibold leading-tight break-words ${
+            isCancelled ? 'line-through text-ink-secondary' : branchColor.text
           }`}
         >
           {item.className}
@@ -1142,126 +1283,181 @@ export default function Schedules() {
           )}
         </div>
       ) : (
-        /* ==================== CHẾ ĐỘ XEM TUẦN (GIỮ NGUYÊN) ==================== */
-        <>
-          {/* 1. GIAO DIỆN DESKTOP (lg: >= 1024px) - LƯỚI 7 CỘT CUỘN NGANG KHI THIẾU CHỖ */}
-          <div className="hidden lg:block overflow-x-auto pb-2">
-            <div className="grid grid-cols-7 gap-2 xl:gap-3 items-start w-full">
-              {weekDays.map((dayObj, index) => {
-                const dateKey = formatDateISO(dayObj);
-                const isToday = dateKey === todayVnISO;
-                const dayList = schedulesByDate[dateKey] || [];
-
-                return (
-                  <div
-                    key={dateKey}
-                    className={`min-w-0 rounded-card border flex flex-col min-h-[480px] transition-colors ${
-                    isToday
-                      ? 'border-teal bg-mint-canvas/70 border-t-4 border-t-teal shadow-card'
-                      : 'border-line/80 bg-surface-subtle/60'
-                  }`}
+        /* ==================== CHẾ ĐỘ XEM TUẦN (LƯỚI TRỤC GIỜ) ==================== */
+        weekSchedules.length === 0 ? (
+          <Card className="border-dashed p-10 text-center space-y-2.5">
+            <div className="text-3xl" aria-hidden="true">
+              📅
+            </div>
+            <p className="text-sm font-semibold text-ink">
+              {hasActiveFilters
+                ? 'Không tìm thấy buổi học phù hợp với bộ lọc hiện tại trong tuần này.'
+                : `Không có buổi học nào trong tuần ${formatHeaderDate(weekDays[0])} – ${formatHeaderDate(weekDays[6])}.`}
+            </p>
+            <p className="text-xs text-ink-secondary">
+              {hasActiveFilters
+                ? 'Thử xóa từ khóa tìm nhanh hoặc đổi điều kiện lọc chi nhánh, lớp học, giáo viên.'
+                : 'Bạn có thể chuyển sang tuần khác hoặc kiểm tra lại lịch học của các lớp.'}
+            </p>
+            {hasActiveFilters && (
+              <div className="pt-1">
+                <SecondaryButton
+                  type="button"
+                  onClick={() => {
+                    setSearchQuery('');
+                    setClassFilter('');
+                    setTeacherFilter('');
+                    if (isSuperAdmin) setBranchFilter('');
+                  }}
+                  className="!px-4 !py-1.5 !text-xs"
                 >
-                  {/* Header cột ngày */}
-                  <div className="p-2.5 text-center border-b border-line/60 bg-surface rounded-t-card">
-                    <p className="text-[11px] font-semibold uppercase tracking-wider text-ink-muted">
-                      {getDayOfWeekName(index)}
-                    </p>
-                    <div className="mt-1 flex items-center justify-center">
-                      {isToday ? (
-                        <span className="bg-gold text-teal w-6 h-6 rounded-full inline-flex items-center justify-center text-xs font-bold">
-                          {dayObj.getDate()}
-                        </span>
-                      ) : (
-                        <span className="text-sm font-bold text-ink">
-                          {dayObj.getDate()}
-                        </span>
-                      )}
-                    </div>
-                  </div>
-
-                  {/* Danh sách thẻ buổi học trong ngày */}
-                  <div className="p-1.5 space-y-1.5 flex-1 flex flex-col">
-                    {dayList.length === 0 ? (
-                      <div className="flex-1 min-h-[140px] rounded-lg border border-dashed border-line bg-surface-subtle/50 flex flex-col items-center justify-center p-2 text-center text-xs text-ink-muted">
-                        <span>Trống lịch</span>
-                      </div>
-                    ) : (
-                      dayList.map((s) => renderScheduleCard(s))
-                    )}
-                  </div>
-                </div>
-              );
-            })}
-            </div>
-          </div>
-
-          {/* 2. GIAO DIỆN MOBILE & TABLET (< lg) - DAY PICKER PILL TABS + VERTICAL LIST */}
-          <div className="lg:hidden space-y-3">
-            {/* Thanh Day Picker Pill Tabs (cuộn ngang) */}
-            <div className="flex items-center gap-1.5 overflow-x-auto pb-1 px-0.5 no-scrollbar">
-              {weekDays.map((dayObj, index) => {
-                const dateKey = formatDateISO(dayObj);
-                const isSelected = dateKey === selectedDate;
-                const isToday = dateKey === todayVnISO;
-                const hasSchedules = (schedulesByDate[dateKey] || []).length > 0;
-
-                return (
-                  <button
-                    key={dateKey}
-                    type="button"
-                    onClick={() => setSelectedDate(dateKey)}
-                    className={`flex-1 min-w-[52px] py-2 px-1 rounded-xl text-center active:scale-95 transition-[transform,background-color,border-color,color,box-shadow] duration-150 ease-out flex flex-col items-center justify-center cursor-pointer ${
-                      isSelected
-                        ? 'bg-teal text-gold font-semibold shadow-card'
-                        : isToday
-                        ? 'bg-gold-soft text-teal border border-gold/40'
-                        : 'bg-surface text-ink-secondary border border-line'
-                    }`}
-                  >
-                    <span className="text-[10px] uppercase font-medium">
-                      {getShortDayName(index)}
-                    </span>
-                    <span className="text-sm font-bold">{dayObj.getDate()}</span>
-
-                    {/* Dot có lịch */}
+                  Xóa bộ lọc
+                </SecondaryButton>
+              </div>
+            )}
+          </Card>
+        ) : (
+          <div className="space-y-2.5">
+            {/* Chú thích màu cơ sở (Legend) */}
+            <div className="flex flex-wrap items-center justify-between gap-2 px-1">
+              <div className="flex flex-wrap items-center gap-x-2.5 gap-y-1.5 text-xs">
+                <span className="text-[11px] font-semibold uppercase tracking-wider text-ink-muted">
+                  Cơ sở:
+                </span>
+                {weekLegendBranches.map((b) => {
+                  const color = getBranchColor(b.branchId);
+                  return (
                     <span
-                      className={`w-1.5 h-1.5 rounded-full mt-0.5 ${
-                        hasSchedules
-                          ? isSelected
-                            ? 'bg-gold'
-                            : 'bg-teal'
-                          : 'opacity-0'
-                      }`}
-                    />
-                  </button>
-                );
-              })}
+                      key={b.branchId ?? 'none'}
+                      className="inline-flex items-center gap-1.5 rounded-full border border-line/80 bg-surface px-2.5 py-0.5 text-xs font-medium text-ink shadow-2xs"
+                    >
+                      <span
+                        className={`w-2 h-2 rounded-full shrink-0 ${color.dot}`}
+                        aria-hidden="true"
+                      />
+                      <span>{b.branchName}</span>
+                      <span className="text-[11px] text-ink-muted tabular-nums">
+                        ({b.count})
+                      </span>
+                    </span>
+                  );
+                })}
+              </div>
+
+              <div className="flex items-center gap-2 text-[11px] text-ink-muted tabular-nums">
+                <span>
+                  Tổng <strong className="text-ink">{weekSchedules.length}</strong> buổi
+                </span>
+                {hasCancelledInWeek && (
+                  <span className="inline-flex items-center gap-1 opacity-75">
+                    <span>•</span>
+                    <span className="line-through">Gạch ngang</span>
+                    <span>: Đã hủy</span>
+                  </span>
+                )}
+              </div>
             </div>
 
-            {/* Tiêu đề ngày đang xem trên mobile */}
-            <div className="flex items-center justify-between pt-1">
-              <h3 className="text-xs md:text-sm font-bold text-ink">
-                Lịch học ngày:{' '}
-                {weekDays.find((d) => formatDateISO(d) === selectedDate)
-                  ? `${getDayOfWeekName(
-                      weekDays.findIndex((d) => formatDateISO(d) === selectedDate)
-                    )}, ${selectedDate.split('-').reverse().join('/')}`
-                  : selectedDate}
-              </h3>
-            </div>
+            {/* Lưới trục giờ: cột giờ bên trái (sticky) + 7 ngày Thứ Hai -> Chủ Nhật */}
+            <Card className="overflow-hidden">
+              <div className="overflow-x-auto">
+                <table className="w-full min-w-[840px] table-fixed border-collapse">
+                  <colgroup>
+                    <col className="w-[64px]" />
+                    {weekDateKeys.map((dateKey) => (
+                      <col key={dateKey} />
+                    ))}
+                  </colgroup>
 
-            {/* Danh sách thẻ buổi học của ngày đang chọn */}
-            <div className="space-y-2">
-              {(schedulesByDate[selectedDate] || []).length === 0 ? (
-                <Card className="border-dashed p-8 text-center text-xs text-ink-muted space-y-2">
-                  <p>Không có buổi học nào được lên lịch trong ngày này.</p>
-                </Card>
-              ) : (
-                schedulesByDate[selectedDate].map((s) => renderScheduleCard(s))
-              )}
-            </div>
+                  <thead>
+                    <tr className="border-b border-line/80">
+                      <th
+                        scope="col"
+                        className="sticky left-0 z-20 w-[64px] bg-surface-subtle px-2 py-2.5 text-center text-[11px] font-semibold uppercase tracking-wider text-ink-muted border-r border-line/80"
+                      >
+                        Giờ
+                      </th>
+                      {weekDays.map((dayObj, index) => {
+                        const dateKey = weekDateKeys[index];
+                        const isToday = dateKey === todayVnISO;
+                        return (
+                          <th
+                            key={dateKey}
+                            scope="col"
+                            className={`px-2 py-2 text-center border-l border-line/60 ${
+                              isToday
+                                ? 'bg-gold-soft/80 border-t-[3px] border-t-gold border-l-gold/40'
+                                : 'bg-surface-subtle/80'
+                            }`}
+                          >
+                            <div
+                              className={`text-[11px] font-semibold uppercase tracking-wider ${
+                                isToday ? 'text-teal' : 'text-ink-muted'
+                              }`}
+                            >
+                              {getDayOfWeekName(index)}
+                            </div>
+                            <div className="mt-0.5 flex items-center justify-center">
+                              {isToday ? (
+                                <span className="inline-flex items-center gap-1 rounded-full bg-teal px-2 py-0.5 text-[11px] font-bold text-gold tabular-nums">
+                                  <span>{formatHeaderDate(dayObj)}</span>
+                                  <span className="text-[9px] uppercase tracking-wide opacity-90">
+                                    Hôm nay
+                                  </span>
+                                </span>
+                              ) : (
+                                <span className="text-xs font-bold text-ink tabular-nums">
+                                  {formatHeaderDate(dayObj)}
+                                </span>
+                              )}
+                            </div>
+                          </th>
+                        );
+                      })}
+                    </tr>
+                  </thead>
+
+                  <tbody className="divide-y divide-line/60">
+                    {weekTimeSlots.map((timeSlot) => (
+                      <tr key={timeSlot}>
+                        <th
+                          scope="row"
+                          className="sticky left-0 z-10 w-[64px] bg-surface-subtle/95 px-2 py-2 text-center align-top text-xs font-bold text-teal tabular-nums border-r border-line/80 whitespace-nowrap"
+                        >
+                          {timeSlot}
+                        </th>
+                        {weekDays.map((dayObj, index) => {
+                          const dateKey = weekDateKeys[index];
+                          const isToday = dateKey === todayVnISO;
+                          const cellItems = weekGridMap.get(`${dateKey}|${timeSlot}`) || [];
+
+                          return (
+                            <td
+                              key={dateKey}
+                              className={`align-top p-1.5 border-l border-line/60 ${
+                                isToday ? 'bg-gold-soft/35 border-l-gold/35' : 'bg-surface'
+                              }`}
+                            >
+                              {cellItems.length > 0 && (
+                                <div
+                                  className={`grid gap-1 ${getCellGridColsClass(
+                                    cellItems.length
+                                  )}`}
+                                >
+                                  {cellItems.map((item) => renderWeekGridBlock(item))}
+                                </div>
+                              )}
+                            </td>
+                          );
+                        })}
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+            </Card>
           </div>
-        </>
+        )
       )}
 
       {/* MODAL SỬA BUỔI HỌC (SCHEDULE MODAL) */}
