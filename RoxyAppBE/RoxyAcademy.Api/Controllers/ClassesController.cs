@@ -133,8 +133,9 @@ public class ClassesController(RoxyDbContext db) : ControllerBase
             }
         }
 
-        if (await db.Classes.AnyAsync(c => c.ClassName == req.ClassName))
-            return Conflict(new { message = "Tên lớp học đã tồn tại!" });
+        var trimmedClassName = req.ClassName.Trim();
+        if (await db.Classes.AnyAsync(c => c.BranchId == req.BranchId && c.ClassName == trimmedClassName))
+            return Conflict(new { message = "Chi nhánh này đã có lớp trùng tên." });
 
         var course = await db.Courses.FindAsync(req.CourseId);
         if (course == null)
@@ -197,7 +198,7 @@ public class ClassesController(RoxyDbContext db) : ControllerBase
 
         var newClass = new Class
         {
-            ClassName = req.ClassName.Trim(),
+            ClassName = trimmedClassName,
             CourseId = req.CourseId,
             TeacherId = req.TeacherId,
             AssistantTeacherId = req.AssistantTeacherId,
@@ -286,8 +287,9 @@ public class ClassesController(RoxyDbContext db) : ControllerBase
             }
         }
 
-        if (req.ClassName != cls.ClassName && await db.Classes.AnyAsync(c => c.ClassName == req.ClassName && c.Id != id))
-            return Conflict(new { message = "Tên lớp học đã bị trùng!" });
+        var trimmedClassName = req.ClassName.Trim();
+        if (await db.Classes.AnyAsync(c => c.BranchId == req.BranchId && c.ClassName == trimmedClassName && c.Id != id))
+            return Conflict(new { message = "Chi nhánh này đã có lớp trùng tên." });
 
         var course = await db.Courses.FindAsync(req.CourseId);
         if (course == null)
@@ -415,7 +417,7 @@ public class ClassesController(RoxyDbContext db) : ControllerBase
 
         void ApplyClassUpdates()
         {
-            cls.ClassName = req.ClassName.Trim();
+            cls.ClassName = trimmedClassName;
             cls.CourseId = req.CourseId;
             cls.TeacherId = req.TeacherId;
             cls.AssistantTeacherId = req.AssistantTeacherId;

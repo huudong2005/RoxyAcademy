@@ -1040,7 +1040,7 @@ Quản lý danh sách các cơ sở (chi nhánh) của Roxy Academy kèm thống
 ### 9.2. Tạo lớp học mới — `POST /api/Classes`
 - **Quyền truy cập:** Chỉ `SuperAdmin`.
 - **Ràng buộc nghiệp vụ:**
-  - `className`: Không trùng tên lớp đã có (`409 Conflict`).
+  - `className`: Tên lớp (sau khi `Trim()`) chỉ cần duy nhất trong cùng chi nhánh (`BranchId`). Trùng tên với lớp ở chi nhánh khác vẫn tạo bình thường; trùng tên trong cùng chi nhánh -> `409 Conflict`: `"Chi nhánh này đã có lớp trùng tên."`
   - `courseId`: Khóa học phải tồn tại và đang hoạt động (`IsActive == true`). Nếu khóa học đã ngừng hoạt động -> `400 Bad Request`: `"Khóa học đã ngừng hoạt động, không thể tạo lớp mới."`
   - `branchId`: Cơ sở phải tồn tại và đang hoạt động (`IsActive == true`). Nếu cơ sở đã ngừng hoạt động -> `400 Bad Request`: `"Cơ sở đã ngừng hoạt động, không thể tạo lớp mới."`
   - `teacherId`: Tài khoản phải tồn tại, có `Role == "Teacher"` và đang hoạt động (`IsActive == true`). Nếu giáo viên bị khóa -> `400 Bad Request`: `"Không thể phân công giáo viên đang bị khóa tài khoản (IsActive = false)."`
@@ -1049,7 +1049,9 @@ Quản lý danh sách các cơ sở (chi nhánh) của Roxy Academy kèm thống
 ---
 
 ### 9.3. Cập nhật lớp học — `PUT /api/Classes/{id}`
-- **Quyền truy cập:** Chỉ `SuperAdmin`.
+- **Quyền truy cập:** `SuperAdmin`, `BranchManager` (trong phạm vi chi nhánh mình).
+- **Kiểm tra trùng tên lớp (`409 Conflict`):**
+  - Tên lớp (sau khi `Trim()`) chỉ cần duy nhất trong `BranchId` của lớp sau khi sửa, loại trừ chính lớp đang sửa (`c.Id != id`). Nếu trùng tên với lớp khác trong cùng chi nhánh -> `409 Conflict`: `"Chi nhánh này đã có lớp trùng tên."`
 - **Các quy tắc chặn khi sửa lớp (`400 Bad Request`):**
   1. **Không gán giáo viên đã khóa (`IsActive == false`):** Nếu tài khoản giáo viên bị khóa -> `"Không thể gán giáo viên đã bị khóa tài khoản (IsActive = false)."`
   2. **Không hạ sĩ số tối đa (`maxStudents`) xuống dưới sĩ số đang theo học (`activeStudentsCount`):** Nếu `maxStudents < activeStudentsCount` -> `"Không thể hạ sĩ số tối đa ({maxStudents}) xuống dưới sĩ số học viên đang theo học hiện tại ({activeStudentsCount} học viên)."`
