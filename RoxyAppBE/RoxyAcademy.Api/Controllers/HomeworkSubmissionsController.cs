@@ -40,6 +40,7 @@ public class HomeworkSubmissionsController(RoxyDbContext db) : ControllerBase
 
             case "Teacher":
                 q = q.Where(s => s.Homework.Class.TeacherId == UserId
+                    || s.Homework.Class.AssistantTeacherId == UserId
                     || (s.Homework.ScheduleId != null && s.Homework.Schedule!.SubstituteTeacherId == UserId)
                     || db.Schedules.Any(sc => sc.ClassId == s.Homework.ClassId && sc.SubstituteTeacherId == UserId));
                 break;
@@ -125,6 +126,7 @@ public class HomeworkSubmissionsController(RoxyDbContext db) : ControllerBase
 
             case "Teacher":
                 bool isTeacher = sub.Homework.Class.TeacherId == UserId
+                    || sub.Homework.Class.AssistantTeacherId == UserId
                     || (sub.Homework.ScheduleId != null && sub.Homework.Schedule?.SubstituteTeacherId == UserId)
                     || await db.Schedules.AnyAsync(sc => sc.ClassId == sub.Homework.ClassId && sc.SubstituteTeacherId == UserId);
                 if (!isTeacher)
@@ -223,7 +225,8 @@ public class HomeworkSubmissionsController(RoxyDbContext db) : ControllerBase
         }
         else if (Role == "Teacher")
         {
-            bool isTeacherOfClass = sub.Homework.Class.TeacherId == UserId;
+            bool isTeacherOfClass = sub.Homework.Class.TeacherId == UserId
+                || sub.Homework.Class.AssistantTeacherId == UserId;
             if (!isTeacherOfClass && sub.Homework.ScheduleId.HasValue)
             {
                 isTeacherOfClass = await db.Schedules.AnyAsync(s => s.Id == sub.Homework.ScheduleId.Value && s.SubstituteTeacherId == UserId);

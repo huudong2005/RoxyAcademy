@@ -22,6 +22,7 @@ import {
   ClockOutlineIcon,
   CloseOutlineIcon,
   ExternalLinkOutlineIcon,
+  FileTextOutlineIcon,
   LinkOutlineIcon,
   RefreshOutlineIcon,
   UploadOutlineIcon,
@@ -596,6 +597,15 @@ export default function HomeworksPage() {
                 const hasScore =
                   hw.submission?.score !== null &&
                   hw.submission?.score !== undefined;
+                const curriculumLabel =
+                  hw.curriculumLessonNumber != null &&
+                  hw.curriculumLessonTitle?.trim()
+                    ? `Bài ${hw.curriculumLessonNumber}: ${hw.curriculumLessonTitle.trim()}`
+                    : hw.curriculumLessonTitle?.trim()
+                    ? hw.curriculumLessonTitle.trim()
+                    : hw.curriculumLessonNumber != null
+                    ? `Bài ${hw.curriculumLessonNumber}`
+                    : '';
 
                 return (
                   <Card
@@ -616,6 +626,17 @@ export default function HomeworksPage() {
                           <p className="mt-1 text-xs font-medium text-teal truncate">
                             {hw.className}
                           </p>
+                          {curriculumLabel && (
+                            <div className="mt-1.5">
+                              <Badge
+                                variant="blue"
+                                className="normal-case tracking-normal max-w-full"
+                              >
+                                <BookOutlineIcon className="h-3 w-3 shrink-0" />
+                                <span className="truncate">{curriculumLabel}</span>
+                              </Badge>
+                            </div>
+                          )}
                         </div>
                         <div className="flex flex-col items-end gap-1 shrink-0">
                           <Badge variant={statusMeta.variant}>
@@ -629,6 +650,23 @@ export default function HomeworksPage() {
                         <p className="text-xs text-ink-secondary line-clamp-2 leading-relaxed">
                           {hw.description}
                         </p>
+                      )}
+
+                      {(hw.attachmentUrl || hw.referenceLink) && (
+                        <div className="flex flex-wrap items-center gap-2 text-[11px] font-medium">
+                          {hw.attachmentUrl && (
+                            <span className="inline-flex items-center gap-1 rounded-pill border border-teal/25 bg-mint-canvas px-2.5 py-0.5 text-teal">
+                              <FileTextOutlineIcon className="h-3 w-3 shrink-0" />
+                              <span>Có tệp đính kèm</span>
+                            </span>
+                          )}
+                          {hw.referenceLink && (
+                            <span className="inline-flex items-center gap-1 rounded-pill border border-blue-200 bg-blue-50 px-2.5 py-0.5 text-blue-700">
+                              <LinkOutlineIcon className="h-3 w-3 shrink-0" />
+                              <span>Có link tham khảo</span>
+                            </span>
+                          )}
+                        </div>
                       )}
 
                       <div className="flex flex-wrap items-center justify-between gap-2 border-t border-line/70 pt-2.5 text-[11px]">
@@ -876,6 +914,24 @@ export default function HomeworksPage() {
                 <p className="mt-0.5 text-xs font-medium text-ink-secondary">
                   {selectedHw.className}
                 </p>
+                {(selectedHw.curriculumLessonNumber != null ||
+                  selectedHw.curriculumLessonTitle?.trim()) && (
+                  <div className="mt-1.5">
+                    <Badge
+                      variant="blue"
+                      className="normal-case tracking-normal max-w-full"
+                    >
+                      <BookOutlineIcon className="h-3 w-3 shrink-0" />
+                      <span className="truncate">
+                        {selectedHw.curriculumLessonNumber != null &&
+                        selectedHw.curriculumLessonTitle?.trim()
+                          ? `Bài ${selectedHw.curriculumLessonNumber}: ${selectedHw.curriculumLessonTitle.trim()}`
+                          : selectedHw.curriculumLessonTitle?.trim() ||
+                            `Bài ${selectedHw.curriculumLessonNumber}`}
+                      </span>
+                    </Badge>
+                  </div>
+                )}
               </div>
               <button
                 type="button"
@@ -940,7 +996,29 @@ export default function HomeworksPage() {
                   rel="noopener noreferrer"
                   className="flex items-center justify-between gap-2 rounded-card border border-teal/30 bg-mint-canvas px-3.5 py-2.5 text-xs font-semibold text-teal hover:bg-gold-soft transition-colors"
                 >
-                  <span className="truncate">Mở tài liệu đính kèm</span>
+                  <span className="inline-flex min-w-0 items-center gap-2">
+                    <FileTextOutlineIcon className="h-4 w-4 shrink-0" />
+                    <span className="truncate">
+                      Tài liệu đính kèm ({getFileNameFromUrl(selectedHw.attachmentUrl)})
+                    </span>
+                  </span>
+                  <ExternalLinkOutlineIcon className="h-4 w-4 shrink-0" />
+                </a>
+              )}
+
+              {selectedHw.referenceLink && (
+                <a
+                  href={selectedHw.referenceLink}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="flex items-center justify-between gap-2 rounded-card border border-blue-200 bg-blue-50/80 px-3.5 py-2.5 text-xs font-semibold text-blue-700 hover:bg-blue-100 transition-colors"
+                >
+                  <span className="inline-flex min-w-0 items-center gap-2">
+                    <LinkOutlineIcon className="h-4 w-4 shrink-0" />
+                    <span className="truncate">
+                      Mở link tham khảo
+                    </span>
+                  </span>
                   <ExternalLinkOutlineIcon className="h-4 w-4 shrink-0" />
                 </a>
               )}

@@ -69,6 +69,10 @@ export interface HomeworkDto {
   createdAt?: string | null;
   branchId?: number | null;
   branchName?: string | null;
+  curriculumLessonId?: number | null;
+  curriculumLessonNumber?: number | null;
+  curriculumLessonTitle?: string | null;
+  referenceLink?: string | null;
 }
 
 export type HomeworkSubmissionStatus =
@@ -667,6 +671,46 @@ export interface CreateHomeworkPayload {
 export interface CreateHomeworkResponse {
   message: string;
   id: number;
+}
+
+export interface ClassCurriculumLessonOptionDto {
+  id: number;
+  lessonNumber: number;
+  title: string;
+  content?: string | null;
+  homeworkTitle?: string | null;
+  homeworkDescription?: string | null;
+  homeworkFileUrl?: string | null;
+  homeworkLink?: string | null;
+  alreadyAssigned: boolean;
+  assignedCount: number;
+  lastAssignedAt?: string | null;
+  isSuggested: boolean;
+}
+
+export interface ClassCurriculumOptionsDto {
+  classId: number;
+  className: string;
+  courseId: number;
+  courseName: string;
+  suggestedLessonId?: number | null;
+  lessons: ClassCurriculumLessonOptionDto[];
+}
+
+export interface AssignHomeworkFromCurriculumPayload {
+  classId: number;
+  curriculumLessonId: number;
+  scheduleId?: number | null;
+  dueDate?: string | null;
+  extraNote?: string | null;
+  confirmDuplicate?: boolean;
+}
+
+export interface DuplicateCurriculumHomeworkResponse {
+  message: string;
+  isDuplicate: boolean;
+  previousAssignedAt?: string | null;
+  previousHomeworkId?: number | null;
 }
 
 // ==================== ĐÁNH GIÁ SAO TỪNG BUỔI ====================

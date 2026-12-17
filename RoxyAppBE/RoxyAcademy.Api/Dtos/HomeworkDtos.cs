@@ -19,8 +19,54 @@ public record HomeworkDto(
     string? BranchName = null,
     int TotalSubmissions = 0,
     int SubmittedCount = 0,
-    int ReviewedCount = 0
+    int ReviewedCount = 0,
+    int? CurriculumLessonId = null,
+    int? CurriculumLessonNumber = null,
+    string? CurriculumLessonTitle = null,
+    string? ReferenceLink = null
 );
+
+public record ClassCurriculumLessonOptionDto(
+    int Id,
+    int LessonNumber,
+    string Title,
+    string? Content,
+    string? HomeworkTitle,
+    string? HomeworkDescription,
+    string? HomeworkFileUrl,
+    string? HomeworkLink,
+    bool AlreadyAssigned,
+    int AssignedCount,
+    DateTime? LastAssignedAt,
+    bool IsSuggested
+);
+
+public record ClassCurriculumOptionsDto(
+    int ClassId,
+    string ClassName,
+    int CourseId,
+    string CourseName,
+    int? SuggestedLessonId,
+    List<ClassCurriculumLessonOptionDto> Lessons
+);
+
+public class AssignHomeworkFromCurriculumRequest
+{
+    [Required(ErrorMessage = "ClassId là bắt buộc")]
+    public int ClassId { get; set; }
+
+    [Required(ErrorMessage = "CurriculumLessonId là bắt buộc")]
+    public int CurriculumLessonId { get; set; }
+
+    public int? ScheduleId { get; set; }
+
+    public DateTime? DueDate { get; set; }
+
+    [StringLength(2000, ErrorMessage = "Ghi chú thêm tối đa 2000 ký tự")]
+    public string? ExtraNote { get; set; }
+
+    public bool ConfirmDuplicate { get; set; } = false;
+}
 
 public class CreateHomeworkRequest
 {
@@ -38,6 +84,9 @@ public class CreateHomeworkRequest
     [StringLength(500, ErrorMessage = "Đường dẫn đính kèm tối đa 500 ký tự")]
     public string? AttachmentUrl { get; set; }
 
+    [StringLength(500, ErrorMessage = "Liên kết tham khảo tối đa 500 ký tự")]
+    public string? ReferenceLink { get; set; }
+
     public DateTime? DueDate { get; set; }
 }
 
@@ -53,6 +102,9 @@ public class UpdateHomeworkRequest
 
     [StringLength(500, ErrorMessage = "Đường dẫn đính kèm tối đa 500 ký tự")]
     public string? AttachmentUrl { get; set; }
+
+    [StringLength(500, ErrorMessage = "Liên kết tham khảo tối đa 500 ký tự")]
+    public string? ReferenceLink { get; set; }
 
     public DateTime? DueDate { get; set; }
 }

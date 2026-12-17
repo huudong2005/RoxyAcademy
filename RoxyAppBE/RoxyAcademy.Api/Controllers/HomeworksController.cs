@@ -16,6 +16,96 @@ public class HomeworksController(RoxyDbContext db) : ControllerBase
     private string Role => User.GetRole();
     private int UserId => User.GetUserId();
 
+    private static bool IsValidHttpUrl(string? url)
+    {
+        if (string.IsNullOrWhiteSpace(url)) return true;
+        return Uri.TryCreate(url.Trim(), UriKind.Absolute, out var uri)
+            && (uri.Scheme == Uri.UriSchemeHttp || uri.Scheme == Uri.UriSchemeHttps);
+    }
+
+    private static string? NormalizeOptional(string? value)
+    {
+        return string.IsNullOrWhiteSpace(value) ? null : value.Trim();
+    }
+
+    private static string Truncate(string value, int maxLength)
+    {
+        return value.Length <= maxLength ? value : value[..maxLength];
+    }
+
+    private async Task<int> CreateSubmissionsAndNotifyAsync(Homework homework, string className)
+    {
+        // Tự động tạo "Chỗ nộp bài" (Submission) cho tất cả học viên ĐANG HỌC trong lớp
+        var enrolledStudents = await db.StudentClasses
+            .Where(sc => sc.ClassId == homework.ClassId && sc.Status == "Active")
+            .Select(sc => new
+            {
+                sc.StudentId,
+                sc.Student.ParentId,
+                StudentUserId = sc.Student.UserId
+            })
+            .ToListAsync();
+
+        var distinctStudentIds = enrolledStudents
+            .Select(s => s.StudentId)
+            .Distinct()
+            .ToList();
+
+        foreach (var studentId in distinctStudentIds)
+        {
+            db.HomeworkSubmissions.Add(new HomeworkSubmission
+            {
+                HomeworkId = homework.Id,
+                ClassId = homework.ClassId,
+                StudentId = studentId,
+                Status = "Pending"
+            });
+        }
+        await db.SaveChangesAsync();
+
+        // Gửi thông báo trong hệ thống tới phụ huynh & học viên (nếu có tài khoản);
+        // lỗi thông báo không được làm fail việc giao bài tập.
+        try
+        {
+            var recipientIds = enrolledStudents
+                .Select(s => s.ParentId)
+                .Concat(enrolledStudents.Where(s => s.StudentUserId.HasValue).Select(s => s.StudentUserId!.Value))
+                .Where(id => id > 0 && id != UserId)
+                .Distinct()
+                .ToList();
+
+            if (recipientIds.Count > 0)
+            {
+                var notifTitle = Truncate($"Bài tập mới: {homework.Title}", 200);
+                var duePart = homework.DueDate.HasValue
+                    ? $" Hạn nộp: {DateTime.SpecifyKind(homework.DueDate.Value, DateTimeKind.Utc).AddHours(7):dd/MM/yyyy HH:mm}."
+                    : string.Empty;
+                var notifBody = Truncate($"Lớp {className} có bài tập mới \"{homework.Title}\".{duePart}", 1000);
+                var now = DateTime.UtcNow;
+
+                var notifications = recipientIds.Select(uid => new Notification
+                {
+                    UserId = uid,
+                    Title = notifTitle,
+                    Body = notifBody,
+                    Type = "Homework",
+                    RefId = homework.Id,
+                    IsRead = false,
+                    CreatedAt = now
+                });
+
+                db.Notifications.AddRange(notifications);
+                await db.SaveChangesAsync();
+            }
+        }
+        catch
+        {
+            // Giữ nguyên kết quả giao bài tập nếu tạo thông báo gặp sự cố
+        }
+
+        return distinctStudentIds.Count;
+    }
+
     [HttpGet]
     public async Task<ActionResult<IEnumerable<HomeworkDto>>> GetHomeworks(
         [FromQuery] int? classId = null,
@@ -29,6 +119,7 @@ public class HomeworksController(RoxyDbContext db) : ControllerBase
             .Include(h => h.Class).ThenInclude(c => c.Branch)
             .Include(h => h.CreatedByNavigation)
             .Include(h => h.Schedule)
+            .Include(h => h.CurriculumLesson)
             .Include(h => h.HomeworkSubmissions)
             .AsQueryable();
 
@@ -45,6 +136,7 @@ public class HomeworksController(RoxyDbContext db) : ControllerBase
 
             case "Teacher":
                 q = q.Where(h => h.Class.TeacherId == UserId
+                    || h.Class.AssistantTeacherId == UserId
                     || (h.ScheduleId != null && h.Schedule!.SubstituteTeacherId == UserId)
                     || db.Schedules.Any(s => s.ClassId == h.ClassId && s.SubstituteTeacherId == UserId));
                 break;
@@ -124,20 +216,98 @@ public class HomeworksController(RoxyDbContext db) : ControllerBase
                 h.Class.Branch.BranchName,
                 h.HomeworkSubmissions.Count,
                 h.HomeworkSubmissions.Count(s => s.Status == "Submitted" || s.Status == "Reviewed"),
-                h.HomeworkSubmissions.Count(s => s.Status == "Reviewed")
+                h.HomeworkSubmissions.Count(s => s.Status == "Reviewed"),
+                h.CurriculumLessonId,
+                h.CurriculumLesson != null ? h.CurriculumLesson.LessonNumber : (int?)null,
+                h.CurriculumLesson != null ? h.CurriculumLesson.Title : null,
+                h.ReferenceLink
             ))
             .ToListAsync();
 
         return Ok(list);
     }
 
-    [HttpGet("{id}")]
+    [HttpGet("class/{classId:int}/curriculum-options")]
+    [Authorize(Roles = "SuperAdmin,BranchManager,Teacher")]
+    public async Task<ActionResult<ClassCurriculumOptionsDto>> GetClassCurriculumOptions(int classId)
+    {
+        var cls = await db.Classes
+            .Include(c => c.Course)
+            .FirstOrDefaultAsync(c => c.Id == classId);
+
+        if (cls == null)
+            return NotFound(new { message = "Không tìm thấy lớp học." });
+
+        if (Role == "BranchManager")
+        {
+            var userBranchId = User.GetBranchId() ?? -1;
+            if (cls.BranchId != userBranchId)
+                return StatusCode(StatusCodes.Status403Forbidden, new { message = "Bạn không có quyền xem giáo trình của lớp thuộc chi nhánh khác." });
+        }
+        else if (Role == "Teacher")
+        {
+            if (cls.TeacherId != UserId && cls.AssistantTeacherId != UserId)
+                return StatusCode(StatusCodes.Status403Forbidden, new { message = "Bạn không phụ trách lớp học này." });
+        }
+
+        var activeLessons = await db.CurriculumLessons
+            .Where(l => l.CourseId == cls.CourseId && l.IsActive)
+            .OrderBy(l => l.LessonNumber)
+            .ThenBy(l => l.Id)
+            .ToListAsync();
+
+        var assignedStats = await db.Homeworks
+            .Where(h => h.ClassId == classId && h.CurriculumLessonId != null)
+            .GroupBy(h => h.CurriculumLessonId!.Value)
+            .Select(g => new
+            {
+                LessonId = g.Key,
+                AssignedCount = g.Count(),
+                LastAssignedAt = g.Max(h => h.CreatedAt)
+            })
+            .ToDictionaryAsync(x => x.LessonId);
+
+        int? suggestedLessonId = activeLessons
+            .FirstOrDefault(l => !assignedStats.ContainsKey(l.Id))
+            ?.Id;
+
+        var lessonOptions = activeLessons.Select(l =>
+        {
+            var hasStat = assignedStats.TryGetValue(l.Id, out var stat);
+            return new ClassCurriculumLessonOptionDto(
+                l.Id,
+                l.LessonNumber,
+                l.Title,
+                l.Content,
+                l.HomeworkTitle,
+                l.HomeworkDescription,
+                l.HomeworkFileUrl,
+                l.HomeworkLink,
+                AlreadyAssigned: hasStat,
+                AssignedCount: hasStat ? stat!.AssignedCount : 0,
+                LastAssignedAt: hasStat ? stat!.LastAssignedAt : null,
+                IsSuggested: suggestedLessonId.HasValue && l.Id == suggestedLessonId.Value
+            );
+        }).ToList();
+
+        return Ok(new ClassCurriculumOptionsDto(
+            cls.Id,
+            cls.ClassName,
+            cls.CourseId,
+            cls.Course.CourseName,
+            suggestedLessonId,
+            lessonOptions
+        ));
+    }
+
+    [HttpGet("{id:int}")]
     public async Task<ActionResult<HomeworkDto>> GetHomeworkById(int id)
     {
         var h = await db.Homeworks
             .Include(h => h.Class).ThenInclude(c => c.Branch)
             .Include(h => h.CreatedByNavigation)
             .Include(h => h.Schedule)
+            .Include(h => h.CurriculumLesson)
             .Include(h => h.HomeworkSubmissions)
             .FirstOrDefaultAsync(h => h.Id == id);
 
@@ -158,6 +328,7 @@ public class HomeworksController(RoxyDbContext db) : ControllerBase
 
             case "Teacher":
                 bool isTeacher = h.Class.TeacherId == UserId
+                    || h.Class.AssistantTeacherId == UserId
                     || (h.ScheduleId != null && h.Schedule?.SubstituteTeacherId == UserId)
                     || await db.Schedules.AnyAsync(s => s.ClassId == h.ClassId && s.SubstituteTeacherId == UserId);
                 if (!isTeacher)
@@ -202,10 +373,143 @@ public class HomeworksController(RoxyDbContext db) : ControllerBase
             h.Class.Branch.BranchName,
             h.HomeworkSubmissions.Count,
             h.HomeworkSubmissions.Count(s => s.Status == "Submitted" || s.Status == "Reviewed"),
-            h.HomeworkSubmissions.Count(s => s.Status == "Reviewed")
+            h.HomeworkSubmissions.Count(s => s.Status == "Reviewed"),
+            h.CurriculumLessonId,
+            h.CurriculumLesson?.LessonNumber,
+            h.CurriculumLesson?.Title,
+            h.ReferenceLink
         );
 
         return Ok(dto);
+    }
+
+    [HttpPost("from-curriculum")]
+    [Authorize(Roles = "BranchManager,Teacher")]
+    public async Task<ActionResult<HomeworkDto>> AssignFromCurriculum([FromBody] AssignHomeworkFromCurriculumRequest req)
+    {
+        var cls = await db.Classes
+            .Include(c => c.Branch)
+            .FirstOrDefaultAsync(c => c.Id == req.ClassId);
+
+        if (cls == null)
+            return NotFound(new { message = "Lớp học không tồn tại." });
+
+        if (Role == "BranchManager")
+        {
+            var userBranchId = User.GetBranchId() ?? -1;
+            if (cls.BranchId != userBranchId)
+                return StatusCode(StatusCodes.Status403Forbidden, new { message = "Bạn không có quyền giao bài tập cho lớp thuộc chi nhánh khác." });
+        }
+        else if (Role == "Teacher")
+        {
+            if (cls.TeacherId != UserId && cls.AssistantTeacherId != UserId)
+                return StatusCode(StatusCodes.Status403Forbidden, new { message = "Bạn không phụ trách lớp học này." });
+        }
+
+        var lesson = await db.CurriculumLessons
+            .FirstOrDefaultAsync(l => l.Id == req.CurriculumLessonId);
+
+        if (lesson == null)
+            return BadRequest(new { message = "Bài học giáo trình không tồn tại." });
+
+        if (!lesson.IsActive)
+            return BadRequest(new { message = "Bài học giáo trình này đã bị ẩn, không thể giao." });
+
+        if (lesson.CourseId != cls.CourseId)
+            return BadRequest(new { message = "Bài học giáo trình không thuộc khóa học của lớp này." });
+
+        if (req.ScheduleId.HasValue)
+        {
+            var schedule = await db.Schedules.FindAsync(req.ScheduleId.Value);
+            if (schedule == null || schedule.ClassId != req.ClassId)
+                return BadRequest(new { message = "Buổi học không tồn tại hoặc không thuộc lớp học này." });
+        }
+
+        // Kiểm tra giao trùng cho cùng lớp & cùng bài giáo trình
+        var previousHomework = await db.Homeworks
+            .Where(h => h.ClassId == req.ClassId && h.CurriculumLessonId == req.CurriculumLessonId)
+            .OrderByDescending(h => h.CreatedAt)
+            .ThenByDescending(h => h.Id)
+            .FirstOrDefaultAsync();
+
+        if (previousHomework != null && !req.ConfirmDuplicate)
+        {
+            var vnAssignedDate = DateTime.SpecifyKind(previousHomework.CreatedAt, DateTimeKind.Utc).AddHours(7);
+            return Conflict(new
+            {
+                message = $"Bài học này đã được giao cho lớp vào ngày {vnAssignedDate:dd/MM/yyyy}. Bạn có muốn giao lại không?",
+                isDuplicate = true,
+                previousAssignedAt = previousHomework.CreatedAt,
+                previousHomeworkId = previousHomework.Id
+            });
+        }
+
+        var rawTitle = !string.IsNullOrWhiteSpace(lesson.HomeworkTitle)
+            ? lesson.HomeworkTitle.Trim()
+            : lesson.Title.Trim();
+        var title = Truncate(rawTitle, 200);
+
+        var baseDescription = !string.IsNullOrWhiteSpace(lesson.HomeworkDescription)
+            ? lesson.HomeworkDescription.Trim()
+            : NormalizeOptional(lesson.Content);
+        var extraNote = NormalizeOptional(req.ExtraNote);
+
+        string? description = (baseDescription, extraNote) switch
+        {
+            (not null, not null) => $"{baseDescription}\n\nGhi chú thêm: {extraNote}",
+            (not null, null) => baseDescription,
+            (null, not null) => $"Ghi chú thêm: {extraNote}",
+            _ => null
+        };
+
+        var homework = new Homework
+        {
+            ClassId = req.ClassId,
+            ScheduleId = req.ScheduleId,
+            CurriculumLessonId = lesson.Id,
+            Title = title,
+            Description = description,
+            AttachmentUrl = NormalizeOptional(lesson.HomeworkFileUrl),
+            ReferenceLink = NormalizeOptional(lesson.HomeworkLink),
+            DueDate = req.DueDate,
+            CreatedBy = UserId,
+            CreatedAt = DateTime.UtcNow
+        };
+
+        db.Homeworks.Add(homework);
+        await db.SaveChangesAsync();
+
+        var totalSubmissions = await CreateSubmissionsAndNotifyAsync(homework, cls.ClassName);
+
+        var creatorName = await db.Users
+            .Where(u => u.Id == UserId)
+            .Select(u => u.FullName)
+            .FirstOrDefaultAsync();
+
+        var dto = new HomeworkDto(
+            homework.Id,
+            homework.ClassId,
+            cls.ClassName,
+            homework.ScheduleId,
+            homework.Title,
+            homework.Description,
+            homework.AttachmentUrl,
+            homework.DueDate,
+            homework.CreatedBy,
+            creatorName,
+            homework.CreatedAt,
+            cls.BranchId,
+            cls.Branch.BranchName,
+            totalSubmissions,
+            0,
+            0,
+            lesson.Id,
+            lesson.LessonNumber,
+            lesson.Title,
+            homework.ReferenceLink
+        );
+
+        return CreatedAtAction(nameof(GetHomeworkById), new { id = homework.Id }, dto);
     }
 
     [HttpPost]
@@ -224,7 +528,7 @@ public class HomeworksController(RoxyDbContext db) : ControllerBase
         }
         else if (Role == "Teacher")
         {
-            bool isTeacherOfClass = cls.TeacherId == UserId;
+            bool isTeacherOfClass = cls.TeacherId == UserId || cls.AssistantTeacherId == UserId;
             if (!isTeacherOfClass && req.ScheduleId.HasValue)
             {
                 isTeacherOfClass = await db.Schedules.AnyAsync(s => s.Id == req.ScheduleId.Value && s.ClassId == req.ClassId && s.SubstituteTeacherId == UserId);
@@ -242,14 +546,19 @@ public class HomeworksController(RoxyDbContext db) : ControllerBase
                 return BadRequest(new { message = "Buổi học không tồn tại hoặc không thuộc lớp học này." });
         }
 
+        var referenceLink = NormalizeOptional(req.ReferenceLink);
+        if (!IsValidHttpUrl(referenceLink))
+            return BadRequest(new { message = "Liên kết tham khảo phải là URL hợp lệ (bắt đầu bằng http:// hoặc https://)." });
+
         // 1. Tạo Đề bài (Homework)
         var homework = new Homework
         {
             ClassId = req.ClassId,
             ScheduleId = req.ScheduleId,
             Title = req.Title.Trim(),
-            Description = req.Description?.Trim(),
-            AttachmentUrl = req.AttachmentUrl?.Trim(),
+            Description = NormalizeOptional(req.Description),
+            AttachmentUrl = NormalizeOptional(req.AttachmentUrl),
+            ReferenceLink = referenceLink,
             DueDate = req.DueDate,
             CreatedBy = UserId,
             CreatedAt = DateTime.UtcNow
@@ -257,24 +566,8 @@ public class HomeworksController(RoxyDbContext db) : ControllerBase
         db.Homeworks.Add(homework);
         await db.SaveChangesAsync();
 
-        // 2. Tự động tạo "Chỗ nộp bài" (Submission) cho tất cả học viên ĐANG HỌC trong lớp
-        var enrolledStudents = await db.StudentClasses
-            .Where(sc => sc.ClassId == req.ClassId && sc.Status == "Active")
-            .Select(sc => sc.StudentId)
-            .Distinct()
-            .ToListAsync();
-
-        foreach (var studentId in enrolledStudents)
-        {
-            db.HomeworkSubmissions.Add(new HomeworkSubmission
-            {
-                HomeworkId = homework.Id,
-                ClassId = req.ClassId,
-                StudentId = studentId,
-                Status = "Pending"
-            });
-        }
-        await db.SaveChangesAsync();
+        // 2. Tạo chỗ nộp bài & gửi thông báo cho học viên/phụ huynh
+        await CreateSubmissionsAndNotifyAsync(homework, cls.ClassName);
 
         return CreatedAtAction(nameof(GetHomeworkById), new { id = homework.Id }, new
         {
@@ -283,7 +576,7 @@ public class HomeworksController(RoxyDbContext db) : ControllerBase
         });
     }
 
-    [HttpPut("{id}")]
+    [HttpPut("{id:int}")]
     [Authorize(Roles = "SuperAdmin,BranchManager,Teacher")]
     public async Task<IActionResult> UpdateHomework(int id, UpdateHomeworkRequest req)
     {
@@ -302,7 +595,9 @@ public class HomeworksController(RoxyDbContext db) : ControllerBase
         }
         else if (Role == "Teacher")
         {
-            bool isAuthorizedTeacher = homework.Class.TeacherId == UserId || homework.CreatedBy == UserId;
+            bool isAuthorizedTeacher = homework.Class.TeacherId == UserId
+                || homework.Class.AssistantTeacherId == UserId
+                || homework.CreatedBy == UserId;
             if (!isAuthorizedTeacher && homework.ScheduleId.HasValue)
             {
                 isAuthorizedTeacher = await db.Schedules.AnyAsync(s => s.Id == homework.ScheduleId.Value && s.SubstituteTeacherId == UserId);
@@ -318,9 +613,14 @@ public class HomeworksController(RoxyDbContext db) : ControllerBase
                 return BadRequest(new { message = "Buổi học không tồn tại hoặc không thuộc lớp học này." });
         }
 
+        var referenceLink = NormalizeOptional(req.ReferenceLink);
+        if (!IsValidHttpUrl(referenceLink))
+            return BadRequest(new { message = "Liên kết tham khảo phải là URL hợp lệ (bắt đầu bằng http:// hoặc https://)." });
+
         homework.Title = req.Title.Trim();
-        homework.Description = req.Description?.Trim();
-        homework.AttachmentUrl = req.AttachmentUrl?.Trim();
+        homework.Description = NormalizeOptional(req.Description);
+        homework.AttachmentUrl = NormalizeOptional(req.AttachmentUrl);
+        homework.ReferenceLink = referenceLink;
         homework.DueDate = req.DueDate;
         homework.ScheduleId = req.ScheduleId;
 
@@ -329,7 +629,7 @@ public class HomeworksController(RoxyDbContext db) : ControllerBase
         return Ok(new { message = "Cập nhật bài tập thành công!", id = homework.Id });
     }
 
-    [HttpDelete("{id}")]
+    [HttpDelete("{id:int}")]
     [Authorize(Roles = "SuperAdmin,BranchManager,Teacher")]
     public async Task<IActionResult> DeleteHomework(int id)
     {
@@ -348,7 +648,9 @@ public class HomeworksController(RoxyDbContext db) : ControllerBase
         }
         else if (Role == "Teacher")
         {
-            bool isAuthorizedTeacher = homework.Class.TeacherId == UserId || homework.CreatedBy == UserId;
+            bool isAuthorizedTeacher = homework.Class.TeacherId == UserId
+                || homework.Class.AssistantTeacherId == UserId
+                || homework.CreatedBy == UserId;
             if (!isAuthorizedTeacher)
                 return StatusCode(StatusCodes.Status403Forbidden, new { message = "Bạn không có quyền xóa bài tập này." });
         }

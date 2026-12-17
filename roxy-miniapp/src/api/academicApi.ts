@@ -2,12 +2,14 @@ import axiosClient from '@/api/axiosClient';
 import {
   parseUtcDate,
   type ActionMessageResponse,
+  type AssignHomeworkFromCurriculumPayload,
   type AttendanceDto,
   type BranchDto,
   type BulkAttendancePayload,
   type BulkSessionEvaluationPayload,
   type BulkSessionEvaluationResponse,
   type ChangePasswordPayload,
+  type ClassCurriculumOptionsDto,
   type ClassDto,
   type ClassMonthlyStarsResponse,
   type CourseDto,
@@ -697,6 +699,40 @@ export async function createHomework(
       ? payload.attachmentUrl.trim()
       : null,
     dueDate: payload.dueDate ?? null,
+  });
+  return res.data;
+}
+
+/**
+ * Lấy danh sách bài giáo trình của lớp kèm gợi ý bài tiếp theo & trạng thái đã giao:
+ * GET /Homeworks/class/{classId}/curriculum-options.
+ */
+export async function fetchClassCurriculumOptions(
+  classId: number
+): Promise<ClassCurriculumOptionsDto> {
+  const res = await axiosClient.get<ClassCurriculumOptionsDto>(
+    `/Homeworks/class/${classId}/curriculum-options`
+  );
+  return {
+    ...res.data,
+    lessons: Array.isArray(res.data?.lessons) ? res.data.lessons : [],
+  };
+}
+
+/**
+ * Giao bài tập từ bài giáo trình cho lớp: POST /Homeworks/from-curriculum.
+ * Trả 201 Created (HomeworkDto), hoặc ném lỗi 409 Conflict nếu giao trùng và confirmDuplicate = false.
+ */
+export async function assignHomeworkFromCurriculum(
+  payload: AssignHomeworkFromCurriculumPayload
+): Promise<HomeworkDto> {
+  const res = await axiosClient.post<HomeworkDto>('/Homeworks/from-curriculum', {
+    classId: payload.classId,
+    curriculumLessonId: payload.curriculumLessonId,
+    scheduleId: payload.scheduleId ?? null,
+    dueDate: payload.dueDate ?? null,
+    extraNote: payload.extraNote?.trim() ? payload.extraNote.trim() : null,
+    confirmDuplicate: Boolean(payload.confirmDuplicate),
   });
   return res.data;
 }

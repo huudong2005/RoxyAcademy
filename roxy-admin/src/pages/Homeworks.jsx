@@ -2,6 +2,7 @@ import { useState, useEffect, useMemo, useCallback } from 'react';
 import axiosClient from '../api/axiosClient';
 import { formatDate, formatDateTime, parseUtcDate } from '../utils/formatters';
 import ConfirmModal from '../components/ConfirmModal';
+import AssignCurriculumHomeworkModal from '../components/AssignCurriculumHomeworkModal';
 import { getStoredUser } from '../utils/authStorage';
 import {
   PageHeader,
@@ -23,6 +24,7 @@ export default function Homeworks() {
   const isBranchManager = role === 'BranchManager';
   const isTeacher = role === 'Teacher';
   const canManage = isSuperAdmin || isBranchManager || isTeacher;
+  const canAssignFromCurriculum = isBranchManager || isTeacher;
 
   // 2. State danh sách bài tập & bộ lọc
   const [homeworks, setHomeworks] = useState([]);
@@ -31,7 +33,9 @@ export default function Homeworks() {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
   const [deleteError, setDeleteError] = useState('');
+  const [successMessage, setSuccessMessage] = useState('');
   const [reloadKey, setReloadKey] = useState(0);
+  const [isCurriculumModalOpen, setIsCurriculumModalOpen] = useState(false);
 
   // Bộ lọc
   const [search, setSearch] = useState('');
@@ -55,6 +59,7 @@ export default function Homeworks() {
     title: '',
     description: '',
     attachmentUrl: '',
+    referenceLink: '',
     dueDate: '',
   });
 
@@ -96,7 +101,11 @@ export default function Homeworks() {
         if (!ignore) {
           const list = res.data || [];
           if (isTeacher) {
-            setClasses(list.filter((c) => c.teacherId === currentUser.id));
+            setClasses(
+              list.filter(
+                (c) => c.teacherId === currentUser.id || c.assistantTeacherId === currentUser.id
+              )
+            );
           } else {
             setClasses(list);
           }
@@ -169,13 +178,14 @@ export default function Homeworks() {
     const now = new Date().getTime();
 
     return homeworks.filter((hw) => {
-      // Tìm kiếm tiêu đề & tên lớp
+      // Tìm kiếm tiêu đề, tên lớp, người giao & tên bài giáo trình
       if (search.trim()) {
         const q = search.trim().toLowerCase();
         const titleMatch = hw.title?.toLowerCase().includes(q);
         const classMatch = hw.className?.toLowerCase().includes(q);
         const teacherMatch = hw.createdByName?.toLowerCase().includes(q);
-        if (!titleMatch && !classMatch && !teacherMatch) return false;
+        const curriculumMatch = hw.curriculumLessonTitle?.toLowerCase().includes(q);
+        if (!titleMatch && !classMatch && !teacherMatch && !curriculumMatch) return false;
       }
 
       // Lọc hạn nộp
@@ -287,6 +297,7 @@ export default function Homeworks() {
       title: '',
       description: '',
       attachmentUrl: '',
+      referenceLink: '',
       dueDate: '',
     });
 
@@ -327,6 +338,7 @@ export default function Homeworks() {
       title: hw.title || '',
       description: hw.description || '',
       attachmentUrl: hw.attachmentUrl || '',
+      referenceLink: hw.referenceLink || '',
       dueDate: formattedDueDate,
     });
 
@@ -397,6 +409,7 @@ export default function Homeworks() {
         title: formData.title.trim(),
         description: formData.description?.trim() || null,
         attachmentUrl: formData.attachmentUrl?.trim() || null,
+        referenceLink: formData.referenceLink?.trim() || null,
         dueDate: formData.dueDate ? new Date(`${formData.dueDate}+07:00`).toISOString() : null,
       };
 
@@ -735,16 +748,50 @@ export default function Homeworks() {
         }
         description="Giao bài rèn luyện, theo dõi tiến độ nộp bài và chấm điểm nhận xét sư phạm cho học viên"
         actions={
-          canManage && (
-            <PrimaryButton type="button" onClick={handleOpenCreateModal}>
-              <svg className="h-4 w-4" fill="none" stroke="currentColor" viewBox="0 0 24 24" strokeWidth={2.5}>
-                <path strokeLinecap="round" strokeLinejoin="round" d="M12 4v16m8-8H4" />
-              </svg>
-              <span>Giao bài tập</span>
-            </PrimaryButton>
-          )
+          canAssignFromCurriculum ? (
+            <>
+              <PrimaryButton
+                type="button"
+                onClick={() => {
+                  setSuccessMessage('');
+                  setIsCurriculumModalOpen(true);
+                }}
+              >
+                <svg className="h-4 w-4" fill="none" stroke="currentColor" viewBox="0 0 24 24" strokeWidth={2.2}>
+                  <path strokeLinecap="round" strokeLinejoin="round" d="M12 6.253v13m0-13C10.832 5.477 9.246 5 7.5 5S4.168 5.477 3 6.253v13C4.168 18.477 5.754 18 7.5 18s3.332.477 4.5 1.253m0-13C13.168 5.477 14.754 5 16.5 5c1.747 0 3.332.477 4.5 1.253v13C19.832 18.477 18.247 18 16.5 18c-1.746 0-3.332.477-4.5 1.253" />
+                </svg>
+                <span>Giao bài từ giáo trình</span>
+              </PrimaryButton>
+              <SecondaryButton type="button" onClick={handleOpenCreateModal}>
+                <svg className="h-4 w-4" fill="none" stroke="currentColor" viewBox="0 0 24 24" strokeWidth={2.5}>
+                  <path strokeLinecap="round" strokeLinejoin="round" d="M12 4v16m8-8H4" />
+                </svg>
+                <span>Giao bài tự soạn</span>
+              </SecondaryButton>
+            </>
+          ) : null
         }
       />
+
+      {successMessage && (
+        <div
+          role="status"
+          className="rounded-card border border-emerald-200 bg-emerald-50 p-3.5 text-sm text-emerald-800 flex items-start justify-between gap-3"
+        >
+          <div className="flex items-start gap-2">
+            <span className="shrink-0">✅</span>
+            <span>{successMessage}</span>
+          </div>
+          <button
+            type="button"
+            onClick={() => setSuccessMessage('')}
+            aria-label="Đóng thông báo thành công"
+            className="shrink-0 text-emerald-700 hover:text-emerald-900 font-bold cursor-pointer"
+          >
+            ✕
+          </button>
+        </div>
+      )}
 
       {deleteError && (
         <div
@@ -909,7 +956,11 @@ export default function Homeworks() {
                     <div className="flex flex-col items-center justify-center gap-2">
                       <span className="text-3xl">📝</span>
                       <p className="text-sm font-medium text-ink">Không tìm thấy bài tập nào</p>
-                      <p className="text-xs text-ink-muted">Thử thay đổi bộ lọc hoặc bấm &quot;Giao bài tập&quot; để tạo mới</p>
+                      <p className="text-xs text-ink-muted">
+                        {canAssignFromCurriculum
+                          ? 'Thử thay đổi bộ lọc hoặc bấm "Giao bài từ giáo trình" / "Giao bài tự soạn" để tạo mới'
+                          : 'Thử thay đổi bộ lọc để xem danh sách bài tập khác'}
+                      </p>
                     </div>
                   </td>
                 </tr>
@@ -931,11 +982,25 @@ export default function Homeworks() {
                       <td className="px-2 xl:px-3 py-3">
                         <div
                           onClick={() => handleOpenDetail(hw)}
-                          className="font-bold text-ink hover:text-teal cursor-pointer transition-colors max-w-[165px] xl:max-w-xs truncate"
+                          className="font-bold text-ink hover:text-teal cursor-pointer transition-colors max-w-[180px] xl:max-w-xs truncate"
                           title={hw.title}
                         >
                           {hw.title}
                         </div>
+                        {hw.curriculumLessonId != null && (
+                          <div className="mt-1">
+                            <span
+                              className="inline-flex items-center gap-1 max-w-[200px] xl:max-w-xs truncate rounded-full border border-gold/45 bg-gold-soft/80 px-2 py-0.5 text-[10px] font-semibold text-teal"
+                              title={`Giáo trình • Buổi ${hw.curriculumLessonNumber}: ${hw.curriculumLessonTitle || ''}`}
+                            >
+                              <span>📚</span>
+                              <span className="truncate">
+                                Giáo trình • Buổi {hw.curriculumLessonNumber}
+                                {hw.curriculumLessonTitle ? `: ${hw.curriculumLessonTitle}` : ''}
+                              </span>
+                            </span>
+                          </div>
+                        )}
                         <div className="flex flex-wrap items-center gap-x-1.5 gap-y-0.5 mt-0.5 text-[11px] text-ink-muted">
                           <span className="font-mono">#HW-{hw.id}</span>
                           <span>•</span>
@@ -969,19 +1034,35 @@ export default function Homeworks() {
                         </div>
                       </td>
 
-                      {/* Cột 4: Tài liệu đính kèm */}
+                      {/* Cột 4: Tài liệu đính kèm & Link tham khảo */}
                       <td className="px-2 xl:px-3 py-3 whitespace-nowrap">
-                        {hw.attachmentUrl ? (
-                          <a
-                            href={hw.attachmentUrl}
-                            target="_blank"
-                            rel="noopener noreferrer"
-                            className="inline-flex items-center gap-1.5 text-xs font-semibold text-teal hover:underline bg-gold-soft/70 hover:bg-gold-soft px-2.5 py-1 rounded-full border border-gold/40"
-                            title={hw.attachmentUrl}
-                          >
-                            <span>📎</span>
-                            <span className="max-w-[100px] truncate">Xem đề bài</span>
-                          </a>
+                        {hw.attachmentUrl || hw.referenceLink ? (
+                          <div className="flex flex-col items-start gap-1">
+                            {hw.attachmentUrl && (
+                              <a
+                                href={hw.attachmentUrl}
+                                target="_blank"
+                                rel="noopener noreferrer"
+                                className="inline-flex items-center gap-1.5 text-xs font-semibold text-teal hover:underline bg-gold-soft/70 hover:bg-gold-soft px-2.5 py-1 rounded-full border border-gold/40"
+                                title={hw.attachmentUrl}
+                              >
+                                <span>📎</span>
+                                <span className="max-w-[100px] truncate">Xem đề bài</span>
+                              </a>
+                            )}
+                            {hw.referenceLink && (
+                              <a
+                                href={hw.referenceLink}
+                                target="_blank"
+                                rel="noopener noreferrer"
+                                className="inline-flex items-center gap-1.5 text-xs font-semibold text-blue-700 hover:underline bg-blue-50 hover:bg-blue-100 px-2.5 py-1 rounded-full border border-blue-200"
+                                title={hw.referenceLink}
+                              >
+                                <span>🔗</span>
+                                <span className="max-w-[100px] truncate">Link tham khảo</span>
+                              </a>
+                            )}
+                          </div>
                         ) : (
                           <span className="text-ink-muted">—</span>
                         )}
@@ -1127,13 +1208,24 @@ export default function Homeworks() {
             return (
               <Card key={hw.id} className="p-4 space-y-3">
                 <div className="flex items-start justify-between gap-2">
-                  <div>
+                  <div className="min-w-0">
                     <h3
                       onClick={() => handleOpenDetail(hw)}
                       className="font-bold text-ink text-sm hover:text-teal cursor-pointer"
                     >
                       {hw.title}
                     </h3>
+                    {hw.curriculumLessonId != null && (
+                      <div className="mt-1">
+                        <span className="inline-flex items-center gap-1 max-w-full rounded-full border border-gold/45 bg-gold-soft/80 px-2 py-0.5 text-[10px] font-semibold text-teal">
+                          <span className="shrink-0">📚</span>
+                          <span className="truncate">
+                            Giáo trình • Buổi {hw.curriculumLessonNumber}
+                            {hw.curriculumLessonTitle ? `: ${hw.curriculumLessonTitle}` : ''}
+                          </span>
+                        </span>
+                      </div>
+                    )}
                     <p className="text-xs text-teal font-semibold mt-0.5">
                       {hw.className} {hw.branchName ? `• ${hw.branchName}` : ''}
                     </p>
@@ -1160,6 +1252,19 @@ export default function Homeworks() {
                         className="text-teal font-semibold hover:underline"
                       >
                         📎 Xem tài liệu
+                      </a>
+                    </div>
+                  )}
+                  {hw.referenceLink && (
+                    <div className="flex justify-between items-center">
+                      <span>Tham khảo:</span>
+                      <a
+                        href={hw.referenceLink}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        className="text-blue-700 font-semibold hover:underline"
+                      >
+                        🔗 Mở link tham khảo
                       </a>
                     </div>
                   )}
@@ -1364,6 +1469,20 @@ export default function Homeworks() {
                 </p>
               </div>
 
+              {/* Link tham khảo */}
+              <div>
+                <label className="block text-xs font-semibold text-ink mb-1">
+                  Link tham khảo <span className="text-ink-muted font-normal">(Tùy chọn)</span>
+                </label>
+                <InputPill
+                  type="url"
+                  placeholder="https://... (video hướng dẫn, bài đọc tham khảo)"
+                  value={formData.referenceLink}
+                  onChange={(e) => setFormData((prev) => ({ ...prev, referenceLink: e.target.value }))}
+                  className="!h-10 !py-0"
+                />
+              </div>
+
               {/* Hướng dẫn chi tiết */}
               <div>
                 <label className="block text-xs font-semibold text-ink mb-1">
@@ -1431,16 +1550,27 @@ export default function Homeworks() {
                 >
                   ← Quay lại
                 </SecondaryButton>
-                <div>
-                  <div className="flex items-center gap-2">
+                <div className="min-w-0">
+                  <div className="flex flex-wrap items-center gap-2">
                     <span className="font-mono text-xs font-bold text-ink-muted">
                       #HW-{detailHomework?.id}
                     </span>
                     <h2 className="text-base md:text-lg font-bold text-ink">
                       {detailHomework?.title}
                     </h2>
+                    {detailHomework?.curriculumLessonId != null && (
+                      <span className="inline-flex items-center gap-1 rounded-full border border-gold/45 bg-gold-soft/85 px-2.5 py-0.5 text-[11px] font-semibold text-teal">
+                        <span>📚</span>
+                        <span>
+                          Giáo trình • Buổi {detailHomework.curriculumLessonNumber}
+                          {detailHomework.curriculumLessonTitle
+                            ? `: ${detailHomework.curriculumLessonTitle}`
+                            : ''}
+                        </span>
+                      </span>
+                    )}
                   </div>
-                  <div className="text-xs text-ink-secondary flex items-center gap-2 mt-0.5">
+                  <div className="text-xs text-ink-secondary flex flex-wrap items-center gap-2 mt-0.5">
                     <span className="font-semibold text-teal">{detailHomework?.className}</span>
                     <span>•</span>
                     <span>
@@ -1465,21 +1595,36 @@ export default function Homeworks() {
 
             {/* Nội dung đề bài tóm tắt */}
             <div className="px-6 py-3 border-b border-line/60 bg-surface flex flex-wrap items-center justify-between gap-3 text-xs">
-              <div className="flex-1 min-w-[280px]">
-                <p className="text-ink">
+              <div className="flex-1 min-w-[240px]">
+                <p className="text-ink whitespace-pre-line">
                   <strong>Hướng dẫn:</strong> {detailHomework?.description || 'Làm bài và chụp ảnh gửi lên hệ thống đúng hạn.'}
                 </p>
               </div>
-              {detailHomework?.attachmentUrl && (
-                <a
-                  href={detailHomework.attachmentUrl}
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  className="inline-flex items-center gap-1.5 px-3 py-1.5 bg-gold-soft/70 text-teal rounded-full font-semibold hover:bg-gold-soft border border-gold/40"
-                >
-                  <span>📎</span>
-                  <span>Mở tài liệu đề bài</span>
-                </a>
+              {(detailHomework?.attachmentUrl || detailHomework?.referenceLink) && (
+                <div className="flex flex-wrap items-center gap-2">
+                  {detailHomework?.attachmentUrl && (
+                    <a
+                      href={detailHomework.attachmentUrl}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="inline-flex items-center gap-1.5 px-3 py-1.5 bg-gold-soft/70 text-teal rounded-full font-semibold hover:bg-gold-soft border border-gold/40"
+                    >
+                      <span>📎</span>
+                      <span>Mở tài liệu đề bài</span>
+                    </a>
+                  )}
+                  {detailHomework?.referenceLink && (
+                    <a
+                      href={detailHomework.referenceLink}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="inline-flex items-center gap-1.5 px-3 py-1.5 bg-blue-50 text-blue-700 rounded-full font-semibold hover:bg-blue-100 border border-blue-200"
+                    >
+                      <span>🔗</span>
+                      <span>Mở link tham khảo</span>
+                    </a>
+                  )}
+                </div>
               )}
             </div>
 
@@ -2186,6 +2331,22 @@ export default function Homeworks() {
             </p>
           </div>
         </div>
+      )}
+
+      {canAssignFromCurriculum && (
+        <AssignCurriculumHomeworkModal
+          open={isCurriculumModalOpen}
+          classes={classes}
+          initialClassId={classFilter}
+          onClose={() => setIsCurriculumModalOpen(false)}
+          onSuccess={(created) => {
+            setIsCurriculumModalOpen(false);
+            setSuccessMessage(
+              `Đã giao bài tập "${created?.title || 'từ giáo trình'}" cho lớp ${created?.className || ''} thành công!`
+            );
+            setReloadKey((k) => k + 1);
+          }}
+        />
       )}
 
       <ConfirmModal
