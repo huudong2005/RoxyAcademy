@@ -215,6 +215,13 @@ public class StaffDailyAttendancesController(RoxyDbContext db) : ControllerBase
             });
         }
 
+        // Chặn chấm công ngày tương lai theo giờ Việt Nam (UTC+7); vẫn cho phép xóa (status == null) để dọn dữ liệu sai
+        var todayVn = DateOnly.FromDateTime(VnNow);
+        if (normalizedItems.Any(kv => kv.Value.Status != null && kv.Key > todayVn))
+        {
+            return BadRequest(new { message = "Không thể chấm công cho ngày trong tương lai." });
+        }
+
         var dates = normalizedItems.Keys.ToList();
         var existingByDate = await db.StaffDailyAttendances
             .Where(a => a.UserId == targetUser!.Id && dates.Contains(a.WorkDate))

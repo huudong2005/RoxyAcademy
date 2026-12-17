@@ -84,11 +84,15 @@ export default function StaffDailyAttendanceModal({
     return (firstDay + 6) % 7; // T2 = 0 ... CN = 6
   }, [year, month]);
 
+  const firstDateOfMonth = useMemo(() => buildDateISO(year, month, 1), [year, month]);
+  const isEntireMonthFuture = firstDateOfMonth > todayISO;
+
   const defaultSelectedDate = useMemo(() => {
     const prefix = `${year}-${pad2(month)}-`;
     if (todayISO.startsWith(prefix)) return todayISO;
-    return buildDateISO(year, month, 1);
-  }, [year, month, todayISO]);
+    if (firstDateOfMonth > todayISO) return null;
+    return firstDateOfMonth;
+  }, [year, month, todayISO, firstDateOfMonth]);
 
   const [selectedDate, setSelectedDate] = useState(defaultSelectedDate);
   const [initialMap, setInitialMap] = useState({});
@@ -158,10 +162,11 @@ export default function StaffDailyAttendanceModal({
     [year, month, daysInMonth]
   );
 
-  // Danh sách các ngày có thay đổi so với dữ liệu gốc từ server
+  // Danh sách các ngày có thay đổi so với dữ liệu gốc từ server (chỉ tính hôm nay và ngày đã qua)
   const changedItems = useMemo(() => {
     const list = [];
     allDatesInMonth.forEach((dateStr) => {
+      if (dateStr > todayISO) return;
       const init = initialMap[dateStr];
       const curr = draftMap[dateStr];
       const initStatus = init?.status || null;
@@ -178,7 +183,7 @@ export default function StaffDailyAttendanceModal({
       }
     });
     return list;
-  }, [allDatesInMonth, initialMap, draftMap]);
+  }, [allDatesInMonth, todayISO, initialMap, draftMap]);
 
   const changedDateSet = useMemo(
     () => new Set(changedItems.map((i) => i.workDate)),
@@ -197,10 +202,15 @@ export default function StaffDailyAttendanceModal({
     return counts;
   }, [allDatesInMonth, draftMap]);
 
-  const currentDayEntry = draftMap[selectedDate] || { status: null, note: '' };
+  const isSelectedDateFuture = !selectedDate || selectedDate > todayISO;
+  const currentDayEntry =
+    selectedDate && draftMap[selectedDate]
+      ? draftMap[selectedDate]
+      : { status: null, note: '' };
   const posMeta = getPositionMeta(staff.position);
 
   const handleSelectStatus = (nextStatus) => {
+    if (!selectedDate || selectedDate > todayISO) return;
     setSaveError('');
     setDraftMap((prev) => {
       if (!nextStatus) {
@@ -219,6 +229,7 @@ export default function StaffDailyAttendanceModal({
   };
 
   const handleNoteChange = (nextNote) => {
+    if (!selectedDate || selectedDate > todayISO) return;
     setSaveError('');
     setDraftMap((prev) => {
       const existing = prev[selectedDate];
@@ -335,6 +346,17 @@ export default function StaffDailyAttendanceModal({
 
               {/* Lưới lịch tháng T2–CN */}
               <div className="space-y-2">
+                <div className="flex items-center justify-between gap-2 flex-wrap">
+                  <p className="text-xs text-ink-muted">
+                    Chỉ chấm công cho hôm nay và các ngày đã qua.
+                  </p>
+                  {isEntireMonthFuture && (
+                    <span className="inline-flex items-center rounded-full border border-amber-200 bg-amber-50 px-2.5 py-0.5 text-[11px] font-medium text-amber-800">
+                      Tháng chưa tới
+                    </span>
+                  )}
+                </div>
+
                 <div className="grid grid-cols-7 gap-1.5 text-center text-[11px] font-semibold uppercase tracking-wider text-ink-muted">
                   {WEEKDAY_HEADERS.map((wd) => (
                     <div key={wd} className="py-1">
@@ -350,24 +372,38 @@ export default function StaffDailyAttendanceModal({
 
                   {allDatesInMonth.map((dateStr, idx) => {
                     const dayNum = idx + 1;
+                    const isFuture = dateStr > todayISO;
                     const entry = draftMap[dateStr];
                     const statusOpt = STATUS_OPTIONS.find((o) => o.value === entry?.status);
-                    const isSelected = selectedDate === dateStr;
+                    const isSelected = !isFuture && selectedDate === dateStr;
                     const isToday = todayISO === dateStr;
-                    const isChanged = changedDateSet.has(dateStr);
+                    const isChanged = !isFuture && changedDateSet.has(dateStr);
                     const hasNote = Boolean(entry?.status && entry?.note?.trim());
 
                     return (
                       <button
                         key={dateStr}
                         type="button"
-                        onClick={() => setSelectedDate(dateStr)}
-                        className={`relative h-12 sm:h-14 rounded-xl border p-1.5 flex flex-col items-center justify-center transition-[background-color,border-color,transform] duration-150 active:scale-[0.97] cursor-pointer ${
-                          statusOpt
-                            ? statusOpt.cellClass
-                            : 'bg-surface border-line text-ink hover:bg-mint-canvas/60'
+                        disabled={isFuture}
+                        aria-disabled={isFuture}
+                        onClick={() => {
+                          if (isFuture) return;
+                          setSelectedDate(dateStr);
+                        }}
+                        className={`relative h-12 sm:h-14 rounded-xl border p-1.5 flex flex-col items-center justify-center transition-[background-color,border-color,transform] duration-150 ${
+                          isFuture
+                            ? 'bg-surface-subtle/60 border-line/60 text-ink-muted opacity-40 cursor-not-allowed'
+                            : `active:scale-[0.97] cursor-pointer ${
+                                statusOpt
+                                  ? statusOpt.cellClass
+                                  : 'bg-surface border-line text-ink hover:bg-mint-canvas/60'
+                              }`
                         } ${isSelected ? 'ring-2 ring-teal border-teal z-10' : ''}`}
-                        title={`${formatVietnameseDate(dateStr)}${statusOpt ? ` — ${statusOpt.label}` : ' — Chưa chấm'}`}
+                        title={
+                          isFuture
+                            ? `${formatVietnameseDate(dateStr)} — Chưa tới ngày (chỉ chấm công cho hôm nay và các ngày đã qua)`
+                            : `${formatVietnameseDate(dateStr)}${statusOpt ? ` — ${statusOpt.label}` : ' — Chưa chấm'}`
+                        }
                       >
                         <span
                           className={`text-xs sm:text-sm font-bold tabular-nums leading-none ${
@@ -409,83 +445,89 @@ export default function StaffDailyAttendanceModal({
               </div>
 
               {/* Panel chấm công cho ngày đang chọn */}
-              <div className="rounded-card border border-line bg-mint-canvas/50 p-4 space-y-3.5">
-                <div className="flex items-center justify-between gap-2 flex-wrap">
-                  <p className="text-sm font-bold text-ink">
-                    📅 {formatVietnameseDate(selectedDate)}
-                  </p>
-                  {currentDayEntry.status ? (
-                    <Badge
-                      variant={
-                        currentDayEntry.status === 'Present'
-                          ? 'emerald'
-                          : currentDayEntry.status === 'ExcusedAbsent'
-                            ? 'amber'
-                            : 'rose'
-                      }
-                    >
-                      {STATUS_OPTIONS.find((o) => o.value === currentDayEntry.status)?.label}
-                    </Badge>
-                  ) : (
-                    <Badge variant="neutral">Chưa chấm</Badge>
-                  )}
+              {isSelectedDateFuture ? (
+                <div className="rounded-card border border-line bg-surface-subtle/70 p-4 text-center text-xs sm:text-sm text-ink-secondary">
+                  🔒 Tháng {month}/{year} chưa tới. Chỉ chấm công cho hôm nay và các ngày đã qua.
                 </div>
-
-                {/* 4 nút chọn trạng thái */}
-                <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
-                  {STATUS_OPTIONS.map((opt) => {
-                    const active = currentDayEntry.status === opt.value;
-                    return (
-                      <button
-                        key={opt.value}
-                        type="button"
-                        disabled={saving}
-                        onClick={() => handleSelectStatus(opt.value)}
-                        className={`min-h-[40px] px-3 py-2 rounded-xl border text-xs font-semibold flex items-center justify-center gap-1.5 transition-[background-color,border-color,color,transform] duration-150 active:scale-[0.98] cursor-pointer disabled:opacity-60 ${
-                          active ? opt.btnActiveClass : opt.btnIdleClass
-                        }`}
+              ) : (
+                <div className="rounded-card border border-line bg-mint-canvas/50 p-4 space-y-3.5">
+                  <div className="flex items-center justify-between gap-2 flex-wrap">
+                    <p className="text-sm font-bold text-ink">
+                      📅 {formatVietnameseDate(selectedDate)}
+                    </p>
+                    {currentDayEntry.status ? (
+                      <Badge
+                        variant={
+                          currentDayEntry.status === 'Present'
+                            ? 'emerald'
+                            : currentDayEntry.status === 'ExcusedAbsent'
+                              ? 'amber'
+                              : 'rose'
+                        }
                       >
-                        <span>{opt.icon}</span>
-                        <span>{opt.label}</span>
-                      </button>
-                    );
-                  })}
+                        {STATUS_OPTIONS.find((o) => o.value === currentDayEntry.status)?.label}
+                      </Badge>
+                    ) : (
+                      <Badge variant="neutral">Chưa chấm</Badge>
+                    )}
+                  </div>
 
-                  <button
-                    type="button"
-                    disabled={saving || !currentDayEntry.status}
-                    onClick={() => handleSelectStatus(null)}
-                    className="min-h-[40px] px-3 py-2 rounded-xl border border-line bg-surface text-xs font-semibold text-ink-secondary hover:bg-surface-subtle hover:border-line-strong active:scale-[0.98] transition-[background-color,border-color,transform] duration-150 cursor-pointer disabled:opacity-45 disabled:cursor-not-allowed"
-                  >
-                    ↺ Xóa chấm
-                  </button>
-                </div>
+                  {/* 4 nút chọn trạng thái */}
+                  <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
+                    {STATUS_OPTIONS.map((opt) => {
+                      const active = currentDayEntry.status === opt.value;
+                      return (
+                        <button
+                          key={opt.value}
+                          type="button"
+                          disabled={saving}
+                          onClick={() => handleSelectStatus(opt.value)}
+                          className={`min-h-[40px] px-3 py-2 rounded-xl border text-xs font-semibold flex items-center justify-center gap-1.5 transition-[background-color,border-color,color,transform] duration-150 active:scale-[0.98] cursor-pointer disabled:opacity-60 ${
+                            active ? opt.btnActiveClass : opt.btnIdleClass
+                          }`}
+                        >
+                          <span>{opt.icon}</span>
+                          <span>{opt.label}</span>
+                        </button>
+                      );
+                    })}
 
-                {/* Ghi chú cho ngày đang chọn */}
-                <div>
-                  <label
-                    htmlFor="staff-daily-note"
-                    className="block text-xs font-semibold text-ink-secondary mb-1"
-                  >
-                    Ghi chú ngày {selectedDate.slice(8, 10)}/{selectedDate.slice(5, 7)}{' '}
-                    <span className="font-normal text-ink-muted">(tùy chọn)</span>
-                  </label>
-                  <input
-                    id="staff-daily-note"
-                    type="text"
-                    maxLength={500}
-                    disabled={saving || !currentDayEntry.status}
-                    value={currentDayEntry.note || ''}
-                    onChange={(e) => handleNoteChange(e.target.value)}
-                    placeholder={
-                      currentDayEntry.status
-                        ? 'VD: Nghỉ khám bệnh, trực sự kiện cơ sở...'
-                        : 'Chọn trạng thái chấm công trước để nhập ghi chú'
-                    }
-                    className="w-full rounded-full border border-line bg-surface px-4 py-2 text-xs sm:text-sm text-ink placeholder:text-ink-muted focus:border-gold focus:ring-2 focus:ring-gold/25 focus:outline-none disabled:bg-surface-subtle disabled:cursor-not-allowed"
-                  />
+                    <button
+                      type="button"
+                      disabled={saving || !currentDayEntry.status}
+                      onClick={() => handleSelectStatus(null)}
+                      className="min-h-[40px] px-3 py-2 rounded-xl border border-line bg-surface text-xs font-semibold text-ink-secondary hover:bg-surface-subtle hover:border-line-strong active:scale-[0.98] transition-[background-color,border-color,transform] duration-150 cursor-pointer disabled:opacity-45 disabled:cursor-not-allowed"
+                    >
+                      ↺ Xóa chấm
+                    </button>
+                  </div>
+
+                  {/* Ghi chú cho ngày đang chọn */}
+                  <div>
+                    <label
+                      htmlFor="staff-daily-note"
+                      className="block text-xs font-semibold text-ink-secondary mb-1"
+                    >
+                      Ghi chú ngày {selectedDate.slice(8, 10)}/{selectedDate.slice(5, 7)}{' '}
+                      <span className="font-normal text-ink-muted">(tùy chọn)</span>
+                    </label>
+                    <input
+                      id="staff-daily-note"
+                      type="text"
+                      maxLength={500}
+                      disabled={saving || !currentDayEntry.status}
+                      value={currentDayEntry.note || ''}
+                      onChange={(e) => handleNoteChange(e.target.value)}
+                      placeholder={
+                        currentDayEntry.status
+                          ? 'VD: Nghỉ khám bệnh, trực sự kiện cơ sở...'
+                          : 'Chọn trạng thái chấm công trước để nhập ghi chú'
+                      }
+                      className="w-full rounded-full border border-line bg-surface px-4 py-2 text-xs sm:text-sm text-ink placeholder:text-ink-muted focus:border-gold focus:ring-2 focus:ring-gold/25 focus:outline-none disabled:bg-surface-subtle disabled:cursor-not-allowed"
+                    />
+                  </div>
                 </div>
-              </div>
+              )}
 
               {saveError && (
                 <div className="rounded-card border border-rose-200 bg-rose-50 p-3 text-xs sm:text-sm text-rose-800 flex items-start gap-2">
