@@ -109,6 +109,7 @@ CREATE TABLE Classes (
     ClassName              NVARCHAR(200) NOT NULL,
     CourseId               INT           NOT NULL,
     TeacherId              INT           NOT NULL,    -- Users (Role=Teacher): giáo viên phụ trách chính
+    AssistantTeacherId     INT           NULL,        -- Users (Role=Teacher): phụ giảng (tùy chọn)
     BranchId               INT           NOT NULL,
     ClassType              VARCHAR(10)   NOT NULL CONSTRAINT DF_Classes_Type DEFAULT 'Group',
     MaxStudents            INT           NULL,
@@ -127,13 +128,16 @@ CREATE TABLE Classes (
     TeacherRole AS CAST('Teacher' AS VARCHAR(20)) PERSISTED,
     CONSTRAINT FK_Classes_Courses  FOREIGN KEY (CourseId)  REFERENCES Courses(Id),
     CONSTRAINT FK_Classes_Teacher  FOREIGN KEY (TeacherId, TeacherRole) REFERENCES Users(Id, Role),
+    CONSTRAINT FK_Classes_AssistantTeacher FOREIGN KEY (AssistantTeacherId) REFERENCES Users(Id),
     CONSTRAINT FK_Classes_Branches FOREIGN KEY (BranchId)  REFERENCES Branches(Id),
+    CONSTRAINT CK_Classes_AssistantDiffTeacher CHECK (AssistantTeacherId IS NULL OR AssistantTeacherId <> TeacherId),
     CONSTRAINT CK_Classes_Type   CHECK (ClassType IN ('Group','OneToOne')),
     CONSTRAINT CK_Classes_Status CHECK (Status IN ('Upcoming','Ongoing','Finished')),
     CONSTRAINT CK_Classes_Dates  CHECK (EndDate IS NULL OR StartDate IS NULL OR EndDate >= StartDate)
 );
 CREATE INDEX IX_Classes_BranchId_Status ON Classes(BranchId, Status);
 CREATE INDEX IX_Classes_TeacherId ON Classes(TeacherId);
+CREATE INDEX IX_Classes_AssistantTeacherId ON Classes(AssistantTeacherId) WHERE AssistantTeacherId IS NOT NULL;
 CREATE INDEX IX_Classes_CourseId ON Classes(CourseId);
 GO
 
@@ -497,6 +501,7 @@ CREATE TABLE TeacherAttendances (
     TeacherId           INT            NOT NULL,
     SubstituteTeacherId INT            NULL,
     Status              NVARCHAR(30)   NOT NULL,
+    RoleInSession       NVARCHAR(20)   NOT NULL CONSTRAINT DF_TeacherAttendances_RoleInSession DEFAULT N'Main',
     MarkedBy            INT            NOT NULL,
     MarkedAt            DATETIME2      NOT NULL CONSTRAINT DF_TeacherAttendances_MarkedAt DEFAULT SYSUTCDATETIME(),
     Note                NVARCHAR(500)  NULL,
@@ -504,8 +509,9 @@ CREATE TABLE TeacherAttendances (
     CONSTRAINT FK_TeacherAttendances_Teacher           FOREIGN KEY (TeacherId)           REFERENCES Users(Id),
     CONSTRAINT FK_TeacherAttendances_SubstituteTeacher FOREIGN KEY (SubstituteTeacherId) REFERENCES Users(Id),
     CONSTRAINT FK_TeacherAttendances_MarkedBy          FOREIGN KEY (MarkedBy)            REFERENCES Users(Id),
-    CONSTRAINT UQ_TeacherAttendances_ScheduleId        UNIQUE (ScheduleId),
-    CONSTRAINT CK_TeacherAttendances_Status            CHECK (Status IN ('Present','AbsentSubstitute','Absent'))
+    CONSTRAINT UQ_TeacherAttendances_ScheduleId_TeacherId UNIQUE (ScheduleId, TeacherId),
+    CONSTRAINT CK_TeacherAttendances_Status            CHECK (Status IN ('Present','AbsentSubstitute','Absent')),
+    CONSTRAINT CK_TeacherAttendances_RoleInSession     CHECK (RoleInSession IN (N'Main', N'Assistant', N'Substitute'))
 );
 CREATE INDEX IX_TeacherAttendances_TeacherId ON TeacherAttendances(TeacherId);
 GO

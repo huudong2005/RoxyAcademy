@@ -25,7 +25,9 @@ public record ClassDto(
     string? ScheduleDays = null,
     string? ScheduleShift = null,
     string? Room = null,
-    string? WeekendShift = null
+    string? WeekendShift = null,
+    int? AssistantTeacherId = null,
+    string? AssistantTeacherName = null
 );
 
 public class CreateClassRequest
@@ -38,6 +40,8 @@ public class CreateClassRequest
 
     [Required]
     public int TeacherId { get; set; }
+
+    public int? AssistantTeacherId { get; set; }
 
     [Required]
     public int BranchId { get; set; }

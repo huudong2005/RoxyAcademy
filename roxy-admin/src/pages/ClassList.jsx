@@ -181,6 +181,7 @@ export default function ClassList() {
     className: '',
     courseId: '',
     teacherId: '',
+    assistantTeacherId: '',
     branchId: '',
     classType: 'Group', // 'Group' hoặc 'OneToOne' theo DB constraint
     maxStudents: 15,
@@ -314,7 +315,8 @@ export default function ClassList() {
         const nameMatch = cls.className?.toLowerCase().includes(query);
         const courseMatch = cls.courseName?.toLowerCase().includes(query);
         const teacherMatch = cls.teacherName?.toLowerCase().includes(query);
-        if (!nameMatch && !courseMatch && !teacherMatch) return false;
+        const assistantMatch = cls.assistantTeacherName?.toLowerCase().includes(query);
+        if (!nameMatch && !courseMatch && !teacherMatch && !assistantMatch) return false;
       }
       if (branchFilter && cls.branchId !== Number(branchFilter)) return false;
       if (courseFilter && cls.courseId !== Number(courseFilter)) return false;
@@ -348,6 +350,7 @@ export default function ClassList() {
       className: '',
       courseId: activeCourses.length > 0 ? activeCourses[0].id : '',
       teacherId: '',
+      assistantTeacherId: '',
       branchId: defaultBranchId,
       classType: 'Group',
       maxStudents: 15,
@@ -395,6 +398,7 @@ export default function ClassList() {
       className: cls.className || '',
       courseId: cls.courseId || '',
       teacherId: cls.teacherId || '',
+      assistantTeacherId: cls.assistantTeacherId || '',
       branchId: lockedBranchId,
       classType: cls.classType || 'Group',
       maxStudents: cls.maxStudents || 15,
@@ -487,7 +491,19 @@ export default function ClassList() {
     });
   }, [teachers, formData.branchId, editingClass]);
 
-  // Xử lý đổi chi nhánh trong form (SuperAdmin): tự động xóa giáo viên nếu không thuộc chi nhánh mới
+  // Danh sách phụ giảng: cùng chi nhánh, đang hoạt động (hoặc đang gán sẵn khi sửa) và không trùng giáo viên chính
+  const assistantFilteredTeachers = useMemo(() => {
+    if (!formData.branchId) return [];
+    return teachers.filter((t) => {
+      if (Number(t.branchId) !== Number(formData.branchId)) return false;
+      if (formData.teacherId && String(t.id) === String(formData.teacherId)) return false;
+      return !editingClass
+        ? t.isActive !== false
+        : t.isActive !== false || String(t.id) === String(editingClass.assistantTeacherId);
+    });
+  }, [teachers, formData.branchId, formData.teacherId, editingClass]);
+
+  // Xử lý đổi chi nhánh trong form (SuperAdmin): tự động xóa giáo viên & phụ giảng nếu không thuộc chi nhánh mới
   const handleBranchChange = (newBranchId) => {
     if (isBranchManager) return;
     setFormData((prev) => {
@@ -496,12 +512,32 @@ export default function ClassList() {
         Boolean(currentTeacher) &&
         newBranchId !== '' &&
         Number(currentTeacher.branchId) === Number(newBranchId);
+      const currentAssistant = teachers.find(
+        (t) => String(t.id) === String(prev.assistantTeacherId)
+      );
+      const keepAssistant =
+        Boolean(currentAssistant) &&
+        newBranchId !== '' &&
+        Number(currentAssistant.branchId) === Number(newBranchId);
       return {
         ...prev,
         branchId: newBranchId,
         teacherId: keepTeacher ? prev.teacherId : '',
+        assistantTeacherId: keepAssistant ? prev.assistantTeacherId : '',
       };
     });
+  };
+
+  // Xử lý đổi giáo viên chính: nếu trùng với phụ giảng đang chọn thì tự xóa phụ giảng
+  const handleMainTeacherChange = (newTeacherId) => {
+    setFormData((prev) => ({
+      ...prev,
+      teacherId: newTeacherId,
+      assistantTeacherId:
+        newTeacherId !== '' && String(prev.assistantTeacherId) === String(newTeacherId)
+          ? ''
+          : prev.assistantTeacherId,
+    }));
   };
 
   // Xử lý thay đổi input
@@ -555,6 +591,24 @@ export default function ClassList() {
       return;
     }
 
+    if (formData.assistantTeacherId) {
+      if (String(formData.assistantTeacherId) === String(formData.teacherId)) {
+        setSubmitError('Phụ giảng không được trùng với giáo viên phụ trách.');
+        return;
+      }
+      const selectedAssistantObj = teachers.find(
+        (t) => String(t.id) === String(formData.assistantTeacherId)
+      );
+      if (selectedAssistantObj && selectedAssistantObj.isActive === false) {
+        setSubmitError('Không thể phân công phụ giảng đã bị khóa tài khoản. Vui lòng chọn giáo viên đang hoạt động hoặc bỏ chọn phụ giảng.');
+        return;
+      }
+      if (selectedAssistantObj && Number(selectedAssistantObj.branchId) !== Number(effectiveBranchId)) {
+        setSubmitError('Phụ giảng phải thuộc cùng cơ sở với lớp học.');
+        return;
+      }
+    }
+
     if (editingClass) {
       const currentActiveCount = editingClass.activeStudentsCount ?? 0;
       if (formData.maxStudents && Number(formData.maxStudents) < currentActiveCount) {
@@ -592,6 +646,9 @@ export default function ClassList() {
         className: formData.className.trim(),
         courseId: Number(formData.courseId),
         teacherId: Number(formData.teacherId),
+        assistantTeacherId: formData.assistantTeacherId
+          ? Number(formData.assistantTeacherId)
+          : null,
         branchId: Number(effectiveBranchId),
         classType: formData.classType,
         maxStudents: formData.maxStudents ? Number(formData.maxStudents) : null,
@@ -1140,11 +1197,16 @@ export default function ClassList() {
                     </td>
 
                     {/* Cột 3: Giáo viên phụ trách */}
-                    <td className="px-2 py-2.5 max-w-[130px]">
+                    <td className="px-2 py-2.5 max-w-[150px]">
                       <div className="flex items-center gap-1.5 text-ink">
                         <span className="shrink-0">👩‍🏫</span>
                         <span className="font-medium">{cls.teacherName || 'Chưa phân công'}</span>
                       </div>
+                      {cls.assistantTeacherName && (
+                        <div className="mt-0.5 text-[11px] text-ink-secondary">
+                          Phụ giảng: <span className="font-medium text-ink">{cls.assistantTeacherName}</span>
+                        </div>
+                      )}
                     </td>
 
                     {/* Cột 4: Cơ sở */}
@@ -1396,7 +1458,7 @@ export default function ClassList() {
                   </label>
                   <CustomSelect
                     value={formData.teacherId}
-                    onChange={(v) => handleChange({ target: { name: 'teacherId', value: v } })}
+                    onChange={handleMainTeacherChange}
                     disabled={!formData.branchId}
                     options={[
                       {
@@ -1426,6 +1488,41 @@ export default function ClassList() {
                       <div className="mt-2 rounded-xl border border-amber-200 bg-amber-50 p-2.5 text-[11px] text-amber-900 leading-relaxed">
                         <span className="font-semibold">⚠️ Lưu ý đổi giáo viên:</span> Giáo viên mới sẽ xem được toàn bộ lịch sử lớp (kể cả bài đã chấm trước đó) để dạy tiếp; giáo viên cũ mất quyền truy cập lớp ngay khi lưu.
                       </div>
+                    )}
+                </div>
+
+                {/* Phụ giảng (KHÔNG BẮT BUỘC — lọc cùng cơ sở, không trùng giáo viên chính) */}
+                <div>
+                  <label className="block text-xs font-semibold text-ink-secondary mb-1">
+                    Phụ giảng
+                  </label>
+                  <CustomSelect
+                    value={formData.assistantTeacherId}
+                    onChange={(v) =>
+                      handleChange({ target: { name: 'assistantTeacherId', value: v } })
+                    }
+                    disabled={!formData.branchId}
+                    options={[
+                      {
+                        value: '',
+                        label: !formData.branchId
+                          ? '-- Chọn cơ sở trước --'
+                          : 'Không có phụ giảng',
+                      },
+                      ...assistantFilteredTeachers.map((t) => ({
+                        value: t.id,
+                        disabled: t.isActive === false,
+                        label: `👩‍🏫 ${t.fullName} (${t.phoneNumber})${t.isActive === false ? ' (Đã khóa tài khoản)' : ''}`,
+                      })),
+                    ]}
+                  />
+                  {editingClass &&
+                    formData.assistantTeacherId &&
+                    teachers.find((t) => String(t.id) === String(formData.assistantTeacherId))
+                      ?.isActive === false && (
+                      <p className="mt-1 text-[11px] text-rose-600 font-medium">
+                        ⚠️ Phụ giảng hiện tại đã bị khóa tài khoản. Vui lòng chọn giáo viên khác hoặc chọn "Không có phụ giảng".
+                      </p>
                     )}
                 </div>
 
@@ -1479,7 +1576,7 @@ export default function ClassList() {
                 </div>
 
                 {/* Học phí */}
-                <div>
+                <div className="md:col-span-2">
                   <label className="block text-xs font-semibold text-ink-secondary mb-1">
                     Học phí (VND)
                   </label>
@@ -1717,7 +1814,13 @@ export default function ClassList() {
                   disabled={
                     submitting ||
                     Boolean(editingClass && Number(formData.maxStudents) < (editingClass.activeStudentsCount ?? 0)) ||
-                    Boolean(editingClass && teachers.find((t) => String(t.id) === String(formData.teacherId))?.isActive === false)
+                    Boolean(editingClass && teachers.find((t) => String(t.id) === String(formData.teacherId))?.isActive === false) ||
+                    Boolean(
+                      editingClass &&
+                        formData.assistantTeacherId &&
+                        teachers.find((t) => String(t.id) === String(formData.assistantTeacherId))
+                          ?.isActive === false
+                    )
                   }
                   className="px-5 py-2 text-xs"
                 >
@@ -1768,6 +1871,12 @@ export default function ClassList() {
                   <span>{selectedDetailClass.branchName || `Cơ sở #${selectedDetailClass.branchId}`}</span>
                   <span>•</span>
                   <span>👩‍🏫 {selectedDetailClass.teacherName || 'Chưa phân công'}</span>
+                  {selectedDetailClass.assistantTeacherName && (
+                    <>
+                      <span>•</span>
+                      <span>Phụ giảng: {selectedDetailClass.assistantTeacherName}</span>
+                    </>
+                  )}
                 </div>
               </div>
 
@@ -2231,6 +2340,15 @@ export default function ClassList() {
                         <span className="text-ink-muted block text-xs">Giáo viên phụ trách:</span>
                         <span className="font-semibold text-ink">👩‍🏫 {selectedDetailClass.teacherName || 'Chưa phân công'}</span>
                       </div>
+
+                      {selectedDetailClass.assistantTeacherName && (
+                        <div>
+                          <span className="text-ink-muted block text-xs">Phụ giảng:</span>
+                          <span className="font-semibold text-ink">
+                            👩‍🏫 {selectedDetailClass.assistantTeacherName}
+                          </span>
+                        </div>
+                      )}
 
                       <div>
                         <span className="text-ink-muted block text-xs">Cơ sở tổ chức:</span>

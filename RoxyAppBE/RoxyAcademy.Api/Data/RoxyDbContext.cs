@@ -118,6 +118,9 @@ public partial class RoxyDbContext : DbContext
 
             entity.HasIndex(e => e.TeacherId, "IX_Classes_TeacherId");
 
+            entity.HasIndex(e => e.AssistantTeacherId, "IX_Classes_AssistantTeacherId")
+                .HasFilter("([AssistantTeacherId] IS NOT NULL)");
+
             entity.Property(e => e.ClassName).HasMaxLength(200);
             entity.Property(e => e.ClassType)
                 .HasMaxLength(10)
@@ -161,6 +164,11 @@ public partial class RoxyDbContext : DbContext
                 .HasPrincipalKey(p => new { p.Id, p.Role })
                 .HasForeignKey(d => new { d.TeacherId, d.TeacherRole })
                 .HasConstraintName("FK_Classes_Teacher");
+
+            entity.HasOne(d => d.AssistantTeacher).WithMany(p => p.AssistantClasses)
+                .HasForeignKey(d => d.AssistantTeacherId)
+                .OnDelete(DeleteBehavior.ClientSetNull)
+                .HasConstraintName("FK_Classes_AssistantTeacher");
         });
 
         modelBuilder.Entity<Course>(entity =>
@@ -704,20 +712,23 @@ public partial class RoxyDbContext : DbContext
 
         modelBuilder.Entity<TeacherAttendance>(entity =>
         {
-            entity.HasIndex(e => e.ScheduleId, "UQ_TeacherAttendances_ScheduleId")
+            entity.HasIndex(e => new { e.ScheduleId, e.TeacherId }, "UQ_TeacherAttendances_ScheduleId_TeacherId")
                 .IsUnique();
 
             entity.HasIndex(e => e.TeacherId, "IX_TeacherAttendances_TeacherId");
 
             entity.Property(e => e.Status)
                 .HasMaxLength(30);
+            entity.Property(e => e.RoleInSession)
+                .HasMaxLength(20)
+                .HasDefaultValue("Main");
             entity.Property(e => e.Note)
                 .HasMaxLength(500);
             entity.Property(e => e.MarkedAt)
                 .HasDefaultValueSql("(sysutcdatetime())");
 
-            entity.HasOne(d => d.Schedule).WithOne(p => p.TeacherAttendance)
-                .HasForeignKey<TeacherAttendance>(d => d.ScheduleId)
+            entity.HasOne(d => d.Schedule).WithMany(p => p.TeacherAttendances)
+                .HasForeignKey(d => d.ScheduleId)
                 .OnDelete(DeleteBehavior.ClientSetNull)
                 .HasConstraintName("FK_TeacherAttendances_Schedules");
 

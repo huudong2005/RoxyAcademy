@@ -14,6 +14,7 @@ import Homeworks from './pages/Homeworks';
 import Grades from './pages/Grades';
 import Evaluations from './pages/Evaluations';
 import TeacherAttendances from './pages/TeacherAttendances';
+import DailyTeacherAttendance from './pages/DailyTeacherAttendance';
 import LeaveRequests from './pages/LeaveRequests';
 import Branches from './pages/Branches';
 import BranchDetail from './pages/BranchDetail';
@@ -59,6 +60,7 @@ export default function App() {
                 <Route path="/course-registrations" element={<CourseRegistrations />} />
                 <Route path="/holidays" element={<Holidays />} />
                 <Route path="/teachers" element={<Teachers />} />
+                <Route path="/teacher-attendance" element={<DailyTeacherAttendance />} />
                 <Route path="/teacher-attendances" element={<TeacherAttendances />} />
               </Route>
 

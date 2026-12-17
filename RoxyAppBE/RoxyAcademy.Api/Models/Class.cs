@@ -13,6 +13,8 @@ public partial class Class
 
     public int TeacherId { get; set; }
 
+    public int? AssistantTeacherId { get; set; }
+
     public int BranchId { get; set; }
 
     public string ClassType { get; set; } = null!;
@@ -54,6 +56,8 @@ public partial class Class
     public virtual ICollection<StudentClass> StudentClasses { get; set; } = new List<StudentClass>();
 
     public virtual User? User { get; set; }
+
+    public virtual User? AssistantTeacher { get; set; }
 }
 
 public partial class Class

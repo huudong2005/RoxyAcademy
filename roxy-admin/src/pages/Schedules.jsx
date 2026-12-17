@@ -3,7 +3,7 @@ import { useNavigate } from 'react-router-dom';
 import axiosClient from '../api/axiosClient';
 import ConfirmModal from '../components/ConfirmModal';
 import { getStoredUser } from '../utils/authStorage';
-import { formatDateTime, getLocalTodayISO } from '../utils/formatters';
+import { getLocalTodayISO } from '../utils/formatters';
 import {
   PageHeader,
   Card,
@@ -24,7 +24,7 @@ export default function Schedules() {
   const isBranchManager = currentUser.role === 'BranchManager';
   const canDelete = isSuperAdmin || isBranchManager;
   const canCreateEdit = canDelete;
-  const canMarkTeacherAttendance = isSuperAdmin || isBranchManager;
+  const isStaffManager = isSuperAdmin || isBranchManager;
 
   // Xử lý tuần (Thứ Hai -> Chủ Nhật)
   const getMonday = (d) => {
@@ -263,153 +263,14 @@ export default function Schedules() {
 
   const [confirmModal, setConfirmModal] = useState(null);
   const [detailSchedule, setDetailSchedule] = useState(null);
-
-  // Chấm công giáo viên (chỉ SuperAdmin & BranchManager)
   const todayVnISO = useMemo(() => getLocalTodayISO(), []);
-  const [teacherAttendanceMap, setTeacherAttendanceMap] = useState({});
-  const [detailAttendanceLoading, setDetailAttendanceLoading] = useState(false);
-  const [detailAttendanceError, setDetailAttendanceError] = useState('');
-  const [markStatus, setMarkStatus] = useState('Present');
-  const [markSubTeacherId, setMarkSubTeacherId] = useState('');
-  const [markNote, setMarkNote] = useState('');
-  const [markSaving, setMarkSaving] = useState(false);
-  const [markError, setMarkError] = useState('');
-  const [markSuccess, setMarkSuccess] = useState('');
-
-  const detailScheduleId = detailSchedule?.id ?? null;
 
   const handleOpenDetail = (schedule) => {
     setDetailSchedule(schedule);
-    setDetailAttendanceError('');
-    setMarkError('');
-    setMarkSuccess('');
-    setDetailAttendanceLoading(canMarkTeacherAttendance);
   };
 
   const handleCloseDetail = () => {
     setDetailSchedule(null);
-    setDetailAttendanceLoading(false);
-    setDetailAttendanceError('');
-    setMarkError('');
-    setMarkSuccess('');
-  };
-
-  useEffect(() => {
-    if (!detailScheduleId || !canMarkTeacherAttendance) {
-      return undefined;
-    }
-
-    let ignore = false;
-
-    axiosClient
-      .get(`/teacher-attendances/schedule/${detailScheduleId}`)
-      .then((res) => {
-        if (ignore) return;
-        const data = res.data;
-        setTeacherAttendanceMap((prev) => ({ ...prev, [detailScheduleId]: data }));
-        setMarkStatus(data.status || 'Present');
-        setMarkSubTeacherId(data.substituteTeacherId ? String(data.substituteTeacherId) : '');
-        setMarkNote(data.note || '');
-      })
-      .catch((err) => {
-        if (ignore) return;
-        if (err.response?.status === 404) {
-          setTeacherAttendanceMap((prev) => ({ ...prev, [detailScheduleId]: null }));
-          setMarkStatus('Present');
-          setMarkSubTeacherId('');
-          setMarkNote('');
-        } else {
-          setDetailAttendanceError(
-            err.response?.data?.message || 'Không thể tải trạng thái chấm công giáo viên.'
-          );
-        }
-      })
-      .finally(() => {
-        if (!ignore) {
-          setDetailAttendanceLoading(false);
-        }
-      });
-
-    return () => {
-      ignore = true;
-    };
-  }, [detailScheduleId, canMarkTeacherAttendance]);
-
-  const eligibleSubstituteTeachers = useMemo(() => {
-    if (!detailSchedule) return [];
-    return teachers.filter((t) => {
-      const sameBranch =
-        detailSchedule.branchId != null &&
-        Number(t.branchId) === Number(detailSchedule.branchId);
-      const notMainTeacher =
-        detailSchedule.mainTeacherId == null ||
-        Number(t.id) !== Number(detailSchedule.mainTeacherId);
-      return sameBranch && notMainTeacher;
-    });
-  }, [teachers, detailSchedule]);
-
-  const handleSaveTeacherAttendance = async (e) => {
-    e.preventDefault();
-    if (!detailSchedule || !canMarkTeacherAttendance || markSaving) return;
-
-    if (markStatus === 'AbsentSubstitute' && !markSubTeacherId) {
-      setMarkError('Vui lòng chọn giáo viên dạy thay.');
-      return;
-    }
-
-    setMarkSaving(true);
-    setMarkError('');
-    setMarkSuccess('');
-
-    try {
-      const payload = {
-        scheduleId: detailSchedule.id,
-        status: markStatus,
-        substituteTeacherId:
-          markStatus === 'AbsentSubstitute' && markSubTeacherId
-            ? Number(markSubTeacherId)
-            : null,
-        note: markNote.trim() || null,
-      };
-      const res = await axiosClient.post('/teacher-attendances/mark', payload);
-      const saved = res.data;
-
-      setTeacherAttendanceMap((prev) => ({ ...prev, [detailSchedule.id]: saved }));
-      setMarkStatus(saved.status || markStatus);
-      setMarkSubTeacherId(saved.substituteTeacherId ? String(saved.substituteTeacherId) : '');
-      setMarkNote(saved.note || '');
-      const nextStatus = saved.status || markStatus;
-      const applyAttendanceToSchedule = (item) => {
-        if (!item || item.id !== detailSchedule.id) return item;
-        if (nextStatus === 'AbsentSubstitute') {
-          return {
-            ...item,
-            teacherAttendanceStatus: nextStatus,
-            substituteTeacherId: saved.substituteTeacherId,
-            substituteTeacherName: saved.substituteTeacherName,
-          };
-        }
-        if (nextStatus === 'Present' || nextStatus === 'Absent') {
-          return {
-            ...item,
-            teacherAttendanceStatus: nextStatus,
-            substituteTeacherId: null,
-            substituteTeacherName: null,
-          };
-        }
-        return { ...item, teacherAttendanceStatus: nextStatus };
-      };
-      setDetailSchedule(applyAttendanceToSchedule);
-      setSchedules((prev) => prev.map(applyAttendanceToSchedule));
-      setMarkSuccess('Đã lưu chấm công giáo viên.');
-      setReloadKey((k) => k + 1);
-    } catch (err) {
-      setMarkError(
-        err.response?.data?.message || 'Không thể lưu chấm công giáo viên. Vui lòng thử lại.'
-      );
-    } finally {
-      setMarkSaving(false);
-    }
   };
 
   // Xóa buổi học
@@ -526,37 +387,22 @@ export default function Schedules() {
     }
   };
 
-  // Badge trạng thái chấm công giáo viên trên thẻ buổi học (chỉ SuperAdmin & BranchManager)
+  // Nhãn trạng thái điểm danh giáo viên trên thẻ buổi học (chỉ SuperAdmin & BranchManager)
   const renderTeacherAttendanceBadge = (item) => {
-    if (!canMarkTeacherAttendance) return null;
-    const cached = teacherAttendanceMap[item.id];
-    const attendanceStatus = item.teacherAttendanceStatus ?? cached?.status ?? null;
-    if (attendanceStatus === 'AbsentSubstitute') {
-      return (
-        <Badge variant="amber" className="text-[10px]">
-          Nghỉ — có người thay
-        </Badge>
-      );
-    }
-    if (attendanceStatus === 'Present' || attendanceStatus === 'Absent') {
+    if (!isStaffManager) return null;
+    if (item.hasTeacherAttendance) {
       return (
         <Badge variant="emerald" className="text-[10px]">
-          Đã chấm công
+          Đã điểm danh
         </Badge>
       );
     }
-    if (item.substituteTeacherId || item.substituteTeacherName) {
-      return (
-        <Badge variant="amber" className="text-[10px]">
-          Nghỉ — có người thay
-        </Badge>
-      );
-    }
+    if (item.status === 'Cancelled') return null;
     const studyDateKey = item.studyDate?.split('T')[0] || '';
-    if (cached === null || (studyDateKey && studyDateKey <= todayVnISO)) {
+    if (studyDateKey && studyDateKey <= todayVnISO) {
       return (
         <Badge variant="neutral" className="text-[10px]">
-          Chưa chấm công
+          Chưa điểm danh
         </Badge>
       );
     }
@@ -610,9 +456,14 @@ export default function Schedules() {
         )}
       </div>
 
-      {/* Hàng 4: Giáo viên chính & Giáo viên dạy thay */}
-      <div className="text-xs text-ink-secondary flex items-center gap-1">
+      {/* Hàng 4: Giáo viên chính, Phụ giảng & Giáo viên dạy thay */}
+      <div className="text-xs text-ink-secondary flex flex-col gap-0.5">
         <span>👩‍🏫 GV: {item.mainTeacherName || 'Chưa phân công'}</span>
+        {item.assistantTeacherName && (
+          <span className="text-[11px] text-ink-muted">
+            Phụ giảng: {item.assistantTeacherName}
+          </span>
+        )}
       </div>
 
       {item.substituteTeacherName && (
@@ -1188,6 +1039,14 @@ export default function Schedules() {
                   {detailSchedule.mainTeacherName || 'Chưa phân công'}
                 </span>
               </div>
+              {detailSchedule.assistantTeacherName && (
+                <div className="flex items-start justify-between gap-3">
+                  <span className="text-ink-secondary shrink-0">Phụ giảng:</span>
+                  <span className="font-medium text-right">
+                    {detailSchedule.assistantTeacherName}
+                  </span>
+                </div>
+              )}
               {detailSchedule.substituteTeacherName && (
                 <div className="flex items-start justify-between gap-3">
                   <span className="text-ink-secondary shrink-0">Giáo viên dạy thay:</span>
@@ -1196,189 +1055,36 @@ export default function Schedules() {
                   </span>
                 </div>
               )}
+              {isStaffManager && (
+                <div className="flex items-center justify-between gap-2 pt-2 border-t border-line/60">
+                  <span className="text-ink-secondary shrink-0">Điểm danh giáo viên:</span>
+                  <div className="flex items-center gap-1.5 flex-wrap justify-end">
+                    {detailSchedule.hasTeacherAttendance ? (
+                      <>
+                        <Badge variant="emerald">Đã điểm danh</Badge>
+                        {(detailSchedule.teacherPresentCount > 0 ||
+                          detailSchedule.teacherAbsentCount > 0) && (
+                          <span className="text-[11px] text-ink-muted tabular-nums">
+                            ({detailSchedule.teacherPresentCount ?? 0} có mặt
+                            {detailSchedule.teacherAbsentCount > 0
+                              ? `, ${detailSchedule.teacherAbsentCount} vắng`
+                              : ''}
+                            )
+                          </span>
+                        )}
+                      </>
+                    ) : (
+                      <Badge variant="neutral">Chưa điểm danh</Badge>
+                    )}
+                  </div>
+                </div>
+              )}
               <div className="pt-2 border-t border-line/60">
                 <p className="text-xs font-semibold text-ink-secondary mb-1">Ghi chú buổi học</p>
                 <p className="whitespace-pre-line rounded-xl border border-line bg-surface-subtle p-3 text-xs leading-relaxed text-ink">
                   {detailSchedule.note || 'Không có ghi chú.'}
                 </p>
               </div>
-
-              {/* Mục Chấm công giáo viên — CHỈ hiện với SuperAdmin & BranchManager */}
-              {canMarkTeacherAttendance && (() => {
-                const detailAttendance = teacherAttendanceMap[detailSchedule.id];
-                const studyDateKey = detailSchedule.studyDate?.split('T')[0] || '';
-                const canMarkTodayOrPast = Boolean(studyDateKey && studyDateKey <= todayVnISO);
-                const statusMeta = {
-                  Present: { label: 'Đi dạy', variant: 'emerald' },
-                  AbsentSubstitute: { label: 'Nghỉ có người thay', variant: 'amber' },
-                  Absent: { label: 'Nghỉ không người thay', variant: 'rose' },
-                };
-                const currentMeta = detailAttendance?.status
-                  ? statusMeta[detailAttendance.status] || { label: detailAttendance.status, variant: 'neutral' }
-                  : null;
-
-                return (
-                  <div className="pt-3 border-t border-line/60 space-y-3">
-                    <div className="flex items-center justify-between gap-2">
-                      <p className="text-xs font-bold uppercase tracking-wider text-teal">
-                        Chấm công
-                      </p>
-                      {!detailAttendanceLoading && !detailAttendanceError && (
-                        currentMeta ? (
-                          <Badge variant={currentMeta.variant}>{currentMeta.label}</Badge>
-                        ) : (
-                          <Badge variant="neutral">Chưa chấm công</Badge>
-                        )
-                      )}
-                    </div>
-
-                    {detailAttendanceLoading ? (
-                      <div className="rounded-xl border border-line bg-surface-subtle p-3 text-xs text-ink-secondary flex items-center gap-2">
-                        <span className="w-3.5 h-3.5 border-2 border-teal border-t-transparent rounded-full animate-spin shrink-0" />
-                        <span>Đang tải trạng thái chấm công...</span>
-                      </div>
-                    ) : detailAttendanceError ? (
-                      <div className="rounded-xl border border-rose-200 bg-rose-50 p-3 text-xs text-rose-700">
-                        {detailAttendanceError}
-                      </div>
-                    ) : detailAttendance ? (
-                      <div className="rounded-xl border border-line bg-surface-subtle p-3 text-xs space-y-1.5">
-                        {detailAttendance.substituteTeacherName && (
-                          <div className="flex items-start justify-between gap-2">
-                            <span className="text-ink-secondary shrink-0">Giáo viên thay:</span>
-                            <span className="font-semibold text-amber-800 text-right">
-                              {detailAttendance.substituteTeacherName}
-                            </span>
-                          </div>
-                        )}
-                        <div className="flex items-start justify-between gap-2">
-                          <span className="text-ink-secondary shrink-0">Người chấm:</span>
-                          <span className="font-medium text-ink text-right">
-                            {detailAttendance.markedByName || '—'}
-                          </span>
-                        </div>
-                        <div className="flex items-start justify-between gap-2">
-                          <span className="text-ink-secondary shrink-0">Giờ chấm:</span>
-                          <span className="font-medium text-ink text-right tabular-nums">
-                            {formatDateTime(detailAttendance.markedAt)}
-                          </span>
-                        </div>
-                        {detailAttendance.note && (
-                          <div className="pt-1 border-t border-line/60">
-                            <span className="text-ink-secondary">Ghi chú: </span>
-                            <span className="text-ink">{detailAttendance.note}</span>
-                          </div>
-                        )}
-                      </div>
-                    ) : null}
-
-                    {!canMarkTodayOrPast ? (
-                      <p className="rounded-xl border border-line bg-surface-subtle px-3 py-2.5 text-xs text-ink-muted">
-                        Chưa tới ngày học — chỉ chấm công cho buổi đã diễn ra hoặc trong hôm nay.
-                      </p>
-                    ) : (
-                      <form onSubmit={handleSaveTeacherAttendance} className="space-y-3 rounded-xl border border-line/80 bg-mint-canvas/40 p-3">
-                        {markSuccess && (
-                          <div className="rounded-xl border border-emerald-200 bg-emerald-50 px-3 py-2 text-xs font-medium text-emerald-800">
-                            ✅ {markSuccess}
-                          </div>
-                        )}
-                        {markError && (
-                          <div className="rounded-xl border border-rose-200 bg-rose-50 px-3 py-2 text-xs text-rose-700">
-                            ⚠️ {markError}
-                          </div>
-                        )}
-
-                        <div>
-                          <label className="block text-xs font-semibold text-ink mb-1">
-                            Trạng thái chấm công
-                          </label>
-                          <CustomSelect
-                            disabled={markSaving}
-                            value={markStatus}
-                            onChange={(v) => {
-                              setMarkStatus(v);
-                              setMarkError('');
-                              setMarkSuccess('');
-                              if (v !== 'AbsentSubstitute') {
-                                setMarkSubTeacherId('');
-                              }
-                            }}
-                            aria-label="Trạng thái chấm công giáo viên"
-                            options={[
-                              { value: 'Present', label: 'Đi dạy' },
-                              { value: 'AbsentSubstitute', label: 'Nghỉ có người thay' },
-                              { value: 'Absent', label: 'Nghỉ không người thay' },
-                            ]}
-                          />
-                        </div>
-
-                        {markStatus === 'AbsentSubstitute' && (
-                          <div>
-                            <label className="block text-xs font-semibold text-ink mb-1">
-                              Giáo viên dạy thay <span className="text-rose-500">*</span>
-                            </label>
-                            <CustomSelect
-                              disabled={markSaving}
-                              value={markSubTeacherId}
-                              onChange={(v) => {
-                                setMarkSubTeacherId(v);
-                                setMarkError('');
-                              }}
-                              aria-label="Chọn giáo viên dạy thay"
-                              options={[
-                                {
-                                  value: '',
-                                  label:
-                                    eligibleSubstituteTeachers.length > 0
-                                      ? '-- Chọn giáo viên cùng cơ sở --'
-                                      : '-- Không có giáo viên cùng cơ sở --',
-                                },
-                                ...eligibleSubstituteTeachers.map((t) => ({
-                                  value: String(t.id),
-                                  label: `${t.fullName}${t.phoneNumber ? ` (${t.phoneNumber})` : ''}`,
-                                })),
-                              ]}
-                            />
-                          </div>
-                        )}
-
-                        <div>
-                          <label className="block text-xs font-semibold text-ink mb-1">
-                            Ghi chú chấm công
-                          </label>
-                          <textarea
-                            rows={2}
-                            maxLength={500}
-                            disabled={markSaving}
-                            placeholder="Nhập ghi chú (tùy chọn)..."
-                            value={markNote}
-                            onChange={(e) => setMarkNote(e.target.value)}
-                            className="w-full rounded-2xl border border-line bg-surface px-3.5 py-2 text-xs text-ink placeholder:text-ink-muted transition-[border-color,box-shadow] duration-150 focus:border-gold focus:ring-2 focus:ring-gold/25 focus:outline-none disabled:bg-surface-subtle disabled:cursor-not-allowed"
-                          />
-                        </div>
-
-                        <div className="flex justify-end">
-                          <PrimaryButton
-                            type="submit"
-                            disabled={markSaving}
-                            className="!px-4 !py-2 !text-xs"
-                          >
-                            {markSaving ? (
-                              <>
-                                <span className="w-3.5 h-3.5 border-2 border-teal border-t-transparent rounded-full animate-spin" />
-                                <span>Đang lưu...</span>
-                              </>
-                            ) : (
-                              <span>Lưu chấm công</span>
-                            )}
-                          </PrimaryButton>
-                        </div>
-                      </form>
-                    )}
-                  </div>
-                );
-              })()}
             </div>
 
             <div className="flex items-center justify-end gap-2 border-t border-line/60 pt-3">

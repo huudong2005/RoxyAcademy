@@ -20,7 +20,12 @@ public record ScheduleDto(
     string Status,
     string? Note,
     bool HasAttendance,
-    string? TeacherAttendanceStatus = null
+    string? TeacherAttendanceStatus = null,
+    int? AssistantTeacherId = null,
+    string? AssistantTeacherName = null,
+    bool HasTeacherAttendance = false,
+    int TeacherPresentCount = 0,
+    int TeacherAbsentCount = 0
 );
 
 public class CreateScheduleRequest

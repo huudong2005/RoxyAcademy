@@ -29,7 +29,7 @@ public class ClassesController(RoxyDbContext db) : ControllerBase
                 var branchId = User.GetBranchId() ?? -1;
                 return q.Where(c => c.BranchId == branchId);
             case "Teacher":
-                return q.Where(c => c.TeacherId == UserId);
+                return q.Where(c => c.TeacherId == UserId || c.AssistantTeacherId == UserId);
             case "Parent":
                 return q.Where(c => db.StudentClasses.Any(sc => sc.ClassId == c.Id && sc.Student!.ParentId == UserId));
             case "Student":
@@ -45,6 +45,7 @@ public class ClassesController(RoxyDbContext db) : ControllerBase
             .Include(c => c.Course)
             .Include(c => c.Branch)
             .Include(c => c.User)
+            .Include(c => c.AssistantTeacher)
             .Select(c => new ClassDto(
                 c.Id, c.ClassName,
                 c.CourseId, c.Course.CourseName,
@@ -53,7 +54,8 @@ public class ClassesController(RoxyDbContext db) : ControllerBase
                 c.ClassType, c.MaxStudents, c.StartDate, c.EndDate,
                 c.TuitionFee, c.IsOpenForRegistration, c.Status, c.Note, c.CreatedAt,
                 db.StudentClasses.Count(sc => sc.ClassId == c.Id && sc.Status == "Active"),
-                c.ScheduleDays, c.ScheduleShift, c.Room, c.WeekendShift))
+                c.ScheduleDays, c.ScheduleShift, c.Room, c.WeekendShift,
+                c.AssistantTeacherId, c.AssistantTeacher != null ? c.AssistantTeacher.FullName : null))
             .ToListAsync();
     }
 
@@ -95,6 +97,7 @@ public class ClassesController(RoxyDbContext db) : ControllerBase
             .Include(cls => cls.Course)
             .Include(cls => cls.Branch)
             .Include(cls => cls.User)
+            .Include(cls => cls.AssistantTeacher)
             .FirstOrDefaultAsync(cls => cls.Id == id);
 
         if (c == null) return NotFound(new { message = "Không tìm thấy lớp học này." });
@@ -110,7 +113,8 @@ public class ClassesController(RoxyDbContext db) : ControllerBase
             c.ClassType, c.MaxStudents, c.StartDate, c.EndDate,
             c.TuitionFee, c.IsOpenForRegistration, c.Status, c.Note, c.CreatedAt,
             activeStudentsCount,
-            c.ScheduleDays, c.ScheduleShift, c.Room, c.WeekendShift));
+            c.ScheduleDays, c.ScheduleShift, c.Room, c.WeekendShift,
+            c.AssistantTeacherId, c.AssistantTeacher != null ? c.AssistantTeacher.FullName : null));
     }
 
     [HttpPost]
@@ -153,6 +157,21 @@ public class ClassesController(RoxyDbContext db) : ControllerBase
         if (teacher.BranchId != req.BranchId)
             return BadRequest(new { message = "Giáo viên được phân công phải thuộc cùng cơ sở với lớp học." });
 
+        // Validate phụ giảng (nếu có)
+        if (req.AssistantTeacherId.HasValue)
+        {
+            if (req.AssistantTeacherId.Value == req.TeacherId)
+                return BadRequest(new { message = "Phụ giảng không được trùng với giáo viên chính." });
+
+            var assistantTeacher = await db.Users.FirstOrDefaultAsync(u => u.Id == req.AssistantTeacherId.Value && u.Role == "Teacher");
+            if (assistantTeacher == null)
+                return BadRequest(new { message = "Phụ giảng không tồn tại hoặc tài khoản không có quyền Giáo viên." });
+            if (!assistantTeacher.IsActive)
+                return BadRequest(new { message = "Không thể phân công phụ giảng đang bị khóa tài khoản (IsActive = false)." });
+            if (assistantTeacher.BranchId != req.BranchId)
+                return BadRequest(new { message = "Phụ giảng được phân công phải thuộc cùng cơ sở với lớp học." });
+        }
+
         if (req.StartDate.HasValue && req.EndDate.HasValue && req.EndDate.Value < req.StartDate.Value)
             return BadRequest(new { message = "Ngày kết thúc không được trước ngày bắt đầu." });
 
@@ -181,6 +200,7 @@ public class ClassesController(RoxyDbContext db) : ControllerBase
             ClassName = req.ClassName.Trim(),
             CourseId = req.CourseId,
             TeacherId = req.TeacherId,
+            AssistantTeacherId = req.AssistantTeacherId,
             BranchId = req.BranchId,
             ClassType = classType,
             MaxStudents = req.MaxStudents,
@@ -290,6 +310,21 @@ public class ClassesController(RoxyDbContext db) : ControllerBase
         if (teacher.BranchId != req.BranchId)
             return BadRequest(new { message = "Giáo viên được phân công phải thuộc cùng cơ sở với lớp học." });
 
+        // Validate phụ giảng (nếu có)
+        if (req.AssistantTeacherId.HasValue)
+        {
+            if (req.AssistantTeacherId.Value == req.TeacherId)
+                return BadRequest(new { message = "Phụ giảng không được trùng với giáo viên chính." });
+
+            var assistantTeacher = await db.Users.FirstOrDefaultAsync(u => u.Id == req.AssistantTeacherId.Value && u.Role == "Teacher");
+            if (assistantTeacher == null)
+                return BadRequest(new { message = "Phụ giảng không tồn tại hoặc tài khoản không có quyền Giáo viên." });
+            if (!assistantTeacher.IsActive)
+                return BadRequest(new { message = "Không thể gán phụ giảng đã bị khóa tài khoản (IsActive = false)." });
+            if (assistantTeacher.BranchId != req.BranchId)
+                return BadRequest(new { message = "Phụ giảng được phân công phải thuộc cùng cơ sở với lớp học." });
+        }
+
         // Không cho hạ MaxStudents xuống dưới sĩ số hiện tại
         var activeStudentsCount = await db.StudentClasses
             .CountAsync(sc => sc.ClassId == id && sc.Status == "Active");
@@ -383,6 +418,7 @@ public class ClassesController(RoxyDbContext db) : ControllerBase
             cls.ClassName = req.ClassName.Trim();
             cls.CourseId = req.CourseId;
             cls.TeacherId = req.TeacherId;
+            cls.AssistantTeacherId = req.AssistantTeacherId;
             cls.BranchId = req.BranchId;
             cls.ClassType = classType;
             cls.MaxStudents = req.MaxStudents;
@@ -415,10 +451,12 @@ public class ClassesController(RoxyDbContext db) : ControllerBase
         if (futureIds.Count > 0)
         {
             var attIds = await db.Attendances.Where(a => futureIds.Contains(a.ScheduleId)).Select(a => a.ScheduleId).ToListAsync();
+            var taIds = await db.TeacherAttendances.Where(ta => futureIds.Contains(ta.ScheduleId)).Select(ta => ta.ScheduleId).ToListAsync();
             var lpIds = await db.LessonProgresses.Where(lp => lp.ScheduleId.HasValue && futureIds.Contains(lp.ScheduleId.Value)).Select(lp => lp.ScheduleId!.Value).ToListAsync();
             var hwIds = await db.Homeworks.Where(h => h.ScheduleId.HasValue && futureIds.Contains(h.ScheduleId.Value)).Select(h => h.ScheduleId!.Value).ToListAsync();
             var lrIds = await db.LeaveRequests.Where(lr => lr.ScheduleId.HasValue && futureIds.Contains(lr.ScheduleId.Value)).Select(lr => lr.ScheduleId!.Value).ToListAsync();
             linkedIds.UnionWith(attIds);
+            linkedIds.UnionWith(taIds);
             linkedIds.UnionWith(lpIds);
             linkedIds.UnionWith(hwIds);
             linkedIds.UnionWith(lrIds);

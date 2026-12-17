@@ -14,6 +14,8 @@ public partial class TeacherAttendance
 
     public string Status { get; set; } = null!;
 
+    public string RoleInSession { get; set; } = "Main";
+
     public int MarkedBy { get; set; }
 
     public DateTime MarkedAt { get; set; }

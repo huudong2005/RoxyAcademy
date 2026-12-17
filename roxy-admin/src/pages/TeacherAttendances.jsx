@@ -1,15 +1,28 @@
 import { useState, useEffect, useMemo, useCallback, useRef } from 'react';
 import axiosClient from '../api/axiosClient';
 import { getStoredUser } from '../utils/authStorage';
+import { formatDate, formatDateTime } from '../utils/formatters';
 import { POSITION_OPTIONS, getPositionMeta } from '../utils/personnelPositions';
 import StaffDailyAttendanceModal from '../components/StaffDailyAttendanceModal';
 import {
   PageHeader,
   Card,
   SecondaryButton,
+  IconButton,
   CustomSelect,
   Badge,
 } from '../components/ui';
+
+const SESSION_ROLE_META = {
+  Main: { label: 'Dạy chính', variant: 'gold' },
+  Assistant: { label: 'Phụ giảng', variant: 'blue' },
+  Substitute: { label: 'Hỗ trợ / Dạy thay', variant: 'amber' },
+};
+
+function formatTimeShort(timeStr) {
+  if (!timeStr) return '';
+  return String(timeStr).slice(0, 5);
+}
 
 const POSITION_FILTER_OPTIONS = [
   { value: 'ALL', label: 'Tất cả chức vụ' },
@@ -81,6 +94,12 @@ export default function TeacherAttendances() {
   // Modal lịch chấm công nhân sự
   const [selectedStaff, setSelectedStaff] = useState(null);
 
+  // Modal chi tiết chấm công tháng của 1 giáo viên
+  const [selectedTeacherRow, setSelectedTeacherRow] = useState(null);
+  const [teacherDetail, setTeacherDetail] = useState(null);
+  const [teacherDetailLoading, setTeacherDetailLoading] = useState(false);
+  const [teacherDetailError, setTeacherDetailError] = useState('');
+
   // Toast thông báo
   const [toast, setToast] = useState(null);
   const toastTimerRef = useRef(null);
@@ -137,7 +156,7 @@ export default function TeacherAttendances() {
     };
   }, [isSuperAdmin]);
 
-  // 1. Tải bảng tổng hợp chấm công giáo viên theo buổi dạy (giữ nguyên endpoint cũ)
+  // 1. Tải bảng tổng hợp chấm công giáo viên theo buổi dạy
   useEffect(() => {
     if (!showTeacherSection) return undefined;
     let ignore = false;
@@ -145,9 +164,11 @@ export default function TeacherAttendances() {
       setLoading(true);
       setError('');
       try {
-        const res = await axiosClient.get('/teacher-attendances/summary', {
-          params: { year: selectedYear, month: selectedMonth },
-        });
+        const params = { year: selectedYear, month: selectedMonth };
+        if (isSuperAdmin && selectedBranchId) {
+          params.branchId = Number(selectedBranchId);
+        }
+        const res = await axiosClient.get('/teacher-attendances/summary', { params });
         if (!ignore) {
           setRows(Array.isArray(res.data) ? res.data : []);
         }
@@ -166,7 +187,53 @@ export default function TeacherAttendances() {
     return () => {
       ignore = true;
     };
-  }, [showTeacherSection, selectedYear, selectedMonth, reloadKey]);
+  }, [showTeacherSection, selectedYear, selectedMonth, isSuperAdmin, selectedBranchId, reloadKey]);
+
+  const handleOpenTeacherDetail = (row) => {
+    setSelectedTeacherRow(row);
+    setTeacherDetail(null);
+    setTeacherDetailError('');
+    setTeacherDetailLoading(true);
+  };
+
+  const handleCloseTeacherDetail = () => {
+    setSelectedTeacherRow(null);
+    setTeacherDetail(null);
+    setTeacherDetailError('');
+    setTeacherDetailLoading(false);
+  };
+
+  // 1b. Tải chi tiết các buổi dạy trong tháng của 1 giáo viên khi bấm vào dòng
+  useEffect(() => {
+    if (!selectedTeacherRow) return undefined;
+    let ignore = false;
+    const fetchTeacherDetail = async () => {
+      try {
+        const res = await axiosClient.get(
+          `/teacher-attendances/teacher/${selectedTeacherRow.teacherId}`,
+          { params: { year: selectedYear, month: selectedMonth } }
+        );
+        if (!ignore) {
+          setTeacherDetail(res.data || null);
+        }
+      } catch (err) {
+        if (!ignore) {
+          setTeacherDetail(null);
+          setTeacherDetailError(
+            extractApiError(err, 'Không thể tải chi tiết buổi dạy của giáo viên.')
+          );
+        }
+      } finally {
+        if (!ignore) {
+          setTeacherDetailLoading(false);
+        }
+      }
+    };
+    fetchTeacherDetail();
+    return () => {
+      ignore = true;
+    };
+  }, [selectedTeacherRow, selectedYear, selectedMonth]);
 
   // 2. Tải bảng tổng hợp chấm ngày công nhân sự & Admin chi nhánh
   useEffect(() => {
@@ -243,18 +310,29 @@ export default function TeacherAttendances() {
 
   const teacherTotals = useMemo(() => {
     return filteredTeacherRows.reduce(
-      (acc, r) => ({
-        teachers: acc.teachers + 1,
-        taughtMain: acc.taughtMain + (r.taughtMain || 0),
-        taughtSubstitute: acc.taughtSubstitute + (r.taughtSubstitute || 0),
-        absent: acc.absent + (r.absent || 0),
-        unmarked: acc.unmarked + (r.unmarked || 0),
-        totalScheduled: acc.totalScheduled + (r.totalScheduled || 0),
-      }),
+      (acc, r) => {
+        const mainSessions = r.mainSessions ?? r.taughtMain ?? 0;
+        const assistantSessions = r.assistantSessions ?? 0;
+        const substituteSessions = r.substituteSessions ?? r.taughtSubstitute ?? 0;
+        const totalPresent =
+          r.totalPresent ?? mainSessions + assistantSessions + substituteSessions;
+        return {
+          teachers: acc.teachers + 1,
+          mainSessions: acc.mainSessions + mainSessions,
+          assistantSessions: acc.assistantSessions + assistantSessions,
+          substituteSessions: acc.substituteSessions + substituteSessions,
+          totalPresent: acc.totalPresent + totalPresent,
+          absent: acc.absent + (r.absent || 0),
+          unmarked: acc.unmarked + (r.unmarked || 0),
+          totalScheduled: acc.totalScheduled + (r.totalScheduled || 0),
+        };
+      },
       {
         teachers: 0,
-        taughtMain: 0,
-        taughtSubstitute: 0,
+        mainSessions: 0,
+        assistantSessions: 0,
+        substituteSessions: 0,
+        totalPresent: 0,
         absent: 0,
         unmarked: 0,
         totalScheduled: 0,
@@ -384,7 +462,7 @@ export default function TeacherAttendances() {
                   <span>Giáo viên — Chấm công theo buổi dạy</span>
                 </h2>
                 <p className="text-xs text-ink-secondary mt-0.5">
-                  Tổng hợp tự động từ lịch dạy chính, dạy thay và điểm danh giáo viên theo buổi.
+                  Tổng hợp buổi dạy chính, phụ giảng và hỗ trợ đột xuất từ điểm danh giáo viên. Bấm vào từng giáo viên để xem chi tiết buổi trong tháng.
                 </p>
               </div>
             </div>
@@ -441,13 +519,20 @@ export default function TeacherAttendances() {
                   Giáo viên: <strong className="tabular-nums">{teacherTotals.teachers}</strong>
                 </span>
                 <span className="inline-flex items-center gap-1.5 rounded-full border border-emerald-200 bg-emerald-50 px-3 py-1 font-medium text-emerald-700">
-                  Dạy chính: <strong className="tabular-nums">{teacherTotals.taughtMain}</strong>
+                  Dạy chính: <strong className="tabular-nums">{teacherTotals.mainSessions}</strong>
+                </span>
+                <span className="inline-flex items-center gap-1.5 rounded-full border border-blue-200 bg-blue-50 px-3 py-1 font-medium text-blue-700">
+                  Phụ giảng: <strong className="tabular-nums">{teacherTotals.assistantSessions}</strong>
                 </span>
                 <span className="inline-flex items-center gap-1.5 rounded-full border border-amber-200 bg-amber-50 px-3 py-1 font-medium text-amber-800">
-                  Dạy thay: <strong className="tabular-nums">{teacherTotals.taughtSubstitute}</strong>
+                  Hỗ trợ / Dạy thay:{' '}
+                  <strong className="tabular-nums">{teacherTotals.substituteSessions}</strong>
+                </span>
+                <span className="inline-flex items-center gap-1.5 rounded-full border border-teal/30 bg-gold-soft px-3 py-1 font-semibold text-teal">
+                  Tổng công: <strong className="tabular-nums">{teacherTotals.totalPresent}</strong>
                 </span>
                 <span className="inline-flex items-center gap-1.5 rounded-full border border-rose-200 bg-rose-50 px-3 py-1 font-medium text-rose-700">
-                  Nghỉ: <strong className="tabular-nums">{teacherTotals.absent}</strong>
+                  Vắng: <strong className="tabular-nums">{teacherTotals.absent}</strong>
                 </span>
                 <span className="inline-flex items-center gap-1.5 rounded-full border border-slate-200 bg-slate-100 px-3 py-1 font-medium text-slate-600">
                   Chưa chấm: <strong className="tabular-nums">{teacherTotals.unmarked}</strong>
@@ -463,52 +548,79 @@ export default function TeacherAttendances() {
                         <th className="py-3.5 px-4">Giáo viên</th>
                         <th className="py-3.5 px-4">Cơ sở</th>
                         <th className="py-3.5 px-3 text-center whitespace-nowrap">Dạy chính</th>
-                        <th className="py-3.5 px-3 text-center whitespace-nowrap">Dạy thay</th>
-                        <th className="py-3.5 px-3 text-center whitespace-nowrap">Nghỉ</th>
-                        <th className="py-3.5 px-3 text-center whitespace-nowrap">Chưa chấm</th>
-                        <th className="py-3.5 px-4 text-center whitespace-nowrap">Tổng buổi</th>
+                        <th className="py-3.5 px-3 text-center whitespace-nowrap">Phụ giảng</th>
+                        <th className="py-3.5 px-3 text-center whitespace-nowrap">Hỗ trợ / Dạy thay</th>
+                        <th className="py-3.5 px-3 text-center whitespace-nowrap">Tổng công</th>
+                        <th className="py-3.5 px-3 text-center whitespace-nowrap">Vắng</th>
+                        <th className="py-3.5 px-4 text-center whitespace-nowrap">Chưa chấm</th>
                       </tr>
                     </thead>
                     <tbody className="divide-y divide-line/60 text-sm">
-                      {filteredTeacherRows.map((row) => (
-                        <tr
-                          key={row.teacherId}
-                          className="hover:bg-mint-canvas/50 transition-colors"
-                        >
-                          <td className="py-3.5 px-4">
-                            <div className="flex items-center gap-2.5 min-w-0">
-                              <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-gold-soft border border-gold/40 text-xs font-bold text-teal">
-                                {getInitials(row.teacherName, 'GV')}
+                      {filteredTeacherRows.map((row) => {
+                        const mainSessions = row.mainSessions ?? row.taughtMain ?? 0;
+                        const assistantSessions = row.assistantSessions ?? 0;
+                        const substituteSessions =
+                          row.substituteSessions ?? row.taughtSubstitute ?? 0;
+                        const totalPresent =
+                          row.totalPresent ??
+                          mainSessions + assistantSessions + substituteSessions;
+
+                        return (
+                          <tr
+                            key={row.teacherId}
+                            tabIndex={0}
+                            onClick={() => handleOpenTeacherDetail(row)}
+                            onKeyDown={(e) => {
+                              if (e.key === 'Enter' || e.key === ' ') {
+                                e.preventDefault();
+                                handleOpenTeacherDetail(row);
+                              }
+                            }}
+                            title="Bấm để xem chi tiết các buổi dạy trong tháng"
+                            className="hover:bg-mint-canvas/70 focus-visible:bg-mint-canvas/80 focus-visible:outline-none transition-colors cursor-pointer"
+                          >
+                            <td className="py-3.5 px-4">
+                              <div className="flex items-center gap-2.5 min-w-0">
+                                <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-gold-soft border border-gold/40 text-xs font-bold text-teal">
+                                  {getInitials(row.teacherName, 'GV')}
+                                </div>
+                                <span className="font-semibold text-ink truncate">
+                                  {row.teacherName}
+                                </span>
                               </div>
-                              <span className="font-semibold text-ink truncate">
-                                {row.teacherName}
-                              </span>
-                            </div>
-                          </td>
-                          <td className="py-3.5 px-4 text-ink-secondary">
-                            {row.branchName || '—'}
-                          </td>
-                          <td className="py-3.5 px-3 text-center tabular-nums">
-                            <Badge variant="emerald">{row.taughtMain}</Badge>
-                          </td>
-                          <td className="py-3.5 px-3 text-center tabular-nums">
-                            <Badge variant="amber">{row.taughtSubstitute}</Badge>
-                          </td>
-                          <td className="py-3.5 px-3 text-center tabular-nums">
-                            <Badge variant={row.absent > 0 ? 'rose' : 'neutral'}>
-                              {row.absent}
-                            </Badge>
-                          </td>
-                          <td className="py-3.5 px-3 text-center tabular-nums">
-                            <Badge variant={row.unmarked > 0 ? 'blue' : 'neutral'}>
-                              {row.unmarked}
-                            </Badge>
-                          </td>
-                          <td className="py-3.5 px-4 text-center font-bold text-teal tabular-nums">
-                            {row.totalScheduled}
-                          </td>
-                        </tr>
-                      ))}
+                            </td>
+                            <td className="py-3.5 px-4 text-ink-secondary">
+                              {row.branchName || '—'}
+                            </td>
+                            <td className="py-3.5 px-3 text-center tabular-nums">
+                              <Badge variant="emerald">{mainSessions}</Badge>
+                            </td>
+                            <td className="py-3.5 px-3 text-center tabular-nums">
+                              <Badge variant={assistantSessions > 0 ? 'blue' : 'neutral'}>
+                                {assistantSessions}
+                              </Badge>
+                            </td>
+                            <td className="py-3.5 px-3 text-center tabular-nums">
+                              <Badge variant={substituteSessions > 0 ? 'amber' : 'neutral'}>
+                                {substituteSessions}
+                              </Badge>
+                            </td>
+                            <td className="py-3.5 px-3 text-center font-bold text-teal tabular-nums">
+                              <Badge variant="teal">{totalPresent}</Badge>
+                            </td>
+                            <td className="py-3.5 px-3 text-center tabular-nums">
+                              <Badge variant={(row.absent ?? 0) > 0 ? 'rose' : 'neutral'}>
+                                {row.absent ?? 0}
+                              </Badge>
+                            </td>
+                            <td className="py-3.5 px-4 text-center tabular-nums">
+                              <Badge variant={(row.unmarked ?? 0) > 0 ? 'gold' : 'neutral'}>
+                                {row.unmarked ?? 0}
+                              </Badge>
+                            </td>
+                          </tr>
+                        );
+                      })}
                     </tbody>
                   </table>
                 </div>
@@ -516,47 +628,66 @@ export default function TeacherAttendances() {
 
               {/* Danh sách thẻ Mobile (< md) */}
               <div className="md:hidden space-y-3">
-                {filteredTeacherRows.map((row) => (
-                  <Card key={row.teacherId} className="p-4 space-y-3">
-                    <div className="flex items-center justify-between gap-3">
-                      <div className="flex items-center gap-2.5 min-w-0">
-                        <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-gold-soft border border-gold/40 text-xs font-bold text-teal">
-                          {getInitials(row.teacherName, 'GV')}
-                        </div>
-                        <div className="min-w-0">
-                          <p className="text-sm font-bold text-ink truncate">
-                            {row.teacherName}
-                          </p>
-                          <p className="text-xs text-ink-secondary truncate">
-                            🏢 {row.branchName || '—'}
-                          </p>
-                        </div>
-                      </div>
-                      <Badge variant="teal" className="shrink-0 tabular-nums">
-                        Tổng: {row.totalScheduled}
-                      </Badge>
-                    </div>
+                {filteredTeacherRows.map((row) => {
+                  const mainSessions = row.mainSessions ?? row.taughtMain ?? 0;
+                  const assistantSessions = row.assistantSessions ?? 0;
+                  const substituteSessions =
+                    row.substituteSessions ?? row.taughtSubstitute ?? 0;
+                  const totalPresent =
+                    row.totalPresent ??
+                    mainSessions + assistantSessions + substituteSessions;
 
-                    <div className="grid grid-cols-2 gap-2 pt-2 border-t border-line/60 text-xs">
-                      <div className="flex items-center justify-between rounded-xl bg-emerald-50/70 px-3 py-2 border border-emerald-200/70">
-                        <span className="text-emerald-800 font-medium">Dạy chính</span>
-                        <strong className="text-emerald-700 tabular-nums">{row.taughtMain}</strong>
+                  return (
+                    <Card
+                      key={row.teacherId}
+                      interactive
+                      onClick={() => handleOpenTeacherDetail(row)}
+                      className="p-4 space-y-3 cursor-pointer"
+                    >
+                      <div className="flex items-center justify-between gap-3">
+                        <div className="flex items-center gap-2.5 min-w-0">
+                          <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-gold-soft border border-gold/40 text-xs font-bold text-teal">
+                            {getInitials(row.teacherName, 'GV')}
+                          </div>
+                          <div className="min-w-0">
+                            <p className="text-sm font-bold text-ink truncate">
+                              {row.teacherName}
+                            </p>
+                            <p className="text-xs text-ink-secondary truncate">
+                              🏢 {row.branchName || '—'}
+                            </p>
+                          </div>
+                        </div>
+                        <Badge variant="teal" className="shrink-0 tabular-nums">
+                          Công: {totalPresent}
+                        </Badge>
                       </div>
-                      <div className="flex items-center justify-between rounded-xl bg-amber-50/70 px-3 py-2 border border-amber-200/70">
-                        <span className="text-amber-900 font-medium">Dạy thay</span>
-                        <strong className="text-amber-800 tabular-nums">{row.taughtSubstitute}</strong>
+
+                      <div className="grid grid-cols-2 gap-2 pt-2 border-t border-line/60 text-xs">
+                        <div className="flex items-center justify-between rounded-xl bg-emerald-50/70 px-3 py-2 border border-emerald-200/70">
+                          <span className="text-emerald-800 font-medium">Dạy chính</span>
+                          <strong className="text-emerald-700 tabular-nums">{mainSessions}</strong>
+                        </div>
+                        <div className="flex items-center justify-between rounded-xl bg-blue-50/70 px-3 py-2 border border-blue-200/70">
+                          <span className="text-blue-800 font-medium">Phụ giảng</span>
+                          <strong className="text-blue-700 tabular-nums">{assistantSessions}</strong>
+                        </div>
+                        <div className="flex items-center justify-between rounded-xl bg-amber-50/70 px-3 py-2 border border-amber-200/70">
+                          <span className="text-amber-900 font-medium">Hỗ trợ / Thay</span>
+                          <strong className="text-amber-800 tabular-nums">{substituteSessions}</strong>
+                        </div>
+                        <div className="flex items-center justify-between rounded-xl bg-rose-50/70 px-3 py-2 border border-rose-200/70">
+                          <span className="text-rose-800 font-medium">Vắng</span>
+                          <strong className="text-rose-700 tabular-nums">{row.absent ?? 0}</strong>
+                        </div>
+                        <div className="col-span-2 flex items-center justify-between rounded-xl bg-surface-subtle px-3 py-2 border border-line">
+                          <span className="text-ink-secondary font-medium">Chưa chấm</span>
+                          <strong className="text-ink tabular-nums">{row.unmarked ?? 0}</strong>
+                        </div>
                       </div>
-                      <div className="flex items-center justify-between rounded-xl bg-rose-50/70 px-3 py-2 border border-rose-200/70">
-                        <span className="text-rose-800 font-medium">Nghỉ</span>
-                        <strong className="text-rose-700 tabular-nums">{row.absent}</strong>
-                      </div>
-                      <div className="flex items-center justify-between rounded-xl bg-surface-subtle px-3 py-2 border border-line">
-                        <span className="text-ink-secondary font-medium">Chưa chấm</span>
-                        <strong className="text-ink tabular-nums">{row.unmarked}</strong>
-                      </div>
-                    </div>
-                  </Card>
-                ))}
+                    </Card>
+                  );
+                })}
               </div>
             </>
           )}
@@ -798,6 +929,176 @@ export default function TeacherAttendances() {
             </>
           )}
         </section>
+      )}
+
+      {/* Modal Chi tiết buổi dạy trong tháng của 1 giáo viên */}
+      {selectedTeacherRow && (
+        <div
+          className="fixed inset-0 z-50 flex items-center justify-center p-4"
+          role="dialog"
+          aria-modal="true"
+          aria-labelledby="teacher-attendance-detail-title"
+        >
+          <div
+            className="fixed inset-0 bg-teal-deep/40 backdrop-blur-[2px] modal-backdrop"
+            onClick={handleCloseTeacherDetail}
+            aria-hidden="true"
+          />
+          <div className="relative z-10 w-full max-w-2xl rounded-card-lg border border-line/60 bg-surface shadow-modal modal-panel flex flex-col max-h-[88vh] overflow-hidden">
+            <div className="flex items-start justify-between gap-3 border-b border-line px-5 py-4 bg-surface-subtle">
+              <div className="min-w-0">
+                <h3
+                  id="teacher-attendance-detail-title"
+                  className="text-base md:text-lg font-bold text-ink truncate"
+                >
+                  Chi tiết chấm công — {selectedTeacherRow.teacherName}
+                </h3>
+                <p className="text-xs text-ink-secondary mt-0.5">
+                  Tháng {selectedMonth}/{selectedYear}
+                  {selectedTeacherRow.branchName ? ` • 🏢 ${selectedTeacherRow.branchName}` : ''}
+                </p>
+              </div>
+              <IconButton
+                variant="neutral"
+                onClick={handleCloseTeacherDetail}
+                title="Đóng"
+                className="!h-8 !w-8 shrink-0"
+              >
+                <svg className="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}>
+                  <path strokeLinecap="round" strokeLinejoin="round" d="M6 18L18 6M6 6l12 12" />
+                </svg>
+              </IconButton>
+            </div>
+
+            <div className="flex-1 overflow-y-auto p-5 space-y-4">
+              {teacherDetailLoading ? (
+                <div className="py-10 text-center text-xs text-ink-secondary flex flex-col items-center gap-2">
+                  <span className="w-6 h-6 border-2 border-teal border-t-transparent rounded-full animate-spin" />
+                  <span>Đang tải chi tiết buổi dạy...</span>
+                </div>
+              ) : teacherDetailError ? (
+                <div className="rounded-xl border border-rose-200 bg-rose-50 p-3.5 text-xs text-rose-700">
+                  ⚠️ {teacherDetailError}
+                </div>
+              ) : teacherDetail ? (
+                <>
+                  <div className="grid grid-cols-2 sm:grid-cols-5 gap-2 text-xs text-center">
+                    <div className="rounded-xl border border-emerald-200 bg-emerald-50/70 px-2.5 py-2">
+                      <p className="text-[10px] font-medium text-emerald-800">Dạy chính</p>
+                      <strong className="text-sm text-emerald-700 tabular-nums">
+                        {teacherDetail.mainSessions ?? 0}
+                      </strong>
+                    </div>
+                    <div className="rounded-xl border border-blue-200 bg-blue-50/70 px-2.5 py-2">
+                      <p className="text-[10px] font-medium text-blue-800">Phụ giảng</p>
+                      <strong className="text-sm text-blue-700 tabular-nums">
+                        {teacherDetail.assistantSessions ?? 0}
+                      </strong>
+                    </div>
+                    <div className="rounded-xl border border-amber-200 bg-amber-50/70 px-2.5 py-2">
+                      <p className="text-[10px] font-medium text-amber-900">Hỗ trợ / Thay</p>
+                      <strong className="text-sm text-amber-800 tabular-nums">
+                        {teacherDetail.substituteSessions ?? 0}
+                      </strong>
+                    </div>
+                    <div className="rounded-xl border border-teal/30 bg-gold-soft px-2.5 py-2">
+                      <p className="text-[10px] font-semibold text-teal">Tổng công</p>
+                      <strong className="text-sm text-teal tabular-nums">
+                        {teacherDetail.totalPresent ?? 0}
+                      </strong>
+                    </div>
+                    <div className="rounded-xl border border-rose-200 bg-rose-50/70 px-2.5 py-2 col-span-2 sm:col-span-1">
+                      <p className="text-[10px] font-medium text-rose-800">Vắng</p>
+                      <strong className="text-sm text-rose-700 tabular-nums">
+                        {teacherDetail.absent ?? 0}
+                      </strong>
+                    </div>
+                  </div>
+
+                  {!teacherDetail.sessions || teacherDetail.sessions.length === 0 ? (
+                    <div className="rounded-2xl border border-dashed border-line bg-surface-subtle p-8 text-center text-xs text-ink-muted">
+                      Không có buổi dạy chi tiết nào trong tháng này.
+                    </div>
+                  ) : (
+                    <div className="space-y-2.5">
+                      {teacherDetail.sessions.map((s) => {
+                        const roleMeta = SESSION_ROLE_META[s.roleInSession] || {
+                          label: s.roleInSession,
+                          variant: 'neutral',
+                        };
+                        return (
+                          <div
+                            key={`${s.scheduleId}-${s.roleInSession}`}
+                            className="rounded-2xl border border-line/80 bg-surface p-3.5 space-y-1.5 text-xs"
+                          >
+                            <div className="flex flex-wrap items-center justify-between gap-2">
+                              <div className="flex flex-wrap items-center gap-2">
+                                <span className="font-bold text-teal">{s.className}</span>
+                                <Badge
+                                  variant={roleMeta.variant}
+                                  className="normal-case tracking-normal text-[10px]"
+                                >
+                                  {roleMeta.label}
+                                </Badge>
+                              </div>
+                              <Badge
+                                variant={
+                                  s.status === 'Present'
+                                    ? 'emerald'
+                                    : s.status === 'Absent'
+                                      ? 'rose'
+                                      : 'neutral'
+                                }
+                                className="normal-case tracking-normal text-[11px]"
+                              >
+                                {s.status === 'Present'
+                                  ? '✓ Có mặt'
+                                  : s.status === 'Absent'
+                                    ? '✕ Vắng'
+                                    : 'Chưa chấm'}
+                              </Badge>
+                            </div>
+
+                            <div className="flex flex-wrap items-center gap-x-3 gap-y-0.5 text-ink-secondary">
+                              <span>📅 {formatDate(s.scheduleDate)}</span>
+                              <span>
+                                🕒 {formatTimeShort(s.startTime)} – {formatTimeShort(s.endTime)}
+                              </span>
+                              {s.room && <span>🚪 {s.room}</span>}
+                            </div>
+
+                            {s.note && (
+                              <p className="rounded-xl bg-surface-subtle border border-line/60 px-2.5 py-1.5 text-ink-secondary">
+                                💬 {s.note}
+                              </p>
+                            )}
+
+                            {s.markedByName && (
+                              <p className="text-[11px] text-ink-muted">
+                                Chấm bởi <strong className="text-ink-secondary">{s.markedByName}</strong>
+                                {s.markedAt ? ` lúc ${formatDateTime(s.markedAt)}` : ''}
+                              </p>
+                            )}
+                          </div>
+                        );
+                      })}
+                    </div>
+                  )}
+                </>
+              ) : null}
+            </div>
+
+            <div className="flex justify-end border-t border-line px-5 py-3 bg-surface-subtle">
+              <SecondaryButton
+                type="button"
+                onClick={handleCloseTeacherDetail}
+                className="!px-4 !py-2 !text-xs"
+              >
+                Đóng
+              </SecondaryButton>
+            </div>
+          </div>
+        </div>
       )}
 
       {/* Modal Lịch tháng chấm công nhân sự */}

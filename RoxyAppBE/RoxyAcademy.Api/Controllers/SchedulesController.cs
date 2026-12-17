@@ -48,6 +48,7 @@ public class SchedulesController(RoxyDbContext db) : ControllerBase
         var q = db.Schedules
             .Include(s => s.Class).ThenInclude(c => c.Branch)
             .Include(s => s.Class).ThenInclude(c => c.User) // Main Teacher
+            .Include(s => s.Class).ThenInclude(c => c.AssistantTeacher) // Assistant Teacher
             .Include(s => s.User) // Substitute Teacher
             .AsQueryable();
 
@@ -63,7 +64,7 @@ public class SchedulesController(RoxyDbContext db) : ControllerBase
                 break;
 
             case "Teacher":
-                q = q.Where(s => s.Class.TeacherId == UserId || s.SubstituteTeacherId == UserId);
+                q = q.Where(s => s.Class.TeacherId == UserId || s.Class.AssistantTeacherId == UserId || s.SubstituteTeacherId == UserId);
                 break;
 
             case "Parent":
@@ -97,7 +98,7 @@ public class SchedulesController(RoxyDbContext db) : ControllerBase
 
         if (teacherId.HasValue)
         {
-            q = q.Where(s => s.Class.TeacherId == teacherId.Value || s.SubstituteTeacherId == teacherId.Value);
+            q = q.Where(s => s.Class.TeacherId == teacherId.Value || s.Class.AssistantTeacherId == teacherId.Value || s.SubstituteTeacherId == teacherId.Value);
         }
 
         if (fromDate.HasValue)
@@ -130,7 +131,14 @@ public class SchedulesController(RoxyDbContext db) : ControllerBase
                 s.Status,
                 s.Note,
                 db.Attendances.Any(a => a.ScheduleId == s.Id),
-                s.TeacherAttendance != null ? s.TeacherAttendance.Status : null
+                s.TeacherAttendances.Any()
+                    ? (s.TeacherAttendances.Any(ta => ta.Status == "Present") ? "Present" : "Absent")
+                    : null,
+                s.Class.AssistantTeacherId,
+                s.Class.AssistantTeacher != null ? s.Class.AssistantTeacher.FullName : null,
+                s.TeacherAttendances.Any(),
+                s.TeacherAttendances.Count(ta => ta.Status == "Present"),
+                s.TeacherAttendances.Count(ta => ta.Status != "Present")
             ))
             .ToListAsync();
 
@@ -143,8 +151,9 @@ public class SchedulesController(RoxyDbContext db) : ControllerBase
         var s = await db.Schedules
             .Include(s => s.Class).ThenInclude(c => c.Branch)
             .Include(s => s.Class).ThenInclude(c => c.User)
+            .Include(s => s.Class).ThenInclude(c => c.AssistantTeacher)
             .Include(s => s.User)
-            .Include(s => s.TeacherAttendance)
+            .Include(s => s.TeacherAttendances)
             .FirstOrDefaultAsync(s => s.Id == id);
 
         if (s == null)
@@ -162,7 +171,7 @@ public class SchedulesController(RoxyDbContext db) : ControllerBase
                 break;
 
             case "Teacher":
-                if (s.Class.TeacherId != UserId && s.SubstituteTeacherId != UserId) return Forbid();
+                if (s.Class.TeacherId != UserId && s.Class.AssistantTeacherId != UserId && s.SubstituteTeacherId != UserId) return Forbid();
                 break;
 
             case "Parent":
@@ -186,6 +195,12 @@ public class SchedulesController(RoxyDbContext db) : ControllerBase
         }
 
         var hasAttendance = await db.Attendances.AnyAsync(a => a.ScheduleId == id);
+        var hasTeacherAttendance = s.TeacherAttendances.Count > 0;
+        var teacherPresentCount = s.TeacherAttendances.Count(ta => ta.Status == "Present");
+        var teacherAbsentCount = s.TeacherAttendances.Count(ta => ta.Status != "Present");
+        var teacherAttendanceStatus = hasTeacherAttendance
+            ? (teacherPresentCount > 0 ? "Present" : "Absent")
+            : null;
 
         return Ok(new ScheduleDto(
             s.Id,
@@ -204,7 +219,12 @@ public class SchedulesController(RoxyDbContext db) : ControllerBase
             s.Status,
             s.Note,
             hasAttendance,
-            s.TeacherAttendance?.Status
+            teacherAttendanceStatus,
+            s.Class.AssistantTeacherId,
+            s.Class.AssistantTeacher?.FullName,
+            hasTeacherAttendance,
+            teacherPresentCount,
+            teacherAbsentCount
         ));
     }
 
@@ -285,6 +305,11 @@ public class SchedulesController(RoxyDbContext db) : ControllerBase
         if (await db.Attendances.AnyAsync(a => a.ScheduleId == id))
         {
             return BadRequest(new { message = "Không thể xóa buổi học đã có dữ liệu điểm danh. Vui lòng chuyển trạng thái sang Đã hủy (Cancelled)." });
+        }
+
+        if (await db.TeacherAttendances.AnyAsync(ta => ta.ScheduleId == id))
+        {
+            return BadRequest(new { message = "Không thể xóa buổi học đã có dữ liệu điểm danh giáo viên. Vui lòng chuyển trạng thái sang Đã hủy (Cancelled)." });
         }
 
         if (await db.LessonProgresses.AnyAsync(lp => lp.ScheduleId == id))
