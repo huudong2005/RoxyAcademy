@@ -563,28 +563,6 @@ export default function Schedules() {
     }
   };
 
-  // Nhãn trạng thái điểm danh giáo viên trên thẻ buổi học (chỉ SuperAdmin & BranchManager)
-  const renderTeacherAttendanceBadge = (item) => {
-    if (!isStaffManager) return null;
-    if (item.hasTeacherAttendance) {
-      return (
-        <Badge variant="emerald" className="text-[10px]">
-          Đã điểm danh
-        </Badge>
-      );
-    }
-    if (item.status === 'Cancelled') return null;
-    const studyDateKey = item.studyDate?.split('T')[0] || '';
-    if (studyDateKey && studyDateKey <= todayVnISO) {
-      return (
-        <Badge variant="neutral" className="text-[10px]">
-          Chưa điểm danh
-        </Badge>
-      );
-    }
-    return null;
-  };
-
   // Nhãn điểm danh học sinh (Xem Ngày & Chi tiết)
   const renderStudentAttendanceBadge = (item) => {
     if (item.hasAttendance) {
@@ -755,121 +733,35 @@ export default function Schedules() {
     );
   };
 
-  // Schedule Card Component (Xem Tuần)
-  const renderScheduleCard = (item) => (
-    <div
-      key={item.id}
-      onClick={() => handleOpenDetail(item)}
-      title="Nhấn để xem chi tiết buổi học"
-      className="bg-surface rounded-card p-3 border border-line/80 shadow-card hover:border-teal/40 hover:shadow-card-hover transition-[transform,box-shadow,border-color,background-color] duration-150 ease-out flex flex-col gap-1.5 text-left cursor-pointer"
-    >
-      {/* Hàng 1: Giờ học + Badge trạng thái */}
-      <div className="flex items-center justify-between gap-1 flex-wrap">
-        <span className="text-xs font-semibold text-ink flex items-center gap-1">
-          🕒 {formatTime(item.startTime)} – {formatTime(item.endTime)}
+  // Thẻ buổi học gọn (Xem Tuần) — chỉ hiển thị giờ và tên lớp, bấm mở modal Chi tiết
+  const renderScheduleCard = (item) => {
+    const isCancelled = item.status === 'Cancelled';
+
+    return (
+      <button
+        key={item.id}
+        type="button"
+        onClick={() => handleOpenDetail(item)}
+        title="Nhấn để xem chi tiết buổi học"
+        className={`w-full rounded-xl px-2.5 py-2 border shadow-card hover:border-teal/40 hover:bg-mint-canvas/40 hover:shadow-card-hover active:scale-[0.99] transition-[transform,box-shadow,border-color,background-color] duration-150 ease-out flex flex-col gap-0.5 text-left cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-gold/50 ${
+          isCancelled
+            ? 'opacity-50 bg-surface-subtle/70 border-line/60'
+            : 'bg-surface border-line/80'
+        }`}
+      >
+        <span className="text-[11px] font-semibold text-ink-secondary tabular-nums whitespace-nowrap">
+          {formatTime(item.startTime)} - {formatTime(item.endTime)}
         </span>
-        <div className="flex items-center gap-1 flex-wrap">
-          {renderStatusBadge(item.status)}
-          {renderTeacherAttendanceBadge(item)}
-          {item.note && item.note.includes('CẦN GIÁO VIÊN DẠY THAY') && (
-            <Badge variant="amber" className="text-[10px]">
-              ⚠️ Cần GV dạy thay
-            </Badge>
-          )}
-        </div>
-      </div>
-
-      {/* Hàng 2: Tên lớp */}
-      <h4
-        onClick={(e) => {
-          e.stopPropagation();
-          navigate(`/attendance?scheduleId=${item.id}`);
-        }}
-        title="Nhấn để điểm danh"
-        className="font-semibold text-teal text-sm leading-snug hover:text-gold-active hover:underline cursor-pointer"
-      >
-        {item.className}
-      </h4>
-
-      {/* Hàng 3: Phòng & Cơ sở */}
-      <div className="text-xs text-ink-secondary flex flex-wrap items-center gap-x-2 gap-y-1">
-        <span>🚪 {item.room || 'Chưa xếp phòng'}</span>
-        {item.branchName && (
-          <>
-            <span>•</span>
-            <span className="break-words">🏢 {item.branchName}</span>
-          </>
-        )}
-      </div>
-
-      {/* Hàng 4: Giáo viên chính, Phụ giảng & Giáo viên dạy thay */}
-      <div className="text-xs text-ink-secondary flex flex-col gap-0.5">
-        <span>👩‍🏫 GV: {item.mainTeacherName || 'Chưa phân công'}</span>
-        {item.assistantTeacherName && (
-          <span className="text-[11px] text-ink-muted">
-            Phụ giảng: {item.assistantTeacherName}
-          </span>
-        )}
-      </div>
-
-      {item.substituteTeacherName && (
-        <div className="bg-amber-50 text-amber-800 border border-amber-200 rounded-lg px-2 py-0.5 text-[11px] font-medium flex items-center gap-1">
-          <span>⚠️ Dạy thay: {item.substituteTeacherName}</span>
-        </div>
-      )}
-
-      {/* Ghi chú nếu có (tối đa 2 dòng, nhấn vào thẻ để xem đủ) */}
-      {item.note && (
-        <p className="text-[11px] text-ink-secondary italic bg-surface-subtle rounded-lg px-2 py-1 border border-line/60 line-clamp-2">
-          💬 {item.note}
-        </p>
-      )}
-
-      {/* Hàng 5: Action Buttons (gọn dạng icon có tooltip) */}
-      <div
-        className="mt-1 pt-2 border-t border-line/60 flex items-center justify-end gap-1"
-        onClick={(e) => e.stopPropagation()}
-      >
-        <IconButton
-          variant="neutral"
-          onClick={() => navigate(`/attendance?scheduleId=${item.id}`)}
-          title="Điểm danh buổi học này"
-          className="!h-8 !w-8 !bg-emerald-50 !border-emerald-200 !text-emerald-700 hover:!bg-emerald-100"
+        <span
+          className={`text-xs font-semibold leading-snug break-words line-clamp-2 ${
+            isCancelled ? 'line-through text-ink-secondary' : 'text-teal'
+          }`}
         >
-          <svg className="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2.2}>
-            <path strokeLinecap="round" strokeLinejoin="round" d="M5 13l4 4L19 7" />
-          </svg>
-        </IconButton>
-
-        {canCreateEdit && (
-          <>
-            <IconButton
-              variant="neutral"
-              onClick={() => handleOpenEditModal(item)}
-              title="Chỉnh sửa buổi học"
-              className="!h-8 !w-8"
-            >
-              <svg className="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}>
-                <path strokeLinecap="round" strokeLinejoin="round" d="M16.862 4.487l1.687-1.688a1.875 1.875 0 112.652 2.652L10.582 16.07a4.5 4.5 0 01-1.897 1.13L6 18l.8-2.685a4.5 4.5 0 011.13-1.897l8.932-8.931z" />
-              </svg>
-            </IconButton>
-            {canDelete && (
-              <IconButton
-                variant="danger"
-                onClick={() => handleDeleteSchedule(item.id)}
-                title="Xóa buổi học"
-                className="!h-8 !w-8"
-              >
-                <svg className="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}>
-                  <path strokeLinecap="round" strokeLinejoin="round" d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16" />
-                </svg>
-              </IconButton>
-            )}
-          </>
-        )}
-      </div>
-    </div>
-  );
+          {item.className}
+        </span>
+      </button>
+    );
+  };
 
   const hasActiveFilters = Boolean(
     searchQuery.trim() ||
@@ -1288,7 +1180,7 @@ export default function Schedules() {
                   </div>
 
                   {/* Danh sách thẻ buổi học trong ngày */}
-                  <div className="p-2 space-y-2.5 flex-1 flex flex-col">
+                  <div className="p-1.5 space-y-1.5 flex-1 flex flex-col">
                     {dayList.length === 0 ? (
                       <div className="flex-1 min-h-[140px] rounded-lg border border-dashed border-line bg-surface-subtle/50 flex flex-col items-center justify-center p-2 text-center text-xs text-ink-muted">
                         <span>Trống lịch</span>
@@ -1359,7 +1251,7 @@ export default function Schedules() {
             </div>
 
             {/* Danh sách thẻ buổi học của ngày đang chọn */}
-            <div className="space-y-2.5">
+            <div className="space-y-2">
               {(schedulesByDate[selectedDate] || []).length === 0 ? (
                 <Card className="border-dashed p-8 text-center text-xs text-ink-muted space-y-2">
                   <p>Không có buổi học nào được lên lịch trong ngày này.</p>
@@ -1586,148 +1478,196 @@ export default function Schedules() {
       })()}
 
       {/* MODAL XEM CHI TIẾT BUỔI HỌC */}
-      {detailSchedule && (
-        <div
-          className="fixed inset-0 z-50 flex items-center justify-center p-4"
-          role="dialog"
-          aria-modal="true"
-          aria-labelledby="schedule-detail-title"
-        >
+      {detailSchedule && (() => {
+        const isDetailCancelled = detailSchedule.status === 'Cancelled';
+        const isDetailAttendanceLocked = Boolean(detailSchedule.hasAttendance);
+        const detailDateISO = detailSchedule.studyDate?.split('T')[0] || '';
+
+        return (
           <div
-            className="fixed inset-0 bg-teal-deep/40 backdrop-blur-[2px] modal-backdrop"
-            onClick={handleCloseDetail}
-          />
-          <div className="relative z-10 w-full max-w-md rounded-card-lg bg-surface border border-line/60 p-6 shadow-modal modal-panel space-y-4 max-h-[90vh] overflow-y-auto">
-            <div className="flex items-start justify-between gap-3 border-b border-line/60 pb-3">
-              <div>
-                <h3 id="schedule-detail-title" className="text-base font-bold text-ink">
-                  {detailSchedule.className}
-                </h3>
-                <p className="text-xs text-ink-secondary mt-0.5">
-                  📅 {detailSchedule.studyDate} • 🕒 {formatTime(detailSchedule.startTime)} –{' '}
-                  {formatTime(detailSchedule.endTime)}
-                </p>
-              </div>
-              <IconButton
-                variant="neutral"
-                onClick={handleCloseDetail}
-                title="Đóng"
-                className="!h-8 !w-8 shrink-0"
-              >
-                <svg className="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}>
-                  <path strokeLinecap="round" strokeLinejoin="round" d="M6 18L18 6M6 6l12 12" />
-                </svg>
-              </IconButton>
-            </div>
-
-            <div className="space-y-2.5 text-xs md:text-sm text-ink">
-              <div className="flex items-center justify-between gap-2">
-                <span className="text-ink-secondary">Trạng thái:</span>
-                {renderStatusBadge(detailSchedule.status)}
-              </div>
-              <div className="flex items-center justify-between gap-2">
-                <span className="text-ink-secondary">Điểm danh học sinh:</span>
-                {renderStudentAttendanceBadge(detailSchedule)}
-              </div>
-              <div className="flex items-start justify-between gap-3">
-                <span className="text-ink-secondary shrink-0">Cơ sở:</span>
-                <span className="font-medium text-right break-words">
-                  {detailSchedule.branchName || '—'}
-                </span>
-              </div>
-              <div className="flex items-start justify-between gap-3">
-                <span className="text-ink-secondary shrink-0">Phòng học:</span>
-                <span className="font-medium text-right">
-                  {detailSchedule.room || 'Chưa xếp phòng'}
-                </span>
-              </div>
-              <div className="flex items-start justify-between gap-3">
-                <span className="text-ink-secondary shrink-0">Giáo viên chính:</span>
-                <span className="font-medium text-right">
-                  {detailSchedule.mainTeacherName || 'Chưa phân công'}
-                </span>
-              </div>
-              {detailSchedule.assistantTeacherName && (
-                <div className="flex items-start justify-between gap-3">
-                  <span className="text-ink-secondary shrink-0">Phụ giảng:</span>
-                  <span className="font-medium text-right">
-                    {detailSchedule.assistantTeacherName}
-                  </span>
+            className="fixed inset-0 z-50 flex items-center justify-center p-4"
+            role="dialog"
+            aria-modal="true"
+            aria-labelledby="schedule-detail-title"
+          >
+            <div
+              className="fixed inset-0 bg-teal-deep/40 backdrop-blur-[2px] modal-backdrop"
+              onClick={handleCloseDetail}
+            />
+            <div className="relative z-10 w-full max-w-lg rounded-card-lg bg-surface border border-line/60 p-6 shadow-modal modal-panel space-y-4 max-h-[90vh] overflow-y-auto">
+              <div className="flex items-start justify-between gap-3 border-b border-line/60 pb-3">
+                <div>
+                  <h3 id="schedule-detail-title" className="text-base font-bold text-ink">
+                    {detailSchedule.className}
+                  </h3>
+                  <p className="text-xs text-ink-secondary mt-0.5">
+                    📅 {detailDateISO ? formatFullVietnameseDate(detailDateISO) : detailSchedule.studyDate} • 🕒{' '}
+                    {formatTime(detailSchedule.startTime)} – {formatTime(detailSchedule.endTime)}
+                  </p>
                 </div>
-              )}
-              {detailSchedule.substituteTeacherName && (
-                <div className="flex items-start justify-between gap-3">
-                  <span className="text-ink-secondary shrink-0">Giáo viên dạy thay:</span>
-                  <span className="font-medium text-amber-700 text-right">
-                    {detailSchedule.substituteTeacherName}
-                  </span>
-                </div>
-              )}
-              {isStaffManager && (
-                <div className="flex items-center justify-between gap-2 pt-2 border-t border-line/60">
-                  <span className="text-ink-secondary shrink-0">Điểm danh giáo viên:</span>
-                  <div className="flex items-center gap-1.5 flex-wrap justify-end">
-                    {detailSchedule.hasTeacherAttendance ? (
-                      <>
-                        <Badge variant="emerald">Đã điểm danh</Badge>
-                        {(detailSchedule.teacherPresentCount > 0 ||
-                          detailSchedule.teacherAbsentCount > 0) && (
-                          <span className="text-[11px] text-ink-muted tabular-nums">
-                            ({detailSchedule.teacherPresentCount ?? 0} có mặt
-                            {detailSchedule.teacherAbsentCount > 0
-                              ? `, ${detailSchedule.teacherAbsentCount} vắng`
-                              : ''}
-                            )
-                          </span>
-                        )}
-                      </>
-                    ) : (
-                      <Badge variant="neutral">Chưa điểm danh</Badge>
-                    )}
-                  </div>
-                </div>
-              )}
-              <div className="pt-2 border-t border-line/60">
-                <p className="text-xs font-semibold text-ink-secondary mb-1">Ghi chú buổi học</p>
-                <p className="whitespace-pre-line rounded-xl border border-line bg-surface-subtle p-3 text-xs leading-relaxed text-ink">
-                  {detailSchedule.note || 'Không có ghi chú.'}
-                </p>
-              </div>
-            </div>
-
-            <div className="flex flex-wrap items-center justify-end gap-2 border-t border-line/60 pt-3">
-              <SecondaryButton
-                type="button"
-                onClick={handleCloseDetail}
-              >
-                Đóng
-              </SecondaryButton>
-              {canCreateEdit && (
-                <SecondaryButton
-                  type="button"
-                  onClick={() => {
-                    const target = detailSchedule;
-                    setDetailSchedule(null);
-                    handleOpenEditModal(target);
-                  }}
+                <IconButton
+                  variant="neutral"
+                  onClick={handleCloseDetail}
+                  title="Đóng"
+                  className="!h-8 !w-8 shrink-0"
                 >
-                  Sửa buổi học
-                </SecondaryButton>
-              )}
-              <PrimaryButton
-                type="button"
-                onClick={() => {
-                  const id = detailSchedule.id;
-                  setDetailSchedule(null);
-                  navigate(`/attendance?scheduleId=${id}`);
-                }}
-              >
-                Điểm danh buổi này
-              </PrimaryButton>
+                  <svg className="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}>
+                    <path strokeLinecap="round" strokeLinejoin="round" d="M6 18L18 6M6 6l12 12" />
+                  </svg>
+                </IconButton>
+              </div>
+
+              <div className="space-y-2.5 text-xs md:text-sm text-ink">
+                <div className="flex items-center justify-between gap-2">
+                  <span className="text-ink-secondary">Trạng thái:</span>
+                  {renderStatusBadge(detailSchedule.status)}
+                </div>
+                <div className="flex items-center justify-between gap-2">
+                  <span className="text-ink-secondary">Điểm danh học sinh:</span>
+                  {renderStudentAttendanceBadge(detailSchedule)}
+                </div>
+                <div className="flex items-start justify-between gap-3">
+                  <span className="text-ink-secondary shrink-0">Cơ sở:</span>
+                  <span className="font-medium text-right break-words">
+                    {detailSchedule.branchName || '—'}
+                  </span>
+                </div>
+                <div className="flex items-start justify-between gap-3">
+                  <span className="text-ink-secondary shrink-0">Phòng học:</span>
+                  <span className="font-medium text-right">
+                    {detailSchedule.room || 'Chưa xếp phòng'}
+                  </span>
+                </div>
+                <div className="flex items-start justify-between gap-3">
+                  <span className="text-ink-secondary shrink-0">Giáo viên chính:</span>
+                  <span className="font-medium text-right">
+                    {detailSchedule.mainTeacherName || 'Chưa phân công'}
+                  </span>
+                </div>
+                {detailSchedule.assistantTeacherName && (
+                  <div className="flex items-start justify-between gap-3">
+                    <span className="text-ink-secondary shrink-0">Phụ giảng:</span>
+                    <span className="font-medium text-right">
+                      {detailSchedule.assistantTeacherName}
+                    </span>
+                  </div>
+                )}
+                {detailSchedule.substituteTeacherName && (
+                  <div className="flex items-start justify-between gap-3">
+                    <span className="text-ink-secondary shrink-0">Giáo viên dạy thay:</span>
+                    <span className="font-medium text-amber-700 text-right">
+                      {detailSchedule.substituteTeacherName}
+                    </span>
+                  </div>
+                )}
+                {isStaffManager && (
+                  <div className="flex items-center justify-between gap-2 pt-2 border-t border-line/60">
+                    <span className="text-ink-secondary shrink-0">Điểm danh giáo viên:</span>
+                    <div className="flex items-center gap-1.5 flex-wrap justify-end">
+                      {detailSchedule.hasTeacherAttendance ? (
+                        <>
+                          <Badge variant="emerald">Đã điểm danh</Badge>
+                          {(detailSchedule.teacherPresentCount > 0 ||
+                            detailSchedule.teacherAbsentCount > 0) && (
+                            <span className="text-[11px] text-ink-muted tabular-nums">
+                              ({detailSchedule.teacherPresentCount ?? 0} có mặt
+                              {detailSchedule.teacherAbsentCount > 0
+                                ? `, ${detailSchedule.teacherAbsentCount} vắng`
+                                : ''}
+                              )
+                            </span>
+                          )}
+                        </>
+                      ) : (
+                        <Badge variant="neutral">Chưa điểm danh</Badge>
+                      )}
+                    </div>
+                  </div>
+                )}
+                <div className="pt-2 border-t border-line/60">
+                  <p className="text-xs font-semibold text-ink-secondary mb-1">Ghi chú buổi học</p>
+                  <p className="whitespace-pre-line rounded-xl border border-line bg-surface-subtle p-3 text-xs leading-relaxed text-ink">
+                    {detailSchedule.note || 'Không có ghi chú.'}
+                  </p>
+                </div>
+              </div>
+
+              <div className="flex flex-wrap items-center justify-between gap-2 border-t border-line/60 pt-3">
+                <div className="flex flex-wrap items-center gap-2">
+                  {canCreateEdit && !isDetailCancelled && (
+                    <button
+                      type="button"
+                      disabled={isDetailAttendanceLocked}
+                      onClick={() => {
+                        const target = detailSchedule;
+                        setDetailSchedule(null);
+                        handleCancelSchedule(target);
+                      }}
+                      title={
+                        isDetailAttendanceLocked
+                          ? 'Buổi học đã có điểm danh, không thể hủy'
+                          : 'Hủy buổi học'
+                      }
+                      className="inline-flex items-center justify-center rounded-full border border-amber-200 bg-amber-50 px-3.5 py-2 text-xs font-semibold text-amber-800 hover:bg-amber-100 active:scale-[0.98] transition-[transform,background-color,border-color] duration-150 ease-out focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-gold/50 disabled:opacity-50 disabled:pointer-events-none cursor-pointer"
+                    >
+                      Hủy buổi
+                    </button>
+                  )}
+                  {canDelete && (
+                    <button
+                      type="button"
+                      onClick={() => {
+                        const id = detailSchedule.id;
+                        setDetailSchedule(null);
+                        handleDeleteSchedule(id);
+                      }}
+                      className="inline-flex items-center justify-center rounded-full border border-rose-200 bg-rose-50 px-3.5 py-2 text-xs font-semibold text-rose-700 hover:bg-rose-100 active:scale-[0.98] transition-[transform,background-color,border-color] duration-150 ease-out focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-gold/50 cursor-pointer"
+                    >
+                      Xóa buổi
+                    </button>
+                  )}
+                </div>
+
+                <div className="flex flex-wrap items-center justify-end gap-2 ml-auto">
+                  {!canCreateEdit && (
+                    <SecondaryButton
+                      type="button"
+                      onClick={handleCloseDetail}
+                      className="!px-4 !py-2 !text-xs"
+                    >
+                      Đóng
+                    </SecondaryButton>
+                  )}
+                  {canCreateEdit && (
+                    <SecondaryButton
+                      type="button"
+                      onClick={() => {
+                        const target = detailSchedule;
+                        setDetailSchedule(null);
+                        handleOpenEditModal(target);
+                      }}
+                      className="!px-4 !py-2 !text-xs"
+                    >
+                      Sửa buổi học
+                    </SecondaryButton>
+                  )}
+                  <PrimaryButton
+                    type="button"
+                    onClick={() => {
+                      const id = detailSchedule.id;
+                      setDetailSchedule(null);
+                      navigate(`/attendance?scheduleId=${id}`);
+                    }}
+                    className="!px-4 !py-2 !text-xs"
+                  >
+                    Điểm danh học sinh
+                  </PrimaryButton>
+                </div>
+              </div>
             </div>
           </div>
-        </div>
-      )}
+        );
+      })()}
 
       <ConfirmModal
         open={Boolean(confirmModal)}
