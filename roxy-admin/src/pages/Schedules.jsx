@@ -26,14 +26,11 @@ export default function Schedules() {
   const canCreateEdit = canDelete;
   const isStaffManager = isSuperAdmin || isBranchManager;
 
-  // Xử lý tuần (Thứ Hai -> Chủ Nhật)
-  const getMonday = (d) => {
-    const date = new Date(d);
-    const day = date.getDay();
-    const diff = date.getDate() - day + (day === 0 ? -6 : 1);
-    const monday = new Date(date.setDate(diff));
-    monday.setHours(0, 0, 0, 0);
-    return monday;
+  // Xử lý ngày / tuần (Thứ Hai -> Chủ Nhật), dùng múi giờ VN làm chuẩn cho "Hôm nay"
+  const parseISODate = (isoStr) => {
+    if (!isoStr) return new Date();
+    const [y, m, d] = isoStr.split('-').map(Number);
+    return new Date(y, (m || 1) - 1, d || 1);
   };
 
   const formatDateISO = (d) => {
@@ -43,11 +40,29 @@ export default function Schedules() {
     return `${year}-${month}-${day}`;
   };
 
-  const todayISO = useMemo(() => formatDateISO(new Date()), []);
+  const addDaysISO = (isoStr, deltaDays) => {
+    const d = parseISODate(isoStr);
+    d.setDate(d.getDate() + deltaDays);
+    return formatDateISO(d);
+  };
 
-  const [currentMonday, setCurrentMonday] = useState(() => getMonday(new Date()));
+  const getMonday = (d) => {
+    const date = new Date(d);
+    const day = date.getDay();
+    const diff = date.getDate() - day + (day === 0 ? -6 : 1);
+    const monday = new Date(date.setDate(diff));
+    monday.setHours(0, 0, 0, 0);
+    return monday;
+  };
 
-  // 7 ngày trong tuần
+  const todayVnISO = useMemo(() => getLocalTodayISO(), []);
+
+  // Chế độ xem: mặc định xem theo Ngày hôm nay
+  const [viewMode, setViewMode] = useState('day');
+  const [selectedDate, setSelectedDate] = useState(() => todayVnISO);
+  const [currentMonday, setCurrentMonday] = useState(() => getMonday(parseISODate(todayVnISO)));
+
+  // 7 ngày trong tuần (dùng cho chế độ Xem Tuần)
   const weekDays = useMemo(() => {
     const days = [];
     for (let i = 0; i < 7; i++) {
@@ -58,13 +73,14 @@ export default function Schedules() {
     return days;
   }, [currentMonday]);
 
-  const fromDate = useMemo(() => formatDateISO(weekDays[0]), [weekDays]);
-  const toDate = useMemo(() => formatDateISO(weekDays[6]), [weekDays]);
+  const weekFromDate = useMemo(() => formatDateISO(weekDays[0]), [weekDays]);
+  const weekToDate = useMemo(() => formatDateISO(weekDays[6]), [weekDays]);
 
-  // Ngày được chọn trên mobile (mặc định hôm nay nếu trong tuần, ngược lại là Thứ Hai)
-  const [selectedMobileDate, setSelectedMobileDate] = useState(() => todayISO);
+  // Tham số ngày gọi API: xem Ngày chỉ gọi đúng 1 ngày (fromDate = toDate = selectedDate)
+  const apiFromDate = viewMode === 'day' ? selectedDate : weekFromDate;
+  const apiToDate = viewMode === 'day' ? selectedDate : weekToDate;
 
-  // Bộ lọc
+  // Bộ lọc & tìm nhanh
   const [branchFilter, setBranchFilter] = useState(() => {
     if (isBranchManager && currentUser.branchId) {
       return String(currentUser.branchId);
@@ -73,6 +89,7 @@ export default function Schedules() {
   });
   const [classFilter, setClassFilter] = useState('');
   const [teacherFilter, setTeacherFilter] = useState('');
+  const [searchQuery, setSearchQuery] = useState('');
 
   // Dữ liệu danh mục
   const [branches, setBranches] = useState([]);
@@ -93,7 +110,7 @@ export default function Schedules() {
 
   const [formData, setFormData] = useState({
     classId: '',
-    studyDate: todayISO,
+    studyDate: todayVnISO,
     startTime: '08:00',
     endTime: '09:30',
     room: '',
@@ -140,8 +157,8 @@ export default function Schedules() {
       setError('');
       try {
         const params = {
-          fromDate,
-          toDate,
+          fromDate: apiFromDate,
+          toDate: apiToDate,
         };
         if (branchFilter) params.branchId = branchFilter;
         if (classFilter) params.classId = classFilter;
@@ -172,15 +189,32 @@ export default function Schedules() {
     return () => {
       ignore = true;
     };
-  }, [fromDate, toDate, branchFilter, classFilter, teacherFilter, reloadKey]);
+  }, [apiFromDate, apiToDate, branchFilter, classFilter, teacherFilter, reloadKey]);
 
-  // Gom lịch học theo ngày: { "YYYY-MM-DD": [s1, s2] }
+  // Lọc nhanh phía client theo tên lớp, giáo viên, phòng, chi nhánh
+  const filteredSchedules = useMemo(() => {
+    const q = searchQuery.trim().toLowerCase();
+    if (!q) return schedules;
+    return schedules.filter((item) => {
+      const fields = [
+        item.className,
+        item.mainTeacherName,
+        item.assistantTeacherName,
+        item.substituteTeacherName,
+        item.room,
+        item.branchName,
+      ];
+      return fields.some((f) => f && String(f).toLowerCase().includes(q));
+    });
+  }, [schedules, searchQuery]);
+
+  // Gom lịch học theo ngày (dùng cho Xem Tuần): { "YYYY-MM-DD": [s1, s2] }
   const schedulesByDate = useMemo(() => {
     const map = {};
     weekDays.forEach((d) => {
       map[formatDateISO(d)] = [];
     });
-    schedules.forEach((item) => {
+    filteredSchedules.forEach((item) => {
       const dateKey = item.studyDate?.split('T')[0];
       if (map[dateKey]) {
         map[dateKey].push(item);
@@ -194,23 +228,111 @@ export default function Schedules() {
       map[k].sort((a, b) => (a.startTime || '').localeCompare(b.startTime || ''));
     });
     return map;
-  }, [weekDays, schedules]);
+  }, [weekDays, filteredSchedules]);
 
-  // Điều hướng tuần
+  // Format giờ từ "08:30:00" -> "08:30"
+  const formatTime = (timeStr) => {
+    if (!timeStr) return '';
+    return timeStr.slice(0, 5);
+  };
+
+  // Danh sách buổi học của ngày đang chọn (Xem Ngày)
+  const daySchedules = useMemo(() => {
+    return filteredSchedules
+      .filter((item) => (item.studyDate?.split('T')[0] || '') === selectedDate)
+      .sort((a, b) => {
+        const startCmp = (a.startTime || '').localeCompare(b.startTime || '');
+        if (startCmp !== 0) return startCmp;
+        const endCmp = (a.endTime || '').localeCompare(b.endTime || '');
+        if (endCmp !== 0) return endCmp;
+        return (a.className || '').localeCompare(b.className || '', 'vi');
+      });
+  }, [filteredSchedules, selectedDate]);
+
+  // Thống kê đầu danh sách cho Xem Ngày
+  const dayStats = useMemo(() => {
+    const total = daySchedules.length;
+    const cancelled = daySchedules.filter((s) => s.status === 'Cancelled').length;
+    const unmarkedAttendance = daySchedules.filter(
+      (s) => s.status !== 'Cancelled' && !s.hasAttendance
+    ).length;
+    return { total, cancelled, unmarkedAttendance };
+  }, [daySchedules]);
+
+  // Nhóm theo Chi nhánh -> Khung giờ (Xem Ngày)
+  const groupedDaySchedules = useMemo(() => {
+    const branchMap = new Map();
+    daySchedules.forEach((item) => {
+      const branchKey = item.branchName || 'Chưa gắn chi nhánh';
+      if (!branchMap.has(branchKey)) {
+        branchMap.set(branchKey, {
+          branchName: branchKey,
+          totalCount: 0,
+          slotsMap: new Map(),
+        });
+      }
+      const branchGroup = branchMap.get(branchKey);
+      branchGroup.totalCount += 1;
+
+      const start = formatTime(item.startTime) || '--:--';
+      const end = formatTime(item.endTime) || '--:--';
+      const slotKey = `${start} - ${end}`;
+      if (!branchGroup.slotsMap.has(slotKey)) {
+        branchGroup.slotsMap.set(slotKey, {
+          slotLabel: slotKey,
+          sortKey: `${item.startTime || ''}|${item.endTime || ''}`,
+          items: [],
+        });
+      }
+      branchGroup.slotsMap.get(slotKey).items.push(item);
+    });
+
+    return Array.from(branchMap.values())
+      .sort((a, b) => a.branchName.localeCompare(b.branchName, 'vi'))
+      .map((branchGroup) => ({
+        branchName: branchGroup.branchName,
+        totalCount: branchGroup.totalCount,
+        slots: Array.from(branchGroup.slotsMap.values()).sort((a, b) =>
+          a.sortKey.localeCompare(b.sortKey)
+        ),
+      }));
+  }, [daySchedules]);
+
+  // Chuyển chế độ xem Ngày / Tuần (giữ nguyên bộ lọc & ngày đang chọn)
+  const handleSwitchViewMode = (mode) => {
+    if (mode === viewMode) return;
+    if (mode === 'week') {
+      setCurrentMonday(getMonday(parseISODate(selectedDate)));
+    }
+    setViewMode(mode);
+  };
+
+  // Điều hướng ngày (Xem Ngày)
+  const handlePrevDay = () => {
+    setSelectedDate((prev) => addDaysISO(prev, -1));
+  };
+  const handleNextDay = () => {
+    setSelectedDate((prev) => addDaysISO(prev, 1));
+  };
+  const handleTodayDay = () => {
+    setSelectedDate(todayVnISO);
+  };
+
+  // Điều hướng tuần (Xem Tuần)
   const handlePrevWeek = () => {
     const newMonday = new Date(currentMonday.getTime() - 7 * 24 * 60 * 60 * 1000);
     setCurrentMonday(newMonday);
-    setSelectedMobileDate(formatDateISO(newMonday));
+    setSelectedDate(formatDateISO(newMonday));
   };
   const handleNextWeek = () => {
     const newMonday = new Date(currentMonday.getTime() + 7 * 24 * 60 * 60 * 1000);
     setCurrentMonday(newMonday);
-    setSelectedMobileDate(formatDateISO(newMonday));
+    setSelectedDate(formatDateISO(newMonday));
   };
   const handleTodayWeek = () => {
-    const newMonday = getMonday(new Date());
+    const newMonday = getMonday(parseISODate(todayVnISO));
     setCurrentMonday(newMonday);
-    setSelectedMobileDate(todayISO);
+    setSelectedDate(todayVnISO);
   };
 
   // Định dạng ngày hiển thị tiếng Việt
@@ -218,6 +340,23 @@ export default function Schedules() {
     const day = d.getDate();
     const month = d.getMonth() + 1;
     return `${day}/${month}`;
+  };
+
+  const formatFullVietnameseDate = (isoStr) => {
+    const d = parseISODate(isoStr);
+    const dayNames = [
+      'Chủ Nhật',
+      'Thứ Hai',
+      'Thứ Ba',
+      'Thứ Tư',
+      'Thứ Năm',
+      'Thứ Sáu',
+      'Thứ Bảy',
+    ];
+    const dd = String(d.getDate()).padStart(2, '0');
+    const mm = String(d.getMonth() + 1).padStart(2, '0');
+    const yyyy = d.getFullYear();
+    return `${dayNames[d.getDay()]}, ${dd}/${mm}/${yyyy}`;
   };
 
   const getDayOfWeekName = (index) => {
@@ -238,19 +377,13 @@ export default function Schedules() {
     return names[index];
   };
 
-  // Format giờ từ "08:30:00" -> "08:30"
-  const formatTime = (timeStr) => {
-    if (!timeStr) return '';
-    return timeStr.slice(0, 5);
-  };
-
   // Mở modal Sửa
   const handleOpenEditModal = (schedule) => {
     setEditingSchedule(schedule);
     setModalError('');
     setFormData({
       classId: schedule.classId || '',
-      studyDate: schedule.studyDate ? schedule.studyDate.split('T')[0] : todayISO,
+      studyDate: schedule.studyDate ? schedule.studyDate.split('T')[0] : todayVnISO,
       startTime: schedule.startTime ? schedule.startTime.slice(0, 5) : '08:00',
       endTime: schedule.endTime ? schedule.endTime.slice(0, 5) : '09:30',
       room: schedule.room || '',
@@ -263,7 +396,6 @@ export default function Schedules() {
 
   const [confirmModal, setConfirmModal] = useState(null);
   const [detailSchedule, setDetailSchedule] = useState(null);
-  const todayVnISO = useMemo(() => getLocalTodayISO(), []);
 
   const handleOpenDetail = (schedule) => {
     setDetailSchedule(schedule);
@@ -271,6 +403,50 @@ export default function Schedules() {
 
   const handleCloseDetail = () => {
     setDetailSchedule(null);
+  };
+
+  // Hủy buổi học (chuyển status -> Cancelled, giữ nguyên các trường khác)
+  const handleCancelSchedule = (item) => {
+    if (!item || item.status === 'Cancelled' || item.hasAttendance) return;
+    setConfirmModal({
+      mode: 'confirm',
+      title: 'Xác nhận hủy buổi học',
+      message: `Bạn có chắc chắn muốn hủy buổi học lớp "${item.className}" (${formatTime(item.startTime)} – ${formatTime(item.endTime)}) không?`,
+      onConfirm: async () => {
+        try {
+          const normStart =
+            item.startTime && item.startTime.length === 5
+              ? `${item.startTime}:00`
+              : item.startTime || '08:00:00';
+          const normEnd =
+            item.endTime && item.endTime.length === 5
+              ? `${item.endTime}:00`
+              : item.endTime || '09:30:00';
+
+          await axiosClient.put(`/Schedules/${item.id}`, {
+            studyDate: item.studyDate ? item.studyDate.split('T')[0] : selectedDate,
+            startTime: normStart,
+            endTime: normEnd,
+            room: item.room || null,
+            substituteTeacherId: item.substituteTeacherId || null,
+            status: 'Cancelled',
+            note: item.note || null,
+          });
+          setReloadKey((k) => k + 1);
+        } catch (err) {
+          console.error('Lỗi khi hủy buổi học:', err);
+          const msg =
+            err.response?.data?.message ||
+            err.response?.data ||
+            'Không thể hủy buổi học. Vui lòng kiểm tra lại.';
+          setConfirmModal({
+            mode: 'alert',
+            title: 'Không thể hủy buổi học',
+            message: typeof msg === 'string' ? msg : JSON.stringify(msg),
+          });
+        }
+      },
+    });
   };
 
   // Xóa buổi học
@@ -409,7 +585,177 @@ export default function Schedules() {
     return null;
   };
 
-  // Schedule Card Component
+  // Nhãn điểm danh học sinh (Xem Ngày & Chi tiết)
+  const renderStudentAttendanceBadge = (item) => {
+    if (item.hasAttendance) {
+      return (
+        <Badge variant="emerald" className="text-[10px]">
+          Đã điểm danh HS
+        </Badge>
+      );
+    }
+    return (
+      <Badge variant={item.status === 'Cancelled' ? 'neutral' : 'amber'} className="text-[10px]">
+        Chưa điểm danh HS
+      </Badge>
+    );
+  };
+
+  // Dòng gọn một buổi học (Xem Ngày) — 1 dòng trên desktop, khối gọn trên mobile
+  const renderDayScheduleRow = (item) => {
+    const isCancelled = item.status === 'Cancelled';
+    const isAttendanceLocked = Boolean(item.hasAttendance);
+
+    return (
+      <div
+        key={item.id}
+        onClick={() => handleOpenDetail(item)}
+        title="Nhấn để xem chi tiết buổi học"
+        className={`px-3.5 sm:px-4 py-2.5 transition-colors duration-150 ease-out hover:bg-mint-canvas/40 cursor-pointer flex flex-col lg:flex-row lg:items-center gap-2 lg:gap-3 ${
+          isCancelled ? 'opacity-60 bg-surface-subtle/50' : ''
+        }`}
+      >
+        {/* Hàng trên trên mobile / Cột 1 trên desktop: Giờ học + Badges trên mobile */}
+        <div className="flex items-center justify-between gap-2 lg:w-[96px] lg:shrink-0">
+          <span className="text-xs font-semibold text-ink tabular-nums whitespace-nowrap">
+            {formatTime(item.startTime)} – {formatTime(item.endTime)}
+          </span>
+          <div className="flex items-center gap-1 flex-wrap justify-end lg:hidden">
+            {renderStatusBadge(item.status)}
+            {renderStudentAttendanceBadge(item)}
+          </div>
+        </div>
+
+        {/* Cột 2: Tên lớp (bấm mở điểm danh HS) */}
+        <div className="min-w-0 lg:w-[21%] lg:shrink-0">
+          <button
+            type="button"
+            onClick={(e) => {
+              e.stopPropagation();
+              navigate(`/attendance?scheduleId=${item.id}`);
+            }}
+            title="Nhấn để điểm danh học sinh"
+            className="text-left font-semibold text-sm text-teal hover:text-gold-active hover:underline cursor-pointer break-words lg:truncate lg:block lg:max-w-full"
+          >
+            {item.className}
+          </button>
+        </div>
+
+        {/* Cột 3: Phòng học */}
+        <div className="text-xs text-ink-secondary lg:w-[115px] lg:shrink-0 lg:truncate">
+          <span className="text-ink-muted">🚪</span> {item.room || 'Chưa xếp phòng'}
+        </div>
+
+        {/* Cột 4: Giáo viên chính, Phụ giảng, Dạy thay */}
+        <div className="flex-1 min-w-0 text-xs text-ink-secondary flex flex-wrap items-center gap-x-2 gap-y-1">
+          <span className="break-words">
+            <span className="text-ink-muted">GV:</span>{' '}
+            <span className="font-medium text-ink">{item.mainTeacherName || 'Chưa phân công'}</span>
+          </span>
+          {item.assistantTeacherName && (
+            <span className="text-[11px] text-ink-muted break-words">
+              • Phụ giảng: {item.assistantTeacherName}
+            </span>
+          )}
+          {item.substituteTeacherName && (
+            <span className="inline-flex items-center gap-1 rounded-md bg-amber-50 border border-amber-200 px-1.5 py-0.5 text-[11px] font-medium text-amber-800">
+              Dạy thay: {item.substituteTeacherName}
+            </span>
+          )}
+          {!item.substituteTeacherName &&
+            item.note &&
+            item.note.includes('CẦN GIÁO VIÊN DẠY THAY') && (
+              <Badge variant="amber" className="text-[10px]">
+                ⚠️ Cần GV dạy thay
+              </Badge>
+            )}
+        </div>
+
+        {/* Cột 5 (Desktop): Trạng thái buổi + Nhãn điểm danh HS */}
+        <div className="hidden lg:flex items-center gap-1.5 shrink-0">
+          {renderStatusBadge(item.status)}
+          {renderStudentAttendanceBadge(item)}
+        </div>
+
+        {/* Cột 6: Đủ thao tác (Điểm danh HS, Xem chi tiết, Sửa, Hủy buổi, Xóa buổi) */}
+        <div
+          className="flex items-center justify-end gap-1 shrink-0 pt-2 border-t border-line/50 lg:pt-0 lg:border-t-0"
+          onClick={(e) => e.stopPropagation()}
+        >
+          <IconButton
+            variant="neutral"
+            onClick={() => navigate(`/attendance?scheduleId=${item.id}`)}
+            title="Điểm danh học sinh"
+            className="!h-8 !w-8 !bg-emerald-50 !border-emerald-200 !text-emerald-700 hover:!bg-emerald-100"
+          >
+            <svg className="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2.2}>
+              <path strokeLinecap="round" strokeLinejoin="round" d="M5 13l4 4L19 7" />
+            </svg>
+          </IconButton>
+
+          <IconButton
+            variant="neutral"
+            onClick={() => handleOpenDetail(item)}
+            title="Xem chi tiết buổi học"
+            className="!h-8 !w-8"
+          >
+            <svg className="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}>
+              <path strokeLinecap="round" strokeLinejoin="round" d="M2.036 12.322a1.012 1.012 0 010-.639C3.423 7.51 7.36 4.5 12 4.5c4.638 0 8.573 3.007 9.963 7.178.07.207.07.431 0 .639C20.577 16.49 16.64 19.5 12 19.5c-4.638 0-8.573-3.007-9.963-7.178z" />
+              <path strokeLinecap="round" strokeLinejoin="round" d="M15 12a3 3 0 11-6 0 3 3 0 016 0z" />
+            </svg>
+          </IconButton>
+
+          {canCreateEdit && (
+            <>
+              <IconButton
+                variant="neutral"
+                onClick={() => handleOpenEditModal(item)}
+                title="Sửa buổi học"
+                className="!h-8 !w-8"
+              >
+                <svg className="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}>
+                  <path strokeLinecap="round" strokeLinejoin="round" d="M16.862 4.487l1.687-1.688a1.875 1.875 0 112.652 2.652L10.582 16.07a4.5 4.5 0 01-1.897 1.13L6 18l.8-2.685a4.5 4.5 0 011.13-1.897l8.932-8.931z" />
+                </svg>
+              </IconButton>
+
+              {!isCancelled && (
+                <IconButton
+                  variant="neutral"
+                  disabled={isAttendanceLocked}
+                  onClick={() => handleCancelSchedule(item)}
+                  title={
+                    isAttendanceLocked
+                      ? 'Buổi học đã có điểm danh, không thể hủy'
+                      : 'Hủy buổi học'
+                  }
+                  className="!h-8 !w-8 !bg-amber-50 !border-amber-200 !text-amber-700 hover:!bg-amber-100"
+                >
+                  <svg className="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}>
+                    <path strokeLinecap="round" strokeLinejoin="round" d="M18.364 18.364A9 9 0 005.636 5.636m12.728 12.728A9 9 0 015.636 5.636m12.728 12.728L5.636 5.636" />
+                  </svg>
+                </IconButton>
+              )}
+
+              {canDelete && (
+                <IconButton
+                  variant="danger"
+                  onClick={() => handleDeleteSchedule(item.id)}
+                  title="Xóa buổi học"
+                  className="!h-8 !w-8"
+                >
+                  <svg className="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}>
+                    <path strokeLinecap="round" strokeLinejoin="round" d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16" />
+                  </svg>
+                </IconButton>
+              )}
+            </>
+          )}
+        </div>
+      </div>
+    );
+  };
+
+  // Schedule Card Component (Xem Tuần)
   const renderScheduleCard = (item) => (
     <div
       key={item.id}
@@ -525,57 +871,148 @@ export default function Schedules() {
     </div>
   );
 
+  const hasActiveFilters = Boolean(
+    searchQuery.trim() ||
+      classFilter ||
+      teacherFilter ||
+      (isSuperAdmin && branchFilter)
+  );
+
   return (
     <div className="space-y-4 max-w-full">
-      {/* HEADER TRANG & THANH ĐIỀU HƯỚNG TUẦN */}
+      {/* HEADER TRANG & CHUYỂN CHẾ ĐỘ NGÀY / TUẦN */}
       <PageHeader
         eyebrow="Thời khóa biểu"
         title="Lịch học"
-        description="Quản lý lịch giảng dạy theo tuần, theo chi nhánh và phân công giáo viên"
+        description="Quản lý lịch giảng dạy theo ngày hoặc tuần, theo chi nhánh và phân công giáo viên"
+        actions={
+          <div
+            role="tablist"
+            aria-label="Chế độ xem lịch học"
+            className="inline-flex items-center rounded-full border border-line bg-surface-subtle p-1 shadow-xs"
+          >
+            <button
+              type="button"
+              role="tab"
+              aria-selected={viewMode === 'day'}
+              onClick={() => handleSwitchViewMode('day')}
+              className={`px-4 py-1.5 rounded-full text-xs font-semibold transition-[background-color,color,box-shadow] duration-150 ease-out cursor-pointer ${
+                viewMode === 'day'
+                  ? 'bg-teal text-gold shadow-xs'
+                  : 'text-ink-secondary hover:text-teal'
+              }`}
+            >
+              Ngày
+            </button>
+            <button
+              type="button"
+              role="tab"
+              aria-selected={viewMode === 'week'}
+              onClick={() => handleSwitchViewMode('week')}
+              className={`px-4 py-1.5 rounded-full text-xs font-semibold transition-[background-color,color,box-shadow] duration-150 ease-out cursor-pointer ${
+                viewMode === 'week'
+                  ? 'bg-teal text-gold shadow-xs'
+                  : 'text-ink-secondary hover:text-teal'
+              }`}
+            >
+              Tuần
+            </button>
+          </div>
+        }
       />
 
-      {/* THANH CÔNG CỤ: CHUYỂN TUẦN + BỘ LỌC */}
+      {/* THANH CÔNG CỤ: ĐIỀU HƯỚNG NGÀY/TUẦN + BỘ LỌC + TÌM NHANH */}
       <Card className="p-4 space-y-3">
-        {/* Hàng 1: Điều hướng tuần */}
-        <div className="flex flex-wrap items-center justify-between gap-2">
-          <div className="flex items-center gap-1.5">
-            <button
-              type="button"
-              onClick={handlePrevWeek}
-              className="px-3 py-1.5 rounded-full border border-line bg-surface hover:bg-mint-canvas text-teal text-xs font-medium active:scale-95 transition-[transform,background-color,border-color,color,box-shadow] duration-150 ease-out cursor-pointer"
-              title="Tuần trước"
-            >
-              ← Tuần trước
-            </button>
-            <button
-              type="button"
-              onClick={handleTodayWeek}
-              className="px-3.5 py-1.5 rounded-full bg-gold-soft border border-gold/40 text-teal hover:bg-gold-soft/80 text-xs font-semibold active:scale-95 transition-[transform,background-color,border-color,color,box-shadow] duration-150 ease-out cursor-pointer"
-              title="Về tuần hôm nay"
-            >
-              Hôm nay
-            </button>
-            <button
-              type="button"
-              onClick={handleNextWeek}
-              className="px-3 py-1.5 rounded-full border border-line bg-surface hover:bg-mint-canvas text-teal text-xs font-medium active:scale-95 transition-[transform,background-color,border-color,color,box-shadow] duration-150 ease-out cursor-pointer"
-              title="Tuần sau"
-            >
-              Tuần sau →
-            </button>
-          </div>
+        {/* Hàng 1: Điều hướng Ngày hoặc Tuần */}
+        {viewMode === 'day' ? (
+          <div className="flex flex-wrap items-center justify-between gap-2.5">
+            <div className="flex flex-wrap items-center gap-1.5">
+              <button
+                type="button"
+                onClick={handlePrevDay}
+                className="px-3 py-1.5 rounded-full border border-line bg-surface hover:bg-mint-canvas text-teal text-xs font-medium active:scale-95 transition-[transform,background-color,border-color,color,box-shadow] duration-150 ease-out cursor-pointer"
+                title="Ngày trước"
+              >
+                ← Ngày trước
+              </button>
+              <button
+                type="button"
+                onClick={handleTodayDay}
+                className="px-3.5 py-1.5 rounded-full bg-gold-soft border border-gold/40 text-teal hover:bg-gold-soft/80 text-xs font-semibold active:scale-95 transition-[transform,background-color,border-color,color,box-shadow] duration-150 ease-out cursor-pointer"
+                title="Về ngày hôm nay"
+              >
+                Hôm nay
+              </button>
+              <button
+                type="button"
+                onClick={handleNextDay}
+                className="px-3 py-1.5 rounded-full border border-line bg-surface hover:bg-mint-canvas text-teal text-xs font-medium active:scale-95 transition-[transform,background-color,border-color,color,box-shadow] duration-150 ease-out cursor-pointer"
+                title="Ngày sau"
+              >
+                Ngày sau →
+              </button>
+              <input
+                type="date"
+                aria-label="Chọn ngày xem lịch học"
+                value={selectedDate}
+                onChange={(e) => {
+                  if (e.target.value) setSelectedDate(e.target.value);
+                }}
+                className="h-8 rounded-full border border-line bg-surface px-3 text-xs font-medium text-ink transition-[border-color,box-shadow] duration-150 focus:border-gold focus:ring-2 focus:ring-gold/25 focus:outline-none cursor-pointer"
+              />
+            </div>
 
-          <div className="text-xs md:text-sm font-semibold text-teal flex items-center gap-1.5">
-            <span>📅</span>
-            <span>
-              Tuần: {formatHeaderDate(weekDays[0])} – {formatHeaderDate(weekDays[6])} /{' '}
-              {weekDays[6].getFullYear()}
-            </span>
+            <div className="text-xs md:text-sm font-semibold text-teal flex items-center gap-1.5 flex-wrap">
+              <span>📅</span>
+              <span>{formatFullVietnameseDate(selectedDate)}</span>
+              {selectedDate === todayVnISO && (
+                <Badge variant="gold" className="text-[10px]">
+                  Hôm nay
+                </Badge>
+              )}
+            </div>
           </div>
-        </div>
+        ) : (
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <div className="flex items-center gap-1.5">
+              <button
+                type="button"
+                onClick={handlePrevWeek}
+                className="px-3 py-1.5 rounded-full border border-line bg-surface hover:bg-mint-canvas text-teal text-xs font-medium active:scale-95 transition-[transform,background-color,border-color,color,box-shadow] duration-150 ease-out cursor-pointer"
+                title="Tuần trước"
+              >
+                ← Tuần trước
+              </button>
+              <button
+                type="button"
+                onClick={handleTodayWeek}
+                className="px-3.5 py-1.5 rounded-full bg-gold-soft border border-gold/40 text-teal hover:bg-gold-soft/80 text-xs font-semibold active:scale-95 transition-[transform,background-color,border-color,color,box-shadow] duration-150 ease-out cursor-pointer"
+                title="Về tuần hôm nay"
+              >
+                Hôm nay
+              </button>
+              <button
+                type="button"
+                onClick={handleNextWeek}
+                className="px-3 py-1.5 rounded-full border border-line bg-surface hover:bg-mint-canvas text-teal text-xs font-medium active:scale-95 transition-[transform,background-color,border-color,color,box-shadow] duration-150 ease-out cursor-pointer"
+                title="Tuần sau"
+              >
+                Tuần sau →
+              </button>
+            </div>
 
-        {/* Hàng 2: Bộ lọc (Chi nhánh, Lớp, Giáo viên) */}
-        <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5 pt-2 border-t border-line/60 text-xs">
+            <div className="text-xs md:text-sm font-semibold text-teal flex items-center gap-1.5">
+              <span>📅</span>
+              <span>
+                Tuần: {formatHeaderDate(weekDays[0])} – {formatHeaderDate(weekDays[6])} /{' '}
+                {weekDays[6].getFullYear()}
+              </span>
+            </div>
+          </div>
+        )}
+
+        {/* Hàng 2: Bộ lọc (Chi nhánh, Lớp, Giáo viên) + Ô tìm nhanh */}
+        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-2.5 pt-2 border-t border-line/60 text-xs">
           {/* Lọc Chi nhánh */}
           <div>
             <label className="block text-[11px] font-semibold uppercase tracking-wider text-ink-muted mb-1">
@@ -624,6 +1061,47 @@ export default function Schedules() {
               ]}
             />
           </div>
+
+          {/* Ô tìm nhanh */}
+          <div>
+            <label
+              htmlFor="schedule-quick-search"
+              className="block text-[11px] font-semibold uppercase tracking-wider text-ink-muted mb-1"
+            >
+              Tìm nhanh:
+            </label>
+            <div className="relative">
+              <span
+                aria-hidden="true"
+                className="pointer-events-none absolute inset-y-0 left-3.5 flex items-center text-ink-muted"
+              >
+                <svg className="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}>
+                  <path strokeLinecap="round" strokeLinejoin="round" d="M21 21l-4.35-4.35m1.85-5.15a7 7 0 11-14 0 7 7 0 0114 0z" />
+                </svg>
+              </span>
+              <input
+                id="schedule-quick-search"
+                type="text"
+                value={searchQuery}
+                onChange={(e) => setSearchQuery(e.target.value)}
+                placeholder="Lớp, giáo viên, phòng, cơ sở..."
+                className="w-full h-10 rounded-full border border-line bg-surface pl-9 pr-8 text-sm text-ink placeholder:text-ink-muted transition-[border-color,box-shadow] duration-150 focus:border-gold focus:ring-2 focus:ring-gold/25 focus:outline-none"
+              />
+              {searchQuery && (
+                <button
+                  type="button"
+                  onClick={() => setSearchQuery('')}
+                  aria-label="Xóa từ khóa tìm nhanh"
+                  title="Xóa từ khóa"
+                  className="absolute inset-y-0 right-2.5 flex items-center text-ink-muted hover:text-ink cursor-pointer"
+                >
+                  <svg className="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}>
+                    <path strokeLinecap="round" strokeLinejoin="round" d="M6 18L18 6M6 6l12 12" />
+                  </svg>
+                </button>
+              )}
+            </div>
+          </div>
         </div>
       </Card>
 
@@ -634,7 +1112,7 @@ export default function Schedules() {
           <button
             type="button"
             onClick={() => setReloadKey((k) => k + 1)}
-            className="text-xs font-semibold underline text-rose-800 hover:text-rose-900"
+            className="text-xs font-semibold underline text-rose-800 hover:text-rose-900 cursor-pointer"
           >
             Thử lại
           </button>
@@ -646,15 +1124,141 @@ export default function Schedules() {
           <div className="w-8 h-8 border-3 border-teal border-t-transparent rounded-full animate-spin" />
           <p className="text-xs md:text-sm">Đang tải lịch học...</p>
         </Card>
+      ) : viewMode === 'day' ? (
+        /* ==================== CHẾ ĐỘ XEM NGÀY ==================== */
+        <div className="space-y-3">
+          {/* Thống kê gọn đầu danh sách */}
+          <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
+            <Card className="px-4 py-3 border-l-4 border-l-teal flex items-center justify-between gap-2">
+              <div>
+                <p className="text-[11px] font-semibold uppercase tracking-wider text-ink-muted">
+                  Tổng số buổi
+                </p>
+                <p className="text-xs text-ink-secondary mt-0.5">Trong ngày đã chọn</p>
+              </div>
+              <span className="text-2xl font-bold text-teal tabular-nums">
+                {dayStats.total}
+              </span>
+            </Card>
+
+            <Card className="px-4 py-3 border-l-4 border-l-amber-500 flex items-center justify-between gap-2">
+              <div>
+                <p className="text-[11px] font-semibold uppercase tracking-wider text-ink-muted">
+                  Chưa điểm danh HS
+                </p>
+                <p className="text-xs text-ink-secondary mt-0.5">Không tính buổi đã hủy</p>
+              </div>
+              <span
+                className={`text-2xl font-bold tabular-nums ${
+                  dayStats.unmarkedAttendance > 0 ? 'text-amber-700' : 'text-emerald-700'
+                }`}
+              >
+                {dayStats.unmarkedAttendance}
+              </span>
+            </Card>
+
+            <Card className="px-4 py-3 border-l-4 border-l-rose-400 flex items-center justify-between gap-2">
+              <div>
+                <p className="text-[11px] font-semibold uppercase tracking-wider text-ink-muted">
+                  Buổi đã hủy
+                </p>
+                <p className="text-xs text-ink-secondary mt-0.5">Trạng thái Đã hủy</p>
+              </div>
+              <span
+                className={`text-2xl font-bold tabular-nums ${
+                  dayStats.cancelled > 0 ? 'text-rose-700' : 'text-ink-muted'
+                }`}
+              >
+                {dayStats.cancelled}
+              </span>
+            </Card>
+          </div>
+
+          {/* Danh sách nhóm theo Chi nhánh -> Khung giờ */}
+          {groupedDaySchedules.length === 0 ? (
+            <Card className="border-dashed p-10 text-center space-y-2.5">
+              <div className="text-3xl" aria-hidden="true">
+                📅
+              </div>
+              <p className="text-sm font-semibold text-ink">
+                {hasActiveFilters
+                  ? 'Không tìm thấy buổi học phù hợp với bộ lọc hiện tại.'
+                  : `Không có buổi học nào trong ngày ${selectedDate.split('-').reverse().join('/')}.`}
+              </p>
+              <p className="text-xs text-ink-secondary">
+                {hasActiveFilters
+                  ? 'Thử xóa từ khóa tìm nhanh hoặc đổi điều kiện lọc chi nhánh, lớp học, giáo viên.'
+                  : 'Bạn có thể chọn ngày khác hoặc chuyển sang chế độ xem Tuần để xem toàn cảnh.'}
+              </p>
+              {hasActiveFilters && (
+                <div className="pt-1">
+                  <SecondaryButton
+                    type="button"
+                    onClick={() => {
+                      setSearchQuery('');
+                      setClassFilter('');
+                      setTeacherFilter('');
+                      if (isSuperAdmin) setBranchFilter('');
+                    }}
+                    className="!px-4 !py-1.5 !text-xs"
+                  >
+                    Xóa bộ lọc
+                  </SecondaryButton>
+                </div>
+              )}
+            </Card>
+          ) : (
+            <div className="space-y-3">
+              {groupedDaySchedules.map((branchGroup) => (
+                <Card key={branchGroup.branchName} className="overflow-hidden">
+                  {/* Header nhóm chi nhánh */}
+                  <div className="bg-mint-canvas/80 border-b border-line/80 px-4 py-2.5 flex items-center justify-between gap-2">
+                    <h2 className="text-sm font-bold text-teal flex items-center gap-1.5 min-w-0">
+                      <span aria-hidden="true">🏢</span>
+                      <span className="truncate">{branchGroup.branchName}</span>
+                    </h2>
+                    <Badge variant="gold" className="shrink-0 tabular-nums">
+                      {branchGroup.totalCount} buổi
+                    </Badge>
+                  </div>
+
+                  {/* Các nhóm khung giờ bên trong chi nhánh */}
+                  <div>
+                    {branchGroup.slots.map((slot) => (
+                      <div key={slot.slotLabel} className="border-b border-line/60 last:border-b-0">
+                        {/* Header nhóm khung giờ */}
+                        <div className="bg-surface-subtle/90 border-b border-line/60 px-4 py-1.5 flex items-center justify-between gap-2">
+                          <span className="text-xs font-semibold text-ink tabular-nums flex items-center gap-1.5">
+                            <span aria-hidden="true">🕒</span>
+                            <span>{slot.slotLabel}</span>
+                          </span>
+                          <span className="text-[11px] font-semibold text-ink-muted tabular-nums">
+                            {slot.items.length} buổi
+                          </span>
+                        </div>
+
+                        {/* Danh sách từng buổi học trong khung giờ */}
+                        <div className="divide-y divide-line/60">
+                          {slot.items.map((item) => renderDayScheduleRow(item))}
+                        </div>
+                      </div>
+                    ))}
+                  </div>
+                </Card>
+              ))}
+            </div>
+          )}
+        </div>
       ) : (
+        /* ==================== CHẾ ĐỘ XEM TUẦN (GIỮ NGUYÊN) ==================== */
         <>
           {/* 1. GIAO DIỆN DESKTOP (lg: >= 1024px) - LƯỚI 7 CỘT CUỘN NGANG KHI THIẾU CHỖ */}
           <div className="hidden lg:block overflow-x-auto pb-2">
             <div className="grid grid-cols-7 gap-2 xl:gap-3 items-start w-full">
               {weekDays.map((dayObj, index) => {
                 const dateKey = formatDateISO(dayObj);
-                const isToday = dateKey === todayISO;
-                const daySchedules = schedulesByDate[dateKey] || [];
+                const isToday = dateKey === todayVnISO;
+                const dayList = schedulesByDate[dateKey] || [];
 
                 return (
                   <div
@@ -685,12 +1289,12 @@ export default function Schedules() {
 
                   {/* Danh sách thẻ buổi học trong ngày */}
                   <div className="p-2 space-y-2.5 flex-1 flex flex-col">
-                    {daySchedules.length === 0 ? (
+                    {dayList.length === 0 ? (
                       <div className="flex-1 min-h-[140px] rounded-lg border border-dashed border-line bg-surface-subtle/50 flex flex-col items-center justify-center p-2 text-center text-xs text-ink-muted">
                         <span>Trống lịch</span>
                       </div>
                     ) : (
-                      daySchedules.map((s) => renderScheduleCard(s))
+                      dayList.map((s) => renderScheduleCard(s))
                     )}
                   </div>
                 </div>
@@ -705,15 +1309,15 @@ export default function Schedules() {
             <div className="flex items-center gap-1.5 overflow-x-auto pb-1 px-0.5 no-scrollbar">
               {weekDays.map((dayObj, index) => {
                 const dateKey = formatDateISO(dayObj);
-                const isSelected = dateKey === selectedMobileDate;
-                const isToday = dateKey === todayISO;
+                const isSelected = dateKey === selectedDate;
+                const isToday = dateKey === todayVnISO;
                 const hasSchedules = (schedulesByDate[dateKey] || []).length > 0;
 
                 return (
                   <button
                     key={dateKey}
                     type="button"
-                    onClick={() => setSelectedMobileDate(dateKey)}
+                    onClick={() => setSelectedDate(dateKey)}
                     className={`flex-1 min-w-[52px] py-2 px-1 rounded-xl text-center active:scale-95 transition-[transform,background-color,border-color,color,box-shadow] duration-150 ease-out flex flex-col items-center justify-center cursor-pointer ${
                       isSelected
                         ? 'bg-teal text-gold font-semibold shadow-card'
@@ -746,22 +1350,22 @@ export default function Schedules() {
             <div className="flex items-center justify-between pt-1">
               <h3 className="text-xs md:text-sm font-bold text-ink">
                 Lịch học ngày:{' '}
-                {weekDays.find((d) => formatDateISO(d) === selectedMobileDate)
+                {weekDays.find((d) => formatDateISO(d) === selectedDate)
                   ? `${getDayOfWeekName(
-                      weekDays.findIndex((d) => formatDateISO(d) === selectedMobileDate)
-                    )}, ${selectedMobileDate.split('-').reverse().join('/')}`
-                  : selectedMobileDate}
+                      weekDays.findIndex((d) => formatDateISO(d) === selectedDate)
+                    )}, ${selectedDate.split('-').reverse().join('/')}`
+                  : selectedDate}
               </h3>
             </div>
 
             {/* Danh sách thẻ buổi học của ngày đang chọn */}
             <div className="space-y-2.5">
-              {(schedulesByDate[selectedMobileDate] || []).length === 0 ? (
+              {(schedulesByDate[selectedDate] || []).length === 0 ? (
                 <Card className="border-dashed p-8 text-center text-xs text-ink-muted space-y-2">
                   <p>Không có buổi học nào được lên lịch trong ngày này.</p>
                 </Card>
               ) : (
-                schedulesByDate[selectedMobileDate].map((s) => renderScheduleCard(s))
+                schedulesByDate[selectedDate].map((s) => renderScheduleCard(s))
               )}
             </div>
           </div>
@@ -1021,6 +1625,10 @@ export default function Schedules() {
                 <span className="text-ink-secondary">Trạng thái:</span>
                 {renderStatusBadge(detailSchedule.status)}
               </div>
+              <div className="flex items-center justify-between gap-2">
+                <span className="text-ink-secondary">Điểm danh học sinh:</span>
+                {renderStudentAttendanceBadge(detailSchedule)}
+              </div>
               <div className="flex items-start justify-between gap-3">
                 <span className="text-ink-secondary shrink-0">Cơ sở:</span>
                 <span className="font-medium text-right break-words">
@@ -1087,13 +1695,25 @@ export default function Schedules() {
               </div>
             </div>
 
-            <div className="flex items-center justify-end gap-2 border-t border-line/60 pt-3">
+            <div className="flex flex-wrap items-center justify-end gap-2 border-t border-line/60 pt-3">
               <SecondaryButton
                 type="button"
                 onClick={handleCloseDetail}
               >
                 Đóng
               </SecondaryButton>
+              {canCreateEdit && (
+                <SecondaryButton
+                  type="button"
+                  onClick={() => {
+                    const target = detailSchedule;
+                    setDetailSchedule(null);
+                    handleOpenEditModal(target);
+                  }}
+                >
+                  Sửa buổi học
+                </SecondaryButton>
+              )}
               <PrimaryButton
                 type="button"
                 onClick={() => {
