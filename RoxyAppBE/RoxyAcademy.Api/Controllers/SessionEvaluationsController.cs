@@ -93,7 +93,7 @@ public class SessionEvaluationsController(RoxyDbContext db) : ControllerBase
     }
 
     [HttpPost("bulk")]
-    [Authorize(Roles = "SuperAdmin,BranchManager,Teacher")]
+    [Authorize(Roles = "Teacher")]
     public async Task<IActionResult> BulkSave([FromBody] BulkSessionEvaluationRequest req)
     {
         if (req.Items == null)

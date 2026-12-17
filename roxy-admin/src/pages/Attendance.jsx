@@ -19,8 +19,54 @@ function isAbsentStatus(status) {
   return ABSENT_STATUSES.includes(status);
 }
 
-function StarRatingInput({ value, onChange, disabled = false, size = 'h-5 w-5' }) {
+function StarRatingInput({
+  value,
+  onChange,
+  disabled = false,
+  readOnly = false,
+  size = 'h-5 w-5',
+}) {
   const current = Number(value) || 0;
+
+  if (readOnly) {
+    return (
+      <div
+        className={`inline-flex items-center gap-0.5 ${disabled ? 'opacity-40' : ''}`}
+        role="img"
+        aria-label={
+          disabled
+            ? 'Học viên vắng, không chấm sao'
+            : current > 0
+              ? `Đánh giá ${current} trên 5 sao`
+              : 'Chưa chấm sao'
+        }
+        title={
+          disabled
+            ? 'Học viên vắng'
+            : current > 0
+              ? `${current}/5 sao`
+              : 'Chưa chấm sao'
+        }
+      >
+        {[1, 2, 3, 4, 5].map((star) => {
+          const active = star <= current;
+          return (
+            <span key={star} className="p-0.5 inline-flex">
+              <svg
+                className={`${size} ${active ? 'text-gold' : 'text-slate-300'}`}
+                viewBox="0 0 20 20"
+                fill="currentColor"
+                aria-hidden="true"
+              >
+                <path d="M9.049 2.927c.3-.921 1.603-.921 1.902 0l1.07 3.292a1 1 0 00.95.69h3.462c.969 0 1.371 1.24.588 1.81l-2.8 2.034a1 1 0 00-.364 1.118l1.07 3.292c.3.921-.755 1.688-1.54 1.118l-2.8-2.034a1 1 0 00-1.175 0l-2.8 2.034c-.784.57-1.838-.197-1.539-1.118l1.07-3.292a1 1 0 00-.364-1.118L2.98 8.72c-.783-.57-.38-1.81.588-1.81h3.461a1 1 0 00.951-.69l1.07-3.292z" />
+              </svg>
+            </span>
+          );
+        })}
+      </div>
+    );
+  }
+
   return (
     <div className="inline-flex items-center gap-0.5" role="group" aria-label="Đánh giá sao buổi học">
       {[1, 2, 3, 4, 5].map((star) => {
@@ -70,6 +116,7 @@ export default function Attendance() {
 
   const isSuperAdmin = currentUser.role === 'SuperAdmin';
   const isBranchManager = currentUser.role === 'BranchManager';
+  const isManager = isSuperAdmin || isBranchManager;
   const isTeacher = currentUser.role === 'Teacher';
 
   // Format Date sang YYYY-MM-DD
@@ -287,15 +334,10 @@ export default function Attendance() {
   }, [selectedScheduleId, reloadAttendanceKey, canLoadSessionEvaluations]);
 
   // 4. Kiểm tra phân quyền sửa điểm danh (RBAC)
-  // SuperAdmin: toàn quyền
-  // BranchManager: đúng chi nhánh của mình
+  // SuperAdmin / BranchManager: chỉ xem (read-only)
   // Teacher: đúng buổi học mà mình dạy chính hoặc dạy thay
   const canEditAttendance = useMemo(() => {
     if (!selectedSchedule) return false;
-    if (isSuperAdmin) return true;
-    if (isBranchManager && currentUser.branchId) {
-      return Number(currentUser.branchId) === Number(selectedSchedule.branchId);
-    }
     if (isTeacher) {
       return (
         Number(currentUser.id) === Number(selectedSchedule.mainTeacherId) ||
@@ -304,7 +346,7 @@ export default function Attendance() {
       );
     }
     return false;
-  }, [selectedSchedule, isSuperAdmin, isBranchManager, isTeacher, currentUser]);
+  }, [selectedSchedule, isTeacher, currentUser]);
 
   // 5. Thống kê theo thời gian thực (Metric Pills)
   const metrics = useMemo(() => {
@@ -424,6 +466,8 @@ export default function Attendance() {
   };
 
   const executeSaveAttendance = async () => {
+    if (!canEditAttendance || !selectedScheduleId) return;
+
     const payloadRecords = records
       .filter((r) => r.status)
       .map((r) => ({
@@ -539,7 +583,7 @@ export default function Attendance() {
   };
 
   return (
-    <div className="space-y-4 max-w-full pb-20 md:pb-6">
+    <div className={`space-y-4 max-w-full ${canEditAttendance ? 'pb-20 md:pb-6' : 'pb-6'}`}>
       {/* HEADER TRANG */}
       <PageHeader
         eyebrow="Điểm danh hằng ngày"
@@ -682,15 +726,22 @@ export default function Attendance() {
       </Card>
 
       {/* BANNER THÔNG BÁO QUYỀN READ-ONLY */}
-      {selectedSchedule && !canEditAttendance && (
-        <div className="rounded-card border border-line bg-mint-canvas/70 p-3.5 text-xs md:text-sm text-teal flex items-center gap-2">
-          <span>ℹ️</span>
-          <span>
-            <strong>Chế độ chỉ xem:</strong> Bạn không có quyền chỉnh sửa điểm danh của buổi
-            học này (chỉ giáo viên phụ trách buổi học, SuperAdmin hoặc Quản lý cơ sở mới có
-            quyền chấm).
-          </span>
+      {isManager ? (
+        <div className="rounded-card border border-line bg-mint-canvas/70 px-3.5 py-2.5 text-xs text-teal flex items-center gap-2">
+          <span aria-hidden="true">ℹ️</span>
+          <span>Quản lý chỉ xem, giáo viên phụ trách buổi học thực hiện điểm danh.</span>
         </div>
+      ) : (
+        selectedSchedule &&
+        !canEditAttendance && (
+          <div className="rounded-card border border-line bg-mint-canvas/70 p-3.5 text-xs md:text-sm text-teal flex items-center gap-2">
+            <span aria-hidden="true">ℹ️</span>
+            <span>
+              <strong>Chế độ chỉ xem:</strong> Bạn không có quyền chỉnh sửa điểm danh của buổi
+              học này (chỉ giáo viên phụ trách buổi học mới có quyền chấm).
+            </span>
+          </div>
+        )
       )}
 
       {/* THÔNG BÁO LỖI HOẶC THÀNH CÔNG */}
@@ -760,7 +811,9 @@ export default function Attendance() {
         <Card className="p-12 text-center text-ink-muted space-y-1">
           <p className="text-sm font-medium text-ink">Chưa có buổi học nào được chọn</p>
           <p className="text-xs text-ink-secondary">
-            Vui lòng chọn ngày và một buổi học ở thanh trên để thực hiện điểm danh.
+            {isManager
+              ? 'Vui lòng chọn ngày và một buổi học ở thanh trên để xem điểm danh.'
+              : 'Vui lòng chọn ngày và một buổi học ở thanh trên để thực hiện điểm danh.'}
           </p>
         </Card>
       ) : records.length === 0 ? (
@@ -783,7 +836,7 @@ export default function Attendance() {
                     <th className="py-3 px-3 w-12 text-center">STT</th>
                     <th className="py-3 px-3 min-w-[180px]">Học viên</th>
                     <th className="py-3 px-3 text-center min-w-[320px]">
-                      Trạng thái điểm danh (1 chạm)
+                      {canEditAttendance ? 'Trạng thái điểm danh (1 chạm)' : 'Trạng thái điểm danh'}
                     </th>
                     <th className="py-3 px-3 min-w-[230px]">Đánh giá sao &amp; Nhận xét</th>
                     <th className="py-3 px-3 min-w-[170px]">Ghi chú điểm danh</th>
@@ -895,7 +948,6 @@ export default function Attendance() {
                       <td className="py-3 px-3">
                         {(() => {
                           const absent = isAbsentStatus(student.status);
-                          const starDisabled = !canEditAttendance || absent;
                           return (
                             <div className="space-y-1.5">
                               <div className="flex items-center gap-1.5">
@@ -904,7 +956,8 @@ export default function Attendance() {
                                   onChange={(nextStars) =>
                                     handleSetStars(student.studentId, nextStars)
                                   }
-                                  disabled={starDisabled}
+                                  disabled={absent}
+                                  readOnly={!canEditAttendance}
                                   size="h-5 w-5"
                                 />
                                 {!absent && student.stars && (
@@ -1063,7 +1116,6 @@ export default function Attendance() {
                 {/* Đánh giá sao & Nhận xét buổi học trên Mobile */}
                 {(() => {
                   const absent = isAbsentStatus(student.status);
-                  const starDisabled = !canEditAttendance || absent;
                   return (
                     <div className="rounded-xl bg-surface-subtle/70 border border-line/70 p-2.5 space-y-2">
                       <div className="flex items-center justify-between gap-2">
@@ -1076,7 +1128,8 @@ export default function Attendance() {
                             onChange={(nextStars) =>
                               handleSetStars(student.studentId, nextStars)
                             }
-                            disabled={starDisabled}
+                            disabled={absent}
+                            readOnly={!canEditAttendance}
                             size="h-6 w-6"
                           />
                           {!absent && student.stars && (

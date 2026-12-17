@@ -158,23 +158,15 @@ public class AttendancesController(RoxyDbContext db) : ControllerBase
     }
 
     [HttpPost("bulk")]
-    [Authorize(Roles = "SuperAdmin,BranchManager,Teacher")]
+    [Authorize(Roles = "Teacher")]
     public async Task<IActionResult> BulkMarkAttendance(BulkAttendanceRequest req)
     {
         var schedule = await db.Schedules.Include(s => s.Class).FirstOrDefaultAsync(s => s.Id == req.ScheduleId);
         if (schedule == null)
             return BadRequest(new { message = "Buổi học không tồn tại." });
 
-        // Chặn BranchManager điểm danh cho lớp thuộc chi nhánh khác
-        if (Role == "BranchManager")
-        {
-            var userBranchId = User.GetBranchId() ?? -1;
-            if (schedule.Class.BranchId != userBranchId)
-                return Forbid();
-        }
-
         // Quyền điểm danh của Giáo viên: Giáo viên chính hoặc Giáo viên dạy thay buổi đó
-        if (Role == "Teacher" && schedule.Class.TeacherId != UserId && schedule.SubstituteTeacherId != UserId)
+        if (schedule.Class.TeacherId != UserId && schedule.SubstituteTeacherId != UserId)
         {
             return StatusCode(StatusCodes.Status403Forbidden, new { message = "Bạn không có quyền điểm danh buổi học này." });
         }
