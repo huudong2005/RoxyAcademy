@@ -1092,7 +1092,6 @@ export default function ClassList() {
                 <th scope="col" className="px-2 py-2.5">Cơ sở</th>
                 <th scope="col" className="px-2 py-2.5">Sĩ số</th>
                 <th scope="col" className="px-2 py-2.5">Hình thức &amp; Lịch</th>
-                <th scope="col" className="px-2 py-2.5">Học phí</th>
                 <th scope="col" className="px-2 py-2.5">Trạng thái</th>
                 <th scope="col" className="px-2 py-2.5 text-center whitespace-nowrap sticky right-0 z-20 bg-surface-subtle shadow-[-4px_0_8px_-4px_rgba(30,46,43,0.08)]">Thao tác</th>
               </tr>
@@ -1100,7 +1099,7 @@ export default function ClassList() {
             <tbody className="divide-y divide-line/60 bg-surface">
               {loading ? (
                 <tr>
-                  <td colSpan={9} className="px-6 py-12 text-center text-ink-muted">
+                  <td colSpan={8} className="px-6 py-12 text-center text-ink-muted">
                     <div className="flex items-center justify-center gap-2">
                       <svg className="h-5 w-5 animate-spin text-teal" fill="none" viewBox="0 0 24 24">
                         <circle className="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" strokeWidth="4" />
@@ -1112,7 +1111,7 @@ export default function ClassList() {
                 </tr>
               ) : paginatedClasses.length === 0 ? (
                 <tr>
-                  <td colSpan={9} className="px-6 py-12 text-center text-ink-muted">
+                  <td colSpan={8} className="px-6 py-12 text-center text-ink-muted">
                     <div className="flex flex-col items-center justify-center gap-2">
                       <span className="text-3xl">🏫</span>
                       <p className="text-sm font-medium text-ink-secondary">Không tìm thấy lớp học nào</p>
@@ -1195,17 +1194,12 @@ export default function ClassList() {
                       })()}
                     </td>
 
-                    {/* Cột 7: Học phí */}
-                    <td className="px-2 py-2.5 whitespace-nowrap font-medium text-ink">
-                      {formatFee(cls.tuitionFee)}
-                    </td>
-
-                    {/* Cột 8: Trạng thái */}
+                    {/* Cột 7: Trạng thái */}
                     <td className="px-2 py-2.5 whitespace-nowrap">
                       {renderStatusBadge(cls.status)}
                     </td>
 
-                    {/* Cột 9: Thao tác */}
+                    {/* Cột 8: Thao tác */}
                     <td className="px-2 py-2.5 whitespace-nowrap text-center sticky right-0 z-10 bg-surface shadow-[-4px_0_8px_-4px_rgba(30,46,43,0.08)]">
                       <div className="inline-flex items-center justify-center gap-1.5">
                         <IconButton
