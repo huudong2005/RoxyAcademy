@@ -122,6 +122,7 @@ export default function ClassList() {
 
   const isSuperAdmin = currentUser.role === 'SuperAdmin';
   const isBranchManager = currentUser.role === 'BranchManager';
+  const isTeacher = currentUser.role === 'Teacher';
   const canCreateClass = isSuperAdmin || (isBranchManager && Boolean(currentUser?.branchId));
   const canManageClass = useCallback(
     (cls) => {
@@ -152,8 +153,10 @@ export default function ClassList() {
   const validStatuses = ['Upcoming', 'Ongoing', 'Finished'];
   const [search, setSearch] = useState('');
   const [branchFilter, setBranchFilter] = useState(
-    isBranchManager && currentUser?.branchId
+    (isBranchManager || isTeacher) && currentUser?.branchId
       ? String(currentUser.branchId)
+      : isTeacher
+      ? ''
       : initialBranchId && /^\d+$/.test(initialBranchId)
       ? initialBranchId
       : ''
@@ -318,12 +321,14 @@ export default function ClassList() {
         const assistantMatch = cls.assistantTeacherName?.toLowerCase().includes(query);
         if (!nameMatch && !courseMatch && !teacherMatch && !assistantMatch) return false;
       }
-      if (branchFilter && cls.branchId !== Number(branchFilter)) return false;
+      const effectiveBranchFilter =
+        isTeacher && currentUser?.branchId ? String(currentUser.branchId) : branchFilter;
+      if (effectiveBranchFilter && cls.branchId !== Number(effectiveBranchFilter)) return false;
       if (courseFilter && cls.courseId !== Number(courseFilter)) return false;
       if (statusFilter && cls.status !== statusFilter) return false;
       return true;
     });
-  }, [classes, search, branchFilter, courseFilter, statusFilter]);
+  }, [classes, search, branchFilter, courseFilter, statusFilter, isTeacher, currentUser?.branchId]);
 
   // Phân trang
   const totalPages = Math.max(1, Math.ceil(filteredClasses.length / pageSize));
@@ -1062,21 +1067,23 @@ export default function ClassList() {
             />
           </div>
 
-          {/* Lọc theo Cơ sở */}
-          <CustomSelect
-            value={branchFilter}
-            onChange={(v) => {
-              setBranchFilter(v);
-              setCurrentPage(1);
-            }}
-            disabled={isBranchManager}
-            wrapperClassName="w-full sm:w-auto sm:min-w-[165px]"
-            aria-label="Lọc theo cơ sở"
-            options={[
-              ...(!isBranchManager ? [{ value: '', label: 'Tất cả cơ sở' }] : []),
-              ...branches.map((b) => ({ value: String(b.id), label: b.branchName })),
-            ]}
-          />
+          {/* Lọc theo Cơ sở (ẩn với Giáo viên) */}
+          {!isTeacher && (
+            <CustomSelect
+              value={branchFilter}
+              onChange={(v) => {
+                setBranchFilter(v);
+                setCurrentPage(1);
+              }}
+              disabled={isBranchManager}
+              wrapperClassName="w-full sm:w-auto sm:min-w-[165px]"
+              aria-label="Lọc theo cơ sở"
+              options={[
+                ...(!isBranchManager ? [{ value: '', label: 'Tất cả cơ sở' }] : []),
+                ...branches.map((b) => ({ value: String(b.id), label: b.branchName })),
+              ]}
+            />
+          )}
 
           {/* Lọc theo Khóa học */}
           <CustomSelect
@@ -1115,7 +1122,9 @@ export default function ClassList() {
             onClick={() => {
               setSearch('');
               setBranchFilter(
-                isBranchManager && currentUser?.branchId ? String(currentUser.branchId) : ''
+                (isBranchManager || isTeacher) && currentUser?.branchId
+                  ? String(currentUser.branchId)
+                  : ''
               );
               setCourseFilter('');
               setStatusFilter('');

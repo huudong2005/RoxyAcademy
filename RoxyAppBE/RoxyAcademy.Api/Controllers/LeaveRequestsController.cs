@@ -65,10 +65,13 @@ public class LeaveRequestsController(RoxyDbContext db) : ControllerBase
         }
         else if (Role == "Teacher")
         {
-            // Giáo viên xem đơn của chính mình HOẶC đơn học viên thuộc lớp mình dạy
+            var userBranchId = User.GetBranchId() ?? -1;
+            // Giáo viên xem đơn của chính mình (thuộc chi nhánh mình) HOẶC đơn học viên thuộc lớp mình dạy trong chi nhánh mình
             q = q.Where(lr =>
-                (lr.TeacherId == UserId || (lr.RequesterType == "Teacher" && lr.RequestedBy == UserId)) ||
-                (lr.RequesterType == "Student" && lr.Class != null && lr.Class.TeacherId == UserId)
+                ((lr.Class == null || lr.Class.BranchId == userBranchId) &&
+                 (lr.TeacherId == UserId || (lr.RequesterType == "Teacher" && lr.RequestedBy == UserId))) ||
+                (lr.RequesterType == "Student" && lr.Class != null && lr.Class.BranchId == userBranchId &&
+                 (lr.Class.TeacherId == UserId || lr.Class.AssistantTeacherId == UserId))
             );
         }
         else if (Role == "BranchManager")
@@ -97,7 +100,7 @@ public class LeaveRequestsController(RoxyDbContext db) : ControllerBase
             q = q.Where(lr => lr.ClassId == classId.Value);
         }
 
-        if (branchId.HasValue)
+        if (branchId.HasValue && Role != "Teacher")
         {
             if (Role == "BranchManager")
             {
@@ -219,8 +222,12 @@ public class LeaveRequestsController(RoxyDbContext db) : ControllerBase
         }
         else if (Role == "Teacher")
         {
-            var isOwn = lr.TeacherId == UserId || (lr.RequesterType == "Teacher" && lr.RequestedBy == UserId);
-            var isClassTeacher = lr.RequesterType == "Student" && lr.Class != null && lr.Class.TeacherId == UserId;
+            var userBranchId = User.GetBranchId() ?? -1;
+            var isOwn = (lr.Class == null || lr.Class.BranchId == userBranchId) &&
+                        (lr.TeacherId == UserId || (lr.RequesterType == "Teacher" && lr.RequestedBy == UserId));
+            var isClassTeacher = lr.RequesterType == "Student" && lr.Class != null &&
+                                 lr.Class.BranchId == userBranchId &&
+                                 (lr.Class.TeacherId == UserId || lr.Class.AssistantTeacherId == UserId);
             if (!isOwn && !isClassTeacher)
                 return Forbid();
         }

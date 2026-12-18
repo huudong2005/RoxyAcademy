@@ -29,7 +29,8 @@ public class ClassesController(RoxyDbContext db) : ControllerBase
                 var branchId = User.GetBranchId() ?? -1;
                 return q.Where(c => c.BranchId == branchId);
             case "Teacher":
-                return q.Where(c => c.TeacherId == UserId || c.AssistantTeacherId == UserId);
+                var teacherBranchId = User.GetBranchId() ?? -1;
+                return q.Where(c => c.BranchId == teacherBranchId && (c.TeacherId == UserId || c.AssistantTeacherId == UserId));
             case "Parent":
                 return q.Where(c => db.StudentClasses.Any(sc => sc.ClassId == c.Id && sc.Student!.ParentId == UserId));
             case "Student":

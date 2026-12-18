@@ -77,7 +77,7 @@ public class EvaluationsController(RoxyDbContext db) : ControllerBase
         if (studentClass == null || studentClass.Class == null || studentClass.Student == null)
             return NotFound(new { message = "Không tìm thấy thông tin ghi danh học viên vào lớp." });
 
-        if (studentClass.Class.TeacherId != UserId)
+        if (studentClass.Class.BranchId != (BranchId ?? -1) || studentClass.Class.TeacherId != UserId)
             return Forbid();
 
         if (studentClass.Status != "Active")
@@ -151,7 +151,7 @@ public class EvaluationsController(RoxyDbContext db) : ControllerBase
         if (eval == null)
             return NotFound(new { message = "Không tìm thấy đánh giá." });
 
-        if (eval.TeacherId != UserId || eval.StudentClass.Class.TeacherId != UserId)
+        if (eval.StudentClass.Class.BranchId != (BranchId ?? -1) || eval.TeacherId != UserId || eval.StudentClass.Class.TeacherId != UserId)
             return Forbid();
 
         if (eval.Status == "Submitted")
@@ -186,7 +186,7 @@ public class EvaluationsController(RoxyDbContext db) : ControllerBase
         if (cls == null)
             return NotFound(new { message = "Không tìm thấy lớp học." });
 
-        if (Role == "Teacher" && cls.TeacherId != UserId)
+        if (Role == "Teacher" && (cls.BranchId != (BranchId ?? -1) || cls.TeacherId != UserId))
             return Forbid();
 
         if (Role == "BranchManager" && cls.BranchId != (BranchId ?? -1))
@@ -286,7 +286,7 @@ public class EvaluationsController(RoxyDbContext db) : ControllerBase
         if (Role == "BranchManager" && eval.StudentClass.Student.BranchId != (BranchId ?? -1))
             return Forbid();
 
-        if (Role == "Teacher" && eval.StudentClass.Class.TeacherId != UserId)
+        if (Role == "Teacher" && (eval.StudentClass.Class.BranchId != (BranchId ?? -1) || eval.StudentClass.Class.TeacherId != UserId))
             return Forbid();
 
         if (Role == "Parent")
@@ -316,7 +316,7 @@ public class EvaluationsController(RoxyDbContext db) : ControllerBase
         if (cls == null)
             return NotFound(new { message = "Không tìm thấy lớp học." });
 
-        if (Role == "Teacher" && cls.TeacherId != UserId)
+        if (Role == "Teacher" && (cls.BranchId != (BranchId ?? -1) || cls.TeacherId != UserId))
             return Forbid();
 
         if (Role == "BranchManager" && cls.BranchId != (BranchId ?? -1))

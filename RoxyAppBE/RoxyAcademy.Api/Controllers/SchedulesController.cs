@@ -64,7 +64,9 @@ public class SchedulesController(RoxyDbContext db) : ControllerBase
                 break;
 
             case "Teacher":
-                q = q.Where(s => s.Class.TeacherId == UserId || s.Class.AssistantTeacherId == UserId || s.SubstituteTeacherId == UserId);
+                var teacherBranchId = User.GetBranchId() ?? -1;
+                q = q.Where(s => s.Class.BranchId == teacherBranchId &&
+                    (s.Class.TeacherId == UserId || s.Class.AssistantTeacherId == UserId || s.SubstituteTeacherId == UserId));
                 break;
 
             case "Parent":
@@ -91,7 +93,7 @@ public class SchedulesController(RoxyDbContext db) : ControllerBase
             q = q.Where(s => s.ClassId == classId.Value);
         }
 
-        if (branchId.HasValue && Role != "BranchManager")
+        if (branchId.HasValue && Role != "BranchManager" && Role != "Teacher")
         {
             q = q.Where(s => s.Class.BranchId == branchId.Value);
         }
@@ -171,7 +173,10 @@ public class SchedulesController(RoxyDbContext db) : ControllerBase
                 break;
 
             case "Teacher":
-                if (s.Class.TeacherId != UserId && s.Class.AssistantTeacherId != UserId && s.SubstituteTeacherId != UserId) return Forbid();
+                var teacherBranchId = User.GetBranchId() ?? -1;
+                if (s.Class.BranchId != teacherBranchId ||
+                    (s.Class.TeacherId != UserId && s.Class.AssistantTeacherId != UserId && s.SubstituteTeacherId != UserId))
+                    return Forbid();
                 break;
 
             case "Parent":

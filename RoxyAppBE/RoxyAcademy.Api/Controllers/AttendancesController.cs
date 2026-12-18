@@ -35,7 +35,9 @@ public class AttendancesController(RoxyDbContext db) : ControllerBase
         }
         else if (Role == "Teacher")
         {
-            if (schedule.Class.TeacherId != UserId && schedule.SubstituteTeacherId != UserId)
+            var userBranchId = User.GetBranchId() ?? -1;
+            if (schedule.Class.BranchId != userBranchId ||
+                (schedule.Class.TeacherId != UserId && schedule.Class.AssistantTeacherId != UserId && schedule.SubstituteTeacherId != UserId))
                 return Forbid();
         }
         else if (Role == "Parent")
@@ -165,8 +167,10 @@ public class AttendancesController(RoxyDbContext db) : ControllerBase
         if (schedule == null)
             return BadRequest(new { message = "Buổi học không tồn tại." });
 
-        // Quyền điểm danh của Giáo viên: Giáo viên chính hoặc Giáo viên dạy thay buổi đó
-        if (schedule.Class.TeacherId != UserId && schedule.SubstituteTeacherId != UserId)
+        // Quyền điểm danh của Giáo viên: Giáo viên chính, phụ giảng hoặc Giáo viên dạy thay buổi đó (trong cùng chi nhánh)
+        var userBranchId = User.GetBranchId() ?? -1;
+        if (schedule.Class.BranchId != userBranchId ||
+            (schedule.Class.TeacherId != UserId && schedule.Class.AssistantTeacherId != UserId && schedule.SubstituteTeacherId != UserId))
         {
             return StatusCode(StatusCodes.Status403Forbidden, new { message = "Bạn không có quyền điểm danh buổi học này." });
         }

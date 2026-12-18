@@ -77,6 +77,7 @@ export default function Schedules() {
   const isSuperAdmin = currentUser.role === 'SuperAdmin';
   const isBranchManager = currentUser.role === 'BranchManager';
   const isTeacher = currentUser.role === 'Teacher';
+  const userBranchId = currentUser?.branchId ? String(currentUser.branchId) : '';
   const canDelete = isSuperAdmin || isBranchManager;
   const canCreateEdit = canDelete;
   const isStaffManager = isSuperAdmin || isBranchManager;
@@ -137,8 +138,8 @@ export default function Schedules() {
 
   // Bộ lọc & tìm nhanh
   const [branchFilter, setBranchFilter] = useState(() => {
-    if (isBranchManager && currentUser.branchId) {
-      return String(currentUser.branchId);
+    if ((isBranchManager || isTeacher) && userBranchId) {
+      return userBranchId;
     }
     return '';
   });
@@ -215,7 +216,8 @@ export default function Schedules() {
           fromDate: apiFromDate,
           toDate: apiToDate,
         };
-        if (branchFilter) params.branchId = branchFilter;
+        const effectiveBranchId = isTeacher ? userBranchId : branchFilter;
+        if (effectiveBranchId) params.branchId = effectiveBranchId;
         if (classFilter) params.classId = classFilter;
         if (teacherFilter) params.teacherId = teacherFilter;
 
@@ -1054,23 +1056,25 @@ export default function Schedules() {
         )}
 
         {/* Hàng 2: Bộ lọc (Chi nhánh, Lớp, Giáo viên) + Ô tìm nhanh */}
-        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-2.5 pt-2 border-t border-line/60 text-xs">
-          {/* Lọc Chi nhánh */}
-          <div>
-            <label className="block text-[11px] font-semibold uppercase tracking-wider text-ink-muted mb-1">
-              Chi nhánh:
-            </label>
-            <CustomSelect
-              disabled={isBranchManager}
-              value={branchFilter}
-              onChange={(v) => setBranchFilter(v)}
-              aria-label="Lọc theo chi nhánh"
-              options={[
-                ...(isSuperAdmin ? [{ value: '', label: '-- Tất cả chi nhánh --' }] : []),
-                ...branches.map((b) => ({ value: String(b.id), label: b.branchName })),
-              ]}
-            />
-          </div>
+        <div className={`grid grid-cols-1 sm:grid-cols-2 ${isTeacher ? 'lg:grid-cols-3' : 'lg:grid-cols-4'} gap-2.5 pt-2 border-t border-line/60 text-xs`}>
+          {/* Lọc Chi nhánh (ẩn với Giáo viên vì chỉ xem chi nhánh của mình) */}
+          {!isTeacher && (
+            <div>
+              <label className="block text-[11px] font-semibold uppercase tracking-wider text-ink-muted mb-1">
+                Chi nhánh:
+              </label>
+              <CustomSelect
+                disabled={isBranchManager}
+                value={branchFilter}
+                onChange={(v) => setBranchFilter(v)}
+                aria-label="Lọc theo chi nhánh"
+                options={[
+                  ...(isSuperAdmin ? [{ value: '', label: '-- Tất cả chi nhánh --' }] : []),
+                  ...branches.map((b) => ({ value: String(b.id), label: b.branchName })),
+                ]}
+              />
+            </div>
+          )}
 
           {/* Lọc Lớp học */}
           <div>
@@ -1327,31 +1331,35 @@ export default function Schedules() {
           </Card>
         ) : (
           <div className="space-y-2.5">
-            {/* Chú thích màu cơ sở (Legend) */}
+            {/* Chú thích màu cơ sở (Legend) — ẩn với Giáo viên vì chỉ còn 1 chi nhánh */}
             <div className="flex flex-wrap items-center justify-between gap-2 px-1">
-              <div className="flex flex-wrap items-center gap-x-2.5 gap-y-1.5 text-xs">
-                <span className="text-[11px] font-semibold uppercase tracking-wider text-ink-muted">
-                  Cơ sở:
-                </span>
-                {weekLegendBranches.map((b) => {
-                  const color = getBranchColor(b.branchId);
-                  return (
-                    <span
-                      key={b.branchId ?? 'none'}
-                      className="inline-flex items-center gap-1.5 rounded-full border border-line/80 bg-surface px-2.5 py-0.5 text-xs font-medium text-ink shadow-2xs"
-                    >
+              {!isTeacher ? (
+                <div className="flex flex-wrap items-center gap-x-2.5 gap-y-1.5 text-xs">
+                  <span className="text-[11px] font-semibold uppercase tracking-wider text-ink-muted">
+                    Cơ sở:
+                  </span>
+                  {weekLegendBranches.map((b) => {
+                    const color = getBranchColor(b.branchId);
+                    return (
                       <span
-                        className={`w-2 h-2 rounded-full shrink-0 ${color.dot}`}
-                        aria-hidden="true"
-                      />
-                      <span>{b.branchName}</span>
-                      <span className="text-[11px] text-ink-muted tabular-nums">
-                        ({b.count})
+                        key={b.branchId ?? 'none'}
+                        className="inline-flex items-center gap-1.5 rounded-full border border-line/80 bg-surface px-2.5 py-0.5 text-xs font-medium text-ink shadow-2xs"
+                      >
+                        <span
+                          className={`w-2 h-2 rounded-full shrink-0 ${color.dot}`}
+                          aria-hidden="true"
+                        />
+                        <span>{b.branchName}</span>
+                        <span className="text-[11px] text-ink-muted tabular-nums">
+                          ({b.count})
+                        </span>
                       </span>
-                    </span>
-                  );
-                })}
-              </div>
+                    );
+                  })}
+                </div>
+              ) : (
+                <div />
+              )}
 
               <div className="flex items-center gap-2 text-[11px] text-ink-muted tabular-nums">
                 <span>

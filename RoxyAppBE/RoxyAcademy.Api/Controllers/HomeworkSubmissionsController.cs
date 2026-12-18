@@ -39,10 +39,12 @@ public class HomeworkSubmissionsController(RoxyDbContext db) : ControllerBase
                 break;
 
             case "Teacher":
-                q = q.Where(s => s.Homework.Class.TeacherId == UserId
-                    || s.Homework.Class.AssistantTeacherId == UserId
-                    || (s.Homework.ScheduleId != null && s.Homework.Schedule!.SubstituteTeacherId == UserId)
-                    || db.Schedules.Any(sc => sc.ClassId == s.Homework.ClassId && sc.SubstituteTeacherId == UserId));
+                var teacherBranchId = User.GetBranchId() ?? -1;
+                q = q.Where(s => s.Homework.Class.BranchId == teacherBranchId
+                    && (s.Homework.Class.TeacherId == UserId
+                        || s.Homework.Class.AssistantTeacherId == UserId
+                        || (s.Homework.ScheduleId != null && s.Homework.Schedule!.SubstituteTeacherId == UserId)
+                        || db.Schedules.Any(sc => sc.ClassId == s.Homework.ClassId && sc.SubstituteTeacherId == UserId)));
                 break;
 
             case "Parent":
@@ -125,10 +127,12 @@ public class HomeworkSubmissionsController(RoxyDbContext db) : ControllerBase
                 break;
 
             case "Teacher":
-                bool isTeacher = sub.Homework.Class.TeacherId == UserId
-                    || sub.Homework.Class.AssistantTeacherId == UserId
-                    || (sub.Homework.ScheduleId != null && sub.Homework.Schedule?.SubstituteTeacherId == UserId)
-                    || await db.Schedules.AnyAsync(sc => sc.ClassId == sub.Homework.ClassId && sc.SubstituteTeacherId == UserId);
+                var teacherBranchId = User.GetBranchId() ?? -1;
+                bool isTeacher = sub.Homework.Class.BranchId == teacherBranchId
+                    && (sub.Homework.Class.TeacherId == UserId
+                        || sub.Homework.Class.AssistantTeacherId == UserId
+                        || (sub.Homework.ScheduleId != null && sub.Homework.Schedule?.SubstituteTeacherId == UserId)
+                        || await db.Schedules.AnyAsync(sc => sc.ClassId == sub.Homework.ClassId && sc.SubstituteTeacherId == UserId));
                 if (!isTeacher)
                     return Forbid();
                 break;
@@ -225,6 +229,11 @@ public class HomeworkSubmissionsController(RoxyDbContext db) : ControllerBase
         }
         else if (Role == "Teacher")
         {
+            var userBranchId = User.GetBranchId() ?? -1;
+            if (sub.Homework.Class.BranchId != userBranchId)
+            {
+                return StatusCode(StatusCodes.Status403Forbidden, new { message = "Bạn không phụ trách lớp của bài tập này." });
+            }
             bool isTeacherOfClass = sub.Homework.Class.TeacherId == UserId
                 || sub.Homework.Class.AssistantTeacherId == UserId;
             if (!isTeacherOfClass && sub.Homework.ScheduleId.HasValue)

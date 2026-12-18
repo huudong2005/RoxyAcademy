@@ -52,9 +52,13 @@ public class StudentsController(RoxyDbContext db, IPasswordHasher<AppUser> hashe
                     return q.Where(s => s.BranchId == branchId);
                 }
             case "Teacher":
-                return q.Where(s => db.StudentClasses.Any(sc =>
-                    sc.StudentId == s.Id && sc.Status == "Active" &&
-                    db.Classes.Any(c => c.Id == sc.ClassId && c.TeacherId == userId)));
+                {
+                    var branchId = User.GetBranchId() ?? -1;
+                    return q.Where(s => s.BranchId == branchId && db.StudentClasses.Any(sc =>
+                        sc.StudentId == s.Id && sc.Status == "Active" &&
+                        db.Classes.Any(c => c.Id == sc.ClassId && c.BranchId == branchId &&
+                            (c.TeacherId == userId || c.AssistantTeacherId == userId))));
+                }
             case "Parent":
                 return q.Where(s => s.ParentId == userId);
             case "Student":
@@ -133,7 +137,7 @@ public class StudentsController(RoxyDbContext db, IPasswordHasher<AppUser> hashe
     {
         var q = VisibleStudents();
 
-        if (query.BranchId.HasValue) q = q.Where(s => s.BranchId == query.BranchId);
+        if (query.BranchId.HasValue && Role != "Teacher" && Role != "BranchManager") q = q.Where(s => s.BranchId == query.BranchId);
         if (query.ParentId.HasValue) q = q.Where(s => s.ParentId == query.ParentId);
         if (!string.IsNullOrWhiteSpace(query.Status)) q = q.Where(s => s.Status == query.Status);
         if (query.ClassId.HasValue)

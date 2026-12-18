@@ -1009,34 +1009,36 @@ export default function LeaveRequests() {
             />
           </div>
 
-          {/* Lọc theo Chi nhánh */}
-          <div className="w-full sm:flex-1 sm:min-w-[165px]">
-            {isBranchManager ? (
-              <div
-                title="Chi nhánh bị khóa theo quyền quản lý cơ sở"
-                className="w-full h-10 px-4 flex items-center gap-1.5 text-sm bg-surface-subtle border border-line rounded-full text-ink-muted cursor-not-allowed select-none truncate"
-              >
-                <span className="shrink-0">🔒</span>
-                <span className="truncate">
-                  {branches.find((b) => b.id === currentUser.branchId)?.branchName || 'Cơ sở của tôi'}
-                </span>
-              </div>
-            ) : (
-              <CustomSelect
-                value={branchFilter}
-                aria-label="Lọc theo chi nhánh"
-                onChange={(v) => {
-                  setBranchFilter(v);
-                  setCurrentPage(1);
-                }}
-                disabled={!isSuperAdmin}
-                options={[
-                  { value: '', label: 'Tất cả cơ sở' },
-                  ...branches.map((b) => ({ value: String(b.id), label: b.branchName })),
-                ]}
-              />
-            )}
-          </div>
+          {/* Lọc theo Chi nhánh (ẩn với Giáo viên) */}
+          {!isTeacher && (
+            <div className="w-full sm:flex-1 sm:min-w-[165px]">
+              {isBranchManager ? (
+                <div
+                  title="Chi nhánh bị khóa theo quyền quản lý cơ sở"
+                  className="w-full h-10 px-4 flex items-center gap-1.5 text-sm bg-surface-subtle border border-line rounded-full text-ink-muted cursor-not-allowed select-none truncate"
+                >
+                  <span className="shrink-0">🔒</span>
+                  <span className="truncate">
+                    {branches.find((b) => b.id === currentUser.branchId)?.branchName || 'Cơ sở của tôi'}
+                  </span>
+                </div>
+              ) : (
+                <CustomSelect
+                  value={branchFilter}
+                  aria-label="Lọc theo chi nhánh"
+                  onChange={(v) => {
+                    setBranchFilter(v);
+                    setCurrentPage(1);
+                  }}
+                  disabled={!isSuperAdmin}
+                  options={[
+                    { value: '', label: 'Tất cả cơ sở' },
+                    ...branches.map((b) => ({ value: String(b.id), label: b.branchName })),
+                  ]}
+                />
+              )}
+            </div>
+          )}
         </div>
 
         {/* Hàng 2: Segmented Status Pills + Lọc Khoảng ngày */}

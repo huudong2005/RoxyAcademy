@@ -93,6 +93,7 @@ public class AttendanceExportController(RoxyDbContext db, IAttendancePdfService 
         AttendancePdfPerson personModel;
         if (targetUser.Role == "Teacher")
         {
+            var teacherBranchFilter = Role == "Teacher" ? (User.GetBranchId() ?? -1) : (int?)null;
             var schedules = await db.Schedules
                 .AsNoTracking()
                 .Include(s => s.Class)
@@ -101,6 +102,7 @@ public class AttendanceExportController(RoxyDbContext db, IAttendancePdfService 
                     s.StudyDate >= startDate &&
                     s.StudyDate <= endDate &&
                     s.Status != "Cancelled" &&
+                    (!teacherBranchFilter.HasValue || s.Class.BranchId == teacherBranchFilter.Value) &&
                     (s.Class.TeacherId == targetUser.Id ||
                      s.Class.AssistantTeacherId == targetUser.Id ||
                      s.TeacherAttendances.Any(ta => ta.TeacherId == targetUser.Id)))

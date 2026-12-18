@@ -262,13 +262,12 @@ public class SessionEvaluationsController(RoxyDbContext db) : ControllerBase
         }
         else if (Role == "Teacher")
         {
+            var userBranchId = User.GetBranchId() ?? -1;
             classQuery = classQuery.Where(c =>
-                c.TeacherId == CurrentUserId ||
-                c.AssistantTeacherId == CurrentUserId ||
-                c.Schedules.Any(s => s.SubstituteTeacherId == CurrentUserId));
-
-            if (branchId.HasValue)
-                classQuery = classQuery.Where(c => c.BranchId == branchId.Value);
+                c.BranchId == userBranchId &&
+                (c.TeacherId == CurrentUserId ||
+                 c.AssistantTeacherId == CurrentUserId ||
+                 c.Schedules.Any(s => s.SubstituteTeacherId == CurrentUserId)));
         }
         else
         {
@@ -394,9 +393,11 @@ public class SessionEvaluationsController(RoxyDbContext db) : ControllerBase
         }
         else if (Role == "Teacher")
         {
-            var isClassTeacher = cls.TeacherId == CurrentUserId ||
-                cls.AssistantTeacherId == CurrentUserId ||
-                await db.Schedules.AnyAsync(s => s.ClassId == classId && s.SubstituteTeacherId == CurrentUserId);
+            var userBranchId = User.GetBranchId() ?? -1;
+            var isClassTeacher = cls.BranchId == userBranchId &&
+                (cls.TeacherId == CurrentUserId ||
+                 cls.AssistantTeacherId == CurrentUserId ||
+                 await db.Schedules.AnyAsync(s => s.ClassId == classId && s.SubstituteTeacherId == CurrentUserId));
             if (!isClassTeacher)
                 return StatusCode(StatusCodes.Status403Forbidden, new { message = "Bạn không phụ trách giảng dạy lớp học này." });
         }
@@ -495,11 +496,14 @@ public class SessionEvaluationsController(RoxyDbContext db) : ControllerBase
         }
         else if (Role == "Teacher")
         {
-            var teachesStudent = await db.StudentClasses.AnyAsync(sc =>
-                sc.StudentId == studentId &&
-                (sc.Class.TeacherId == CurrentUserId ||
-                 sc.Class.AssistantTeacherId == CurrentUserId ||
-                 db.Schedules.Any(s => s.ClassId == sc.ClassId && s.SubstituteTeacherId == CurrentUserId)));
+            var userBranchId = User.GetBranchId() ?? -1;
+            var teachesStudent = student.BranchId == userBranchId &&
+                await db.StudentClasses.AnyAsync(sc =>
+                    sc.StudentId == studentId &&
+                    sc.Class.BranchId == userBranchId &&
+                    (sc.Class.TeacherId == CurrentUserId ||
+                     sc.Class.AssistantTeacherId == CurrentUserId ||
+                     db.Schedules.Any(s => s.ClassId == sc.ClassId && s.SubstituteTeacherId == CurrentUserId)));
             if (!teachesStudent)
                 return StatusCode(StatusCodes.Status403Forbidden, new { message = "Bạn chỉ có quyền xem đánh giá sao của học viên thuộc lớp mình giảng dạy." });
         }
@@ -565,7 +569,9 @@ public class SessionEvaluationsController(RoxyDbContext db) : ControllerBase
 
         if (Role == "Teacher")
         {
-            if (schedule.Class.TeacherId != CurrentUserId && schedule.SubstituteTeacherId != CurrentUserId)
+            var userBranchId = User.GetBranchId() ?? -1;
+            if (schedule.Class.BranchId != userBranchId ||
+                (schedule.Class.TeacherId != CurrentUserId && schedule.Class.AssistantTeacherId != CurrentUserId && schedule.SubstituteTeacherId != CurrentUserId))
                 return StatusCode(StatusCodes.Status403Forbidden, new { message = "Bạn không phụ trách giảng dạy buổi học này." });
             return null;
         }

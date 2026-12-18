@@ -3,6 +3,7 @@ using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
 using RoxyAcademy.Api.Data;
 using RoxyAcademy.Api.Dtos;
+using RoxyAcademy.Api.Extensions;
 using RoxyAcademy.Api.Models;
 
 namespace RoxyAcademy.Api.Controllers;
@@ -16,7 +17,14 @@ public class BranchesController(RoxyDbContext db) : ControllerBase
 	[HttpGet]
 	public async Task<ActionResult<IEnumerable<BranchDto>>> GetBranches()
 	{
-		var branches = await db.Branches
+		var query = db.Branches.AsQueryable();
+		if (User.GetRole() == "Teacher")
+		{
+			var userBranchId = User.GetBranchId() ?? -1;
+			query = query.Where(b => b.Id == userBranchId);
+		}
+
+		var branches = await query
 			.Select(b => new BranchDto(
 				b.Id,
 				b.BranchName,
@@ -37,6 +45,11 @@ public class BranchesController(RoxyDbContext db) : ControllerBase
 	[HttpGet("{id}")]
 	public async Task<ActionResult<BranchDto>> GetBranch(int id)
 	{
+		if (User.GetRole() == "Teacher" && id != (User.GetBranchId() ?? -1))
+		{
+			return Forbid();
+		}
+
 		var branch = await db.Branches
 			.Where(b => b.Id == id)
 			.Select(b => new BranchDto(

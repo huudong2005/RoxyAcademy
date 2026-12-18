@@ -196,9 +196,10 @@ public class DashboardController(RoxyDbContext db) : ControllerBase
         {
             "SuperAdmin" => q,
             "BranchManager" => q.Where(s => s.BranchId == UserBranchId),
-            "Teacher" => q.Where(s => db.StudentClasses.Any(sc =>
+            "Teacher" => q.Where(s => s.BranchId == UserBranchId && db.StudentClasses.Any(sc =>
                 sc.StudentId == s.Id && sc.Status == "Active" &&
-                db.Classes.Any(c => c.Id == sc.ClassId && c.TeacherId == UserId))),
+                db.Classes.Any(c => c.Id == sc.ClassId && c.BranchId == UserBranchId &&
+                    (c.TeacherId == UserId || c.AssistantTeacherId == UserId)))),
             "Parent" => q.Where(s => s.ParentId == UserId),
             "Student" => q.Where(s => s.UserId == UserId),
             _ => q.Where(_ => false)
@@ -212,7 +213,7 @@ public class DashboardController(RoxyDbContext db) : ControllerBase
         {
             "SuperAdmin" => q,
             "BranchManager" => q.Where(c => c.BranchId == UserBranchId),
-            "Teacher" => q.Where(c => c.TeacherId == UserId),
+            "Teacher" => q.Where(c => c.BranchId == UserBranchId && (c.TeacherId == UserId || c.AssistantTeacherId == UserId)),
             "Parent" => q.Where(c => db.StudentClasses.Any(sc => sc.ClassId == c.Id && sc.Student!.ParentId == UserId)),
             "Student" => q.Where(c => db.StudentClasses.Any(sc => sc.ClassId == c.Id && sc.Student!.UserId == UserId)),
             _ => q.Where(_ => false)
@@ -230,8 +231,10 @@ public class DashboardController(RoxyDbContext db) : ControllerBase
                 (lr.Student != null && lr.Student.BranchId == UserBranchId) ||
                 (lr.User != null && lr.User.BranchId == UserBranchId)),
             "Teacher" => q.Where(lr =>
-                (lr.TeacherId == UserId || (lr.RequesterType == "Teacher" && lr.RequestedBy == UserId)) ||
-                (lr.RequesterType == "Student" && lr.Class != null && lr.Class.TeacherId == UserId)),
+                ((lr.Class == null || lr.Class.BranchId == UserBranchId) &&
+                 (lr.TeacherId == UserId || (lr.RequesterType == "Teacher" && lr.RequestedBy == UserId))) ||
+                (lr.RequesterType == "Student" && lr.Class != null && lr.Class.BranchId == UserBranchId &&
+                 (lr.Class.TeacherId == UserId || lr.Class.AssistantTeacherId == UserId))),
             "Parent" => q.Where(lr =>
                 lr.RequesterType == "Student" && lr.Student != null && lr.Student.ParentId == UserId),
             "Student" => q.Where(lr =>
@@ -260,7 +263,8 @@ public class DashboardController(RoxyDbContext db) : ControllerBase
         {
             "SuperAdmin" => q,
             "BranchManager" => q.Where(s => s.Class.BranchId == UserBranchId),
-            "Teacher" => q.Where(s => s.Class.TeacherId == UserId || s.SubstituteTeacherId == UserId),
+            "Teacher" => q.Where(s => s.Class.BranchId == UserBranchId &&
+                (s.Class.TeacherId == UserId || s.Class.AssistantTeacherId == UserId || s.SubstituteTeacherId == UserId)),
             "Parent" => q.Where(s => db.StudentClasses.Any(sc =>
                 sc.ClassId == s.ClassId && sc.Status == "Active" && sc.Student.ParentId == UserId)),
             "Student" => q.Where(s => db.StudentClasses.Any(sc =>

@@ -41,9 +41,12 @@ public class LessonProgressesController(RoxyDbContext db) : ControllerBase
                 break;
 
             case "Teacher":
-                q = q.Where(lp => lp.Class.TeacherId == UserId
-                    || (lp.ScheduleId != null && lp.Schedule!.SubstituteTeacherId == UserId)
-                    || db.Schedules.Any(s => s.ClassId == lp.ClassId && s.SubstituteTeacherId == UserId));
+                var teacherBranchId = User.GetBranchId() ?? -1;
+                q = q.Where(lp => lp.Class.BranchId == teacherBranchId
+                    && (lp.Class.TeacherId == UserId
+                        || lp.Class.AssistantTeacherId == UserId
+                        || (lp.ScheduleId != null && lp.Schedule!.SubstituteTeacherId == UserId)
+                        || db.Schedules.Any(s => s.ClassId == lp.ClassId && s.SubstituteTeacherId == UserId)));
                 break;
 
             case "Parent":
@@ -70,7 +73,7 @@ public class LessonProgressesController(RoxyDbContext db) : ControllerBase
             q = q.Where(lp => lp.ClassId == classId.Value);
         }
 
-        if (branchId.HasValue && Role != "BranchManager")
+        if (branchId.HasValue && Role != "BranchManager" && Role != "Teacher")
         {
             q = q.Where(lp => lp.Class.BranchId == branchId.Value);
         }
@@ -129,9 +132,12 @@ public class LessonProgressesController(RoxyDbContext db) : ControllerBase
                 break;
 
             case "Teacher":
-                bool isTeacher = lp.Class.TeacherId == UserId
-                    || (lp.ScheduleId != null && lp.Schedule?.SubstituteTeacherId == UserId)
-                    || await db.Schedules.AnyAsync(s => s.ClassId == lp.ClassId && s.SubstituteTeacherId == UserId);
+                var teacherBranchId = User.GetBranchId() ?? -1;
+                bool isTeacher = lp.Class.BranchId == teacherBranchId
+                    && (lp.Class.TeacherId == UserId
+                        || lp.Class.AssistantTeacherId == UserId
+                        || (lp.ScheduleId != null && lp.Schedule?.SubstituteTeacherId == UserId)
+                        || await db.Schedules.AnyAsync(s => s.ClassId == lp.ClassId && s.SubstituteTeacherId == UserId));
                 if (!isTeacher)
                     return Forbid();
                 break;
@@ -193,8 +199,9 @@ public class LessonProgressesController(RoxyDbContext db) : ControllerBase
         }
         else if (Role == "Teacher")
         {
-            bool isTeacherOfClass = cls.TeacherId == UserId;
-            if (!isTeacherOfClass && req.ScheduleId.HasValue)
+            var userBranchId = User.GetBranchId() ?? -1;
+            bool isTeacherOfClass = cls.BranchId == userBranchId && (cls.TeacherId == UserId || cls.AssistantTeacherId == UserId);
+            if (!isTeacherOfClass && cls.BranchId == userBranchId && req.ScheduleId.HasValue)
             {
                 isTeacherOfClass = await db.Schedules.AnyAsync(s => s.Id == req.ScheduleId.Value && s.ClassId == req.ClassId && s.SubstituteTeacherId == UserId);
             }
@@ -252,8 +259,10 @@ public class LessonProgressesController(RoxyDbContext db) : ControllerBase
         }
         else if (Role == "Teacher")
         {
-            bool isAuthorizedTeacher = progress.Class.TeacherId == UserId || progress.CreatedBy == UserId;
-            if (!isAuthorizedTeacher && progress.ScheduleId.HasValue)
+            var userBranchId = User.GetBranchId() ?? -1;
+            bool isAuthorizedTeacher = progress.Class.BranchId == userBranchId
+                && (progress.Class.TeacherId == UserId || progress.Class.AssistantTeacherId == UserId || progress.CreatedBy == UserId);
+            if (!isAuthorizedTeacher && progress.Class.BranchId == userBranchId && progress.ScheduleId.HasValue)
             {
                 isAuthorizedTeacher = await db.Schedules.AnyAsync(s => s.Id == progress.ScheduleId.Value && s.SubstituteTeacherId == UserId);
             }
@@ -300,7 +309,9 @@ public class LessonProgressesController(RoxyDbContext db) : ControllerBase
         }
         else if (Role == "Teacher")
         {
-            bool isAuthorizedTeacher = progress.Class.TeacherId == UserId || progress.CreatedBy == UserId;
+            var userBranchId = User.GetBranchId() ?? -1;
+            bool isAuthorizedTeacher = progress.Class.BranchId == userBranchId
+                && (progress.Class.TeacherId == UserId || progress.Class.AssistantTeacherId == UserId || progress.CreatedBy == UserId);
             if (!isAuthorizedTeacher)
             {
                 return StatusCode(StatusCodes.Status403Forbidden, new { message = "Bạn không có quyền xóa ghi nhận tiến độ này." });

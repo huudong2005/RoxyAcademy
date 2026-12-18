@@ -62,7 +62,9 @@ public class GradesController(RoxyDbContext db) : ControllerBase
                 q = q.Where(g => g.StudentClass!.Class!.BranchId == branchId);
                 break;
             case "Teacher":
-                q = q.Where(g => g.StudentClass!.Class!.TeacherId == UserId);
+                var teacherBranchId = User.GetBranchId() ?? -1;
+                q = q.Where(g => g.StudentClass!.Class!.BranchId == teacherBranchId &&
+                    (g.StudentClass.Class.TeacherId == UserId || g.StudentClass.Class.AssistantTeacherId == UserId));
                 break;
             case "Parent":
                 q = q.Where(g => g.StudentClass!.Student!.ParentId == UserId);
@@ -107,7 +109,8 @@ public class GradesController(RoxyDbContext db) : ControllerBase
         if (studentClass == null)
             return BadRequest(new { message = "Học viên chưa được ghi danh vào lớp này." });
 
-        if (Role == "Teacher" && studentClass.Class!.TeacherId != UserId)
+        if (Role == "Teacher" && (studentClass.Class!.BranchId != (User.GetBranchId() ?? -1) ||
+            (studentClass.Class.TeacherId != UserId && studentClass.Class.AssistantTeacherId != UserId)))
             return StatusCode(StatusCodes.Status403Forbidden, new { message = "Bạn không phụ trách lớp này." });
 
         if (Role == "BranchManager" && studentClass.Class!.BranchId != User.GetBranchId())
@@ -147,7 +150,8 @@ public class GradesController(RoxyDbContext db) : ControllerBase
 
         if (grade == null) return NotFound(new { message = "Không tìm thấy điểm số này." });
 
-        if (Role == "Teacher" && grade.StudentClass!.Class!.TeacherId != UserId)
+        if (Role == "Teacher" && (grade.StudentClass!.Class!.BranchId != (User.GetBranchId() ?? -1) ||
+            (grade.StudentClass.Class.TeacherId != UserId && grade.StudentClass.Class.AssistantTeacherId != UserId)))
             return StatusCode(StatusCodes.Status403Forbidden, new { message = "Bạn không phụ trách lớp này." });
 
         if (Role == "BranchManager" && grade.StudentClass!.Class!.BranchId != User.GetBranchId())

@@ -135,10 +135,12 @@ public class HomeworksController(RoxyDbContext db) : ControllerBase
                 break;
 
             case "Teacher":
-                q = q.Where(h => h.Class.TeacherId == UserId
-                    || h.Class.AssistantTeacherId == UserId
-                    || (h.ScheduleId != null && h.Schedule!.SubstituteTeacherId == UserId)
-                    || db.Schedules.Any(s => s.ClassId == h.ClassId && s.SubstituteTeacherId == UserId));
+                var teacherBranchId = User.GetBranchId() ?? -1;
+                q = q.Where(h => h.Class.BranchId == teacherBranchId
+                    && (h.Class.TeacherId == UserId
+                        || h.Class.AssistantTeacherId == UserId
+                        || (h.ScheduleId != null && h.Schedule!.SubstituteTeacherId == UserId)
+                        || db.Schedules.Any(s => s.ClassId == h.ClassId && s.SubstituteTeacherId == UserId)));
                 break;
 
             case "Parent":
@@ -170,7 +172,7 @@ public class HomeworksController(RoxyDbContext db) : ControllerBase
             q = q.Where(h => h.ScheduleId == scheduleId.Value);
         }
 
-        if (branchId.HasValue && Role != "BranchManager")
+        if (branchId.HasValue && Role != "BranchManager" && Role != "Teacher")
         {
             q = q.Where(h => h.Class.BranchId == branchId.Value);
         }
@@ -246,7 +248,8 @@ public class HomeworksController(RoxyDbContext db) : ControllerBase
         }
         else if (Role == "Teacher")
         {
-            if (cls.TeacherId != UserId && cls.AssistantTeacherId != UserId)
+            var userBranchId = User.GetBranchId() ?? -1;
+            if (cls.BranchId != userBranchId || (cls.TeacherId != UserId && cls.AssistantTeacherId != UserId))
                 return StatusCode(StatusCodes.Status403Forbidden, new { message = "Bạn không phụ trách lớp học này." });
         }
 
@@ -327,10 +330,12 @@ public class HomeworksController(RoxyDbContext db) : ControllerBase
                 break;
 
             case "Teacher":
-                bool isTeacher = h.Class.TeacherId == UserId
-                    || h.Class.AssistantTeacherId == UserId
-                    || (h.ScheduleId != null && h.Schedule?.SubstituteTeacherId == UserId)
-                    || await db.Schedules.AnyAsync(s => s.ClassId == h.ClassId && s.SubstituteTeacherId == UserId);
+                var teacherBranchId = User.GetBranchId() ?? -1;
+                bool isTeacher = h.Class.BranchId == teacherBranchId
+                    && (h.Class.TeacherId == UserId
+                        || h.Class.AssistantTeacherId == UserId
+                        || (h.ScheduleId != null && h.Schedule?.SubstituteTeacherId == UserId)
+                        || await db.Schedules.AnyAsync(s => s.ClassId == h.ClassId && s.SubstituteTeacherId == UserId));
                 if (!isTeacher)
                     return Forbid();
                 break;
@@ -402,7 +407,8 @@ public class HomeworksController(RoxyDbContext db) : ControllerBase
         }
         else if (Role == "Teacher")
         {
-            if (cls.TeacherId != UserId && cls.AssistantTeacherId != UserId)
+            var userBranchId = User.GetBranchId() ?? -1;
+            if (cls.BranchId != userBranchId || (cls.TeacherId != UserId && cls.AssistantTeacherId != UserId))
                 return StatusCode(StatusCodes.Status403Forbidden, new { message = "Bạn không phụ trách lớp học này." });
         }
 
@@ -528,8 +534,9 @@ public class HomeworksController(RoxyDbContext db) : ControllerBase
         }
         else if (Role == "Teacher")
         {
-            bool isTeacherOfClass = cls.TeacherId == UserId || cls.AssistantTeacherId == UserId;
-            if (!isTeacherOfClass && req.ScheduleId.HasValue)
+            var userBranchId = User.GetBranchId() ?? -1;
+            bool isTeacherOfClass = cls.BranchId == userBranchId && (cls.TeacherId == UserId || cls.AssistantTeacherId == UserId);
+            if (!isTeacherOfClass && cls.BranchId == userBranchId && req.ScheduleId.HasValue)
             {
                 isTeacherOfClass = await db.Schedules.AnyAsync(s => s.Id == req.ScheduleId.Value && s.ClassId == req.ClassId && s.SubstituteTeacherId == UserId);
             }
@@ -595,10 +602,12 @@ public class HomeworksController(RoxyDbContext db) : ControllerBase
         }
         else if (Role == "Teacher")
         {
-            bool isAuthorizedTeacher = homework.Class.TeacherId == UserId
-                || homework.Class.AssistantTeacherId == UserId
-                || homework.CreatedBy == UserId;
-            if (!isAuthorizedTeacher && homework.ScheduleId.HasValue)
+            var userBranchId = User.GetBranchId() ?? -1;
+            bool isAuthorizedTeacher = homework.Class.BranchId == userBranchId
+                && (homework.Class.TeacherId == UserId
+                    || homework.Class.AssistantTeacherId == UserId
+                    || homework.CreatedBy == UserId);
+            if (!isAuthorizedTeacher && homework.Class.BranchId == userBranchId && homework.ScheduleId.HasValue)
             {
                 isAuthorizedTeacher = await db.Schedules.AnyAsync(s => s.Id == homework.ScheduleId.Value && s.SubstituteTeacherId == UserId);
             }
@@ -648,9 +657,11 @@ public class HomeworksController(RoxyDbContext db) : ControllerBase
         }
         else if (Role == "Teacher")
         {
-            bool isAuthorizedTeacher = homework.Class.TeacherId == UserId
-                || homework.Class.AssistantTeacherId == UserId
-                || homework.CreatedBy == UserId;
+            var userBranchId = User.GetBranchId() ?? -1;
+            bool isAuthorizedTeacher = homework.Class.BranchId == userBranchId
+                && (homework.Class.TeacherId == UserId
+                    || homework.Class.AssistantTeacherId == UserId
+                    || homework.CreatedBy == UserId);
             if (!isAuthorizedTeacher)
                 return StatusCode(StatusCodes.Status403Forbidden, new { message = "Bạn không có quyền xóa bài tập này." });
         }

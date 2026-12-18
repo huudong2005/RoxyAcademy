@@ -32,7 +32,10 @@ public class StudentClassesController(RoxyDbContext db) : ControllerBase
 		else if (Role == "Student")
 			q = q.Where(sc => sc.Student.UserId == UserId);
 		else if (Role == "Teacher")
-			q = q.Where(sc => sc.Class.TeacherId == UserId);
+		{
+			var branchId = User.GetBranchId() ?? -1;
+			q = q.Where(sc => sc.Class.BranchId == branchId && (sc.Class.TeacherId == UserId || sc.Class.AssistantTeacherId == UserId));
+		}
 		else if (Role == "BranchManager")
 		{
 			var branchId = User.GetBranchId();

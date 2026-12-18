@@ -49,6 +49,7 @@ export default function Students() {
   const isStaff = currentUser.role === 'SuperAdmin' || currentUser.role === 'BranchManager';
   const isSuperAdmin = currentUser.role === 'SuperAdmin';
   const isBranchManager = currentUser.role === 'BranchManager';
+  const isTeacher = currentUser.role === 'Teacher';
   const isParent = currentUser.role === 'Parent';
   const canViewInternalNote = isStaff || currentUser.role === 'Teacher';
 
@@ -68,8 +69,10 @@ export default function Students() {
   const validStatuses = ['Active', 'Paused', 'Graduated', 'Dropped'];
   const [search, setSearch] = useState('');
   const [branchFilter, setBranchFilter] = useState(
-    isBranchManager && currentUser.branchId
+    (isBranchManager || isTeacher) && currentUser.branchId
       ? currentUser.branchId
+      : isTeacher
+      ? ''
       : initialBranchId && /^\d+$/.test(initialBranchId)
       ? initialBranchId
       : ''
@@ -267,8 +270,11 @@ export default function Students() {
           pageSize,
         };
 
+        const effectiveBranchId = isTeacher
+          ? (currentUser.branchId ? String(currentUser.branchId) : '')
+          : branchFilter;
         if (search.trim()) params.search = search.trim();
-        if (branchFilter) params.branchId = branchFilter;
+        if (effectiveBranchId) params.branchId = effectiveBranchId;
         if (classFilter) params.classId = classFilter;
         if (statusFilter) params.status = statusFilter;
 
@@ -395,7 +401,7 @@ export default function Students() {
 
   const handleResetFilters = () => {
     setSearch('');
-    if (isBranchManager && currentUser.branchId) {
+    if ((isBranchManager || isTeacher) && currentUser.branchId) {
       setBranchFilter(currentUser.branchId);
     } else {
       setBranchFilter('');
@@ -974,21 +980,23 @@ export default function Students() {
             />
           </div>
 
-          {/* Lọc theo Chi nhánh */}
-          <CustomSelect
-            value={branchFilter}
-            onChange={(v) => {
-              setBranchFilter(v);
-              setPage(1);
-            }}
-            disabled={isBranchManager} // BranchManager bị khóa theo chi nhánh mình
-            wrapperClassName="w-full sm:w-auto sm:min-w-[165px]"
-            aria-label="Lọc theo chi nhánh"
-            options={[
-              ...(!isBranchManager ? [{ value: '', label: 'Tất cả cơ sở' }] : []),
-              ...branches.map((b) => ({ value: String(b.id), label: b.branchName })),
-            ]}
-          />
+          {/* Lọc theo Chi nhánh (ẩn với Giáo viên) */}
+          {!isTeacher && (
+            <CustomSelect
+              value={branchFilter}
+              onChange={(v) => {
+                setBranchFilter(v);
+                setPage(1);
+              }}
+              disabled={isBranchManager} // BranchManager bị khóa theo chi nhánh mình
+              wrapperClassName="w-full sm:w-auto sm:min-w-[165px]"
+              aria-label="Lọc theo chi nhánh"
+              options={[
+                ...(!isBranchManager ? [{ value: '', label: 'Tất cả cơ sở' }] : []),
+                ...branches.map((b) => ({ value: String(b.id), label: b.branchName })),
+              ]}
+            />
+          )}
 
           {/* Lọc theo Lớp học */}
           <CustomSelect

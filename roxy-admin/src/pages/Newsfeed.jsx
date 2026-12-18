@@ -29,6 +29,8 @@ export default function Newsfeed() {
 
   const isSuperAdmin = currentUser?.role === 'SuperAdmin';
   const isBranchManager = currentUser?.role === 'BranchManager';
+  const isTeacher = currentUser?.role === 'Teacher';
+  const isBranchLocked = isBranchManager || isTeacher;
   const canCreate = isSuperAdmin || isBranchManager;
   const managerBranchId = currentUser?.branchId ? Number(currentUser.branchId) : null;
 
@@ -40,7 +42,7 @@ export default function Newsfeed() {
 
   // Bộ lọc
   const [branchFilter, setBranchFilter] = useState(
-    isBranchManager && managerBranchId ? String(managerBranchId) : ''
+    isBranchLocked && managerBranchId ? String(managerBranchId) : ''
   );
   const [audienceFilter, setAudienceFilter] = useState('all'); // 'all' | 'All' | 'Parents' | 'Teachers'
   const [searchTerm, setSearchTerm] = useState('');
@@ -101,8 +103,13 @@ export default function Newsfeed() {
       setError('');
       try {
         const params = {};
-        if (branchFilter) {
-          params.branchId = Number(branchFilter);
+        const effectiveBranchId = isBranchLocked
+          ? managerBranchId
+            ? String(managerBranchId)
+            : ''
+          : branchFilter;
+        if (effectiveBranchId) {
+          params.branchId = Number(effectiveBranchId);
         }
         const res = await axiosClient.get('/Newsfeeds', { params });
         if (!ignore) {
@@ -244,10 +251,10 @@ export default function Newsfeed() {
 
           {/* Branch Filter */}
           <div className="lg:col-span-4">
-            {isBranchManager ? (
+            {isBranchLocked ? (
               <CustomSelect
                 value={branchFilter}
-                disabled={isBranchManager}
+                disabled={isBranchLocked}
                 onChange={(v) => setBranchFilter(v)}
                 aria-label="Lọc theo chi nhánh"
                 options={
