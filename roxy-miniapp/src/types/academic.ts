@@ -346,6 +346,20 @@ export function toLocalYearMonth(d: Date): string {
   return `${year}-${month}`;
 }
 
+export function getCurrentVnYearMonth(): { year: number; month: number } {
+  const now = new Date();
+  const parts = new Intl.DateTimeFormat('en-CA', {
+    timeZone: 'Asia/Ho_Chi_Minh',
+    year: 'numeric',
+    month: '2-digit',
+  }).formatToParts(now);
+  const year =
+    Number(parts.find((p) => p.type === 'year')?.value) || now.getFullYear();
+  const month =
+    Number(parts.find((p) => p.type === 'month')?.value) || now.getMonth() + 1;
+  return { year, month };
+}
+
 export function addDays(base: Date, days: number): Date {
   const copy = new Date(
     base.getFullYear(),

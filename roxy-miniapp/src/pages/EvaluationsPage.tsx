@@ -17,24 +17,11 @@ import { useAuth } from '@/context/authContext';
 import {
   formatDateDdMmYyyy,
   formatTimeRange,
+  getCurrentVnYearMonth,
   type StudentMonthlyStarsResponse,
 } from '@/types/academic';
 
 const STAR_VALUES = [1, 2, 3, 4, 5] as const;
-
-function getCurrentVnYearMonth(): { year: number; month: number } {
-  const now = new Date();
-  const parts = new Intl.DateTimeFormat('en-CA', {
-    timeZone: 'Asia/Ho_Chi_Minh',
-    year: 'numeric',
-    month: '2-digit',
-  }).formatToParts(now);
-  const year =
-    Number(parts.find((p) => p.type === 'year')?.value) || now.getFullYear();
-  const month =
-    Number(parts.find((p) => p.type === 'month')?.value) || now.getMonth() + 1;
-  return { year, month };
-}
 
 function extractApiErrorMessage(err: any, fallback: string): string {
   const apiMsg = err?.response?.data?.message;
@@ -341,9 +328,19 @@ export default function EvaluationsPage() {
                 })}
               </div>
 
-              {s.comment && (
-                <p className="whitespace-pre-line rounded-xl border border-line/70 bg-surface-subtle p-3 text-xs leading-relaxed text-ink">
-                  {s.comment}
+              {/* Nhận xét của giáo viên (luôn hiển thị rõ ngay dưới buổi học) */}
+              {s.comment && s.comment.trim() ? (
+                <div className="rounded-xl border border-line/70 bg-surface-subtle p-3 space-y-1">
+                  <p className="text-[11px] font-semibold text-teal">
+                    Nhận xét của giáo viên
+                  </p>
+                  <p className="whitespace-pre-line text-xs leading-relaxed text-ink">
+                    {s.comment.trim()}
+                  </p>
+                </div>
+              ) : (
+                <p className="rounded-xl border border-dashed border-line/80 bg-surface-subtle/60 px-3 py-2.5 text-xs italic text-ink-muted">
+                  Giáo viên chưa nhận xét
                 </p>
               )}
 

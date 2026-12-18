@@ -1,4 +1,5 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
+import { useNavigate } from 'react-router-dom';
 import {
   changePassword,
   updateMe,
@@ -8,6 +9,7 @@ import {
   AlertTriangleOutlineIcon,
   CameraOutlineIcon,
   CheckOutlineIcon,
+  ChevronRightOutlineIcon,
   EyeOffOutlineIcon,
   EyeOutlineIcon,
   LockOutlineIcon,
@@ -15,6 +17,7 @@ import {
   MailOutlineIcon,
   PhoneOutlineIcon,
   RefreshOutlineIcon,
+  StarIcon,
 } from '@/components/icons';
 import {
   Badge,
@@ -62,6 +65,7 @@ function getInitials(name?: string | null): string {
 }
 
 export default function AccountPage() {
+  const navigate = useNavigate();
   const {
     user,
     students,
@@ -371,6 +375,38 @@ export default function AccountPage() {
             ))}
           </ul>
         )}
+      </Card>
+
+      {/* 2b. Lối vào Sao và nhận xét của con */}
+      <Card
+        interactive
+        role="button"
+        tabIndex={0}
+        onClick={() => navigate('/evaluations')}
+        onKeyDown={(e) => {
+          if (e.key === 'Enter' || e.key === ' ') {
+            e.preventDefault();
+            navigate('/evaluations');
+          }
+        }}
+        className="p-4 cursor-pointer"
+      >
+        <div className="flex items-center justify-between gap-3">
+          <div className="flex min-w-0 items-center gap-3">
+            <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full border border-gold/40 bg-gold-soft text-[#D9A441]">
+              <StarIcon filled className="h-5 w-5" />
+            </div>
+            <div className="min-w-0">
+              <h3 className="text-sm font-bold text-ink">
+                Sao và nhận xét của con
+              </h3>
+              <p className="mt-0.5 truncate text-xs text-ink-secondary">
+                Xem tổng sao tháng và nhận xét giáo viên từng buổi học
+              </p>
+            </div>
+          </div>
+          <ChevronRightOutlineIcon className="h-4 w-4 shrink-0 text-ink-muted" />
+        </div>
       </Card>
 
       {/* 3. Form sửa thông tin liên hệ */}

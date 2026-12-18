@@ -4,12 +4,12 @@ import {
   attachAttendanceForSchedules,
   fetchActiveClassIdsForStudent,
   fetchCurrentMonthTuitionsForStudent,
+  fetchStudentMonthlyStars,
   fetchStudentSchedules,
   fetchUpcomingHomeworksForStudent,
 } from '@/api/academicApi';
 import {
   AlertTriangleOutlineIcon,
-  AwardOutlineIcon,
   BookOutlineIcon,
   CalendarOutlineIcon,
   ChevronRightOutlineIcon,
@@ -17,6 +17,7 @@ import {
   HomeOutlineIcon,
   MapPinOutlineIcon,
   RefreshOutlineIcon,
+  StarIcon,
   UserOutlineIcon,
   WalletOutlineIcon,
 } from '@/components/icons';
@@ -30,11 +31,13 @@ import {
   formatUtcDateDdMmYyyyVn,
   formatVnd,
   getAttendanceBadgeMeta,
+  getCurrentVnYearMonth,
   getScheduleStatusMeta,
   toLocalYearMonth,
   toLocalYyyyMmDd,
   type HomeworkDto,
   type ScheduleWithAttendance,
+  type StudentMonthlyStarsResponse,
   type TuitionDto,
 } from '@/types/academic';
 
@@ -46,12 +49,14 @@ export default function TodayPage() {
   const [todaySchedules, setTodaySchedules] = useState<ScheduleWithAttendance[]>([]);
   const [upcomingHomeworks, setUpcomingHomeworks] = useState<HomeworkDto[]>([]);
   const [monthTuitions, setMonthTuitions] = useState<TuitionDto[]>([]);
+  const [monthlyStars, setMonthlyStars] = useState<StudentMonthlyStarsResponse | null>(null);
 
   const loadTodayOverview = useCallback(async () => {
     if (!activeStudent) {
       setTodaySchedules([]);
       setUpcomingHomeworks([]);
       setMonthTuitions([]);
+      setMonthlyStars(null);
       return;
     }
 
@@ -63,10 +68,11 @@ export default function TodayPage() {
       const todayStr = toLocalYyyyMmDd(now);
       const next7DaysStr = toLocalYyyyMmDd(addDays(now, 7));
       const currentYearMonth = toLocalYearMonth(now);
+      const vnYearMonth = getCurrentVnYearMonth();
 
       const activeClassIds = await fetchActiveClassIdsForStudent(activeStudent.id);
 
-      const [rawSchedules, homeworks, tuitions] = await Promise.all([
+      const [rawSchedules, homeworks, tuitions, starsRes] = await Promise.all([
         fetchStudentSchedules({
           fromDate: todayStr,
           toDate: todayStr,
@@ -78,6 +84,11 @@ export default function TodayPage() {
           activeClassIds,
         }),
         fetchCurrentMonthTuitionsForStudent(activeStudent.id, currentYearMonth),
+        fetchStudentMonthlyStars(
+          activeStudent.id,
+          vnYearMonth.year,
+          vnYearMonth.month
+        ),
       ]);
 
       const sortedSchedules = [...rawSchedules].sort((a, b) =>
@@ -91,6 +102,7 @@ export default function TodayPage() {
       setTodaySchedules(schedulesWithAtt);
       setUpcomingHomeworks(homeworks);
       setMonthTuitions(tuitions);
+      setMonthlyStars(starsRes);
     } catch (err: any) {
       const apiMsg = err?.response?.data?.message;
       setError(
@@ -110,8 +122,11 @@ export default function TodayPage() {
   }, [studentsLoading, loadTodayOverview]);
 
   const now = new Date();
+  const vnNow = getCurrentVnYearMonth();
   const todayDisplay = formatDateDdMmYyyy(toLocalYyyyMmDd(now));
-  const currentMonthLabel = `${String(now.getMonth() + 1).padStart(2, '0')}/${now.getFullYear()}`;
+  const currentMonthLabel = `${String(vnNow.month).padStart(2, '0')}/${vnNow.year}`;
+  const totalMonthStars = monthlyStars?.totalStars ?? 0;
+  const evaluatedSessionsCount = monthlyStars?.evaluatedSessions ?? 0;
 
   const totalMustPay = monthTuitions.reduce(
     (sum, t) => sum + (Number(t.finalAmount) || 0),
@@ -195,6 +210,55 @@ export default function TodayPage() {
             </p>
           </div>
           <Badge variant="gold">Mã #{activeStudent.id}</Badge>
+        </div>
+      </Card>
+
+      {/* Thẻ nổi bật: Sao của con trong tháng hiện tại */}
+      <Card
+        interactive
+        role="button"
+        tabIndex={0}
+        onClick={() => navigate('/evaluations')}
+        onKeyDown={(e) => {
+          if (e.key === 'Enter' || e.key === ' ') {
+            e.preventDefault();
+            navigate('/evaluations');
+          }
+        }}
+        className="border-gold/50 bg-gradient-to-br from-gold-soft/75 via-surface to-surface p-5 cursor-pointer"
+      >
+        <div className="flex items-center justify-between gap-3">
+          <div className="flex items-center gap-3 min-w-0">
+            <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full border border-gold/50 bg-gold-soft text-[#D9A441]">
+              <StarIcon filled className="h-5 w-5" />
+            </div>
+            <div className="min-w-0">
+              <div className="flex items-center gap-2">
+                <h3 className="text-sm font-bold text-ink">Sao của con</h3>
+                <Badge variant="gold">Tháng {currentMonthLabel}</Badge>
+              </div>
+              {loading ? (
+                <div className="mt-1.5 h-4 w-36 animate-pulse rounded bg-surface-subtle" />
+              ) : (
+                <div className="mt-1 flex flex-wrap items-center gap-x-2.5 gap-y-0.5 text-xs">
+                  <span className="inline-flex items-center gap-1 font-bold text-teal tabular-nums">
+                    <StarIcon filled className="h-3.5 w-3.5 text-[#D9A441]" />
+                    {totalMonthStars} sao
+                  </span>
+                  <span className="text-ink-muted">•</span>
+                  <span className="text-ink-secondary tabular-nums">
+                    {evaluatedSessionsCount > 0
+                      ? `${evaluatedSessionsCount} buổi đã chấm`
+                      : 'Chưa có buổi chấm sao'}
+                  </span>
+                </div>
+              )}
+            </div>
+          </div>
+          <div className="flex shrink-0 items-center gap-1 text-xs font-semibold text-teal">
+            <span>Chi tiết</span>
+            <ChevronRightOutlineIcon className="h-4 w-4 text-teal" />
+          </div>
         </div>
       </Card>
 
@@ -443,38 +507,6 @@ export default function TodayPage() {
             </div>
           </div>
         )}
-      </Card>
-
-      {/* Khối 5: Đánh giá tháng */}
-      <Card
-        interactive
-        role="button"
-        tabIndex={0}
-        onClick={() => navigate('/evaluations')}
-        onKeyDown={(e) => {
-          if (e.key === 'Enter' || e.key === ' ') {
-            e.preventDefault();
-            navigate('/evaluations');
-          }
-        }}
-        className="p-5 cursor-pointer"
-      >
-        <div className="flex items-center justify-between gap-3">
-          <div className="flex items-center gap-3 min-w-0">
-            <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full border border-gold/40 bg-gold-soft text-teal">
-              <AwardOutlineIcon className="h-5 w-5" />
-            </div>
-            <div className="min-w-0">
-              <h3 className="text-sm font-bold text-ink">
-                Đánh giá tháng
-              </h3>
-              <p className="mt-0.5 text-xs text-ink-secondary truncate">
-                Xem nhận xét định kỳ của giáo viên dành cho bé
-              </p>
-            </div>
-          </div>
-          <ChevronRightOutlineIcon className="h-4 w-4 shrink-0 text-ink-muted" />
-        </div>
       </Card>
     </div>
   );
