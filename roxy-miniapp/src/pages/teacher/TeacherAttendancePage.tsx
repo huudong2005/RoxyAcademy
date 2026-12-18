@@ -81,7 +81,7 @@ interface StudentAttendanceRow {
   studentId: number;
   studentName: string;
   status: AttendanceMarkStatus | null;
-  note: string;
+  note: string | null;
   stars: number | null;
   comment: string;
   hadSavedStars: boolean;
@@ -170,13 +170,186 @@ function mergeAttendanceAndEvaluations(
       studentId: item.studentId,
       studentName: item.studentName?.trim() || `Học viên #${item.studentId}`,
       status,
-      note: item.note || '',
+      note: item.note ?? null,
       stars: absent ? null : savedStars,
       comment: absent ? '' : ev?.comment || '',
       hadSavedStars: savedStars !== null,
     };
   });
 }
+
+interface StudentAttendanceCardProps {
+  row: StudentAttendanceRow;
+  index: number;
+  isFutureSession: boolean;
+  isMissing: boolean;
+  saving: boolean;
+  onSelectStatus: (studentId: number, status: AttendanceMarkStatus) => void;
+  onSelectStar: (studentId: number, starValue: number) => void;
+  onCommentChange: (studentId: number, comment: string) => void;
+}
+
+const StudentAttendanceCard = React.memo(function StudentAttendanceCard({
+  row,
+  index,
+  isFutureSession,
+  isMissing,
+  saving,
+  onSelectStatus,
+  onSelectStar,
+  onCommentChange,
+}: StudentAttendanceCardProps) {
+  const [commentExpanded, setCommentExpanded] = useState(false);
+  const absent = isAbsentStatus(row.status);
+  const statusMeta = getAttendanceBadgeMeta(row.status, row.status !== null);
+
+  return (
+    <Card
+      className={`px-3 py-2.5 space-y-2 ${
+        isMissing ? 'border-rose-400 ring-1 ring-rose-300' : ''
+      }`}
+    >
+      {/* Dòng 1: STT + Tên học sinh + 5 sao bên phải */}
+      <div className="flex items-center justify-between gap-2">
+        <div className="flex min-w-0 flex-1 items-center gap-1.5">
+          <span className="inline-flex h-5 min-w-[20px] shrink-0 items-center justify-center rounded-full bg-teal/10 px-1 text-[11px] font-bold text-teal tabular-nums">
+            {index + 1}
+          </span>
+          <h3 className="min-w-0 flex-1 truncate text-sm font-bold text-ink">
+            {row.studentName}
+          </h3>
+        </div>
+
+        {isFutureSession ? (
+          <div className="flex shrink-0 items-center gap-1.5">
+            <div
+              aria-label={
+                row.stars !== null && !absent
+                  ? `${row.stars} trên 5 sao cho ${row.studentName}`
+                  : `Chưa chấm sao cho ${row.studentName}`
+              }
+              className="flex items-center gap-0.5"
+            >
+              {STAR_VALUES.map((starVal) => {
+                const isFilled =
+                  !absent && row.stars !== null && starVal <= row.stars;
+                return (
+                  <span
+                    key={starVal}
+                    className={`flex h-5 w-5 items-center justify-center ${
+                      isFilled ? 'text-[#D9A441]' : 'text-gray-300'
+                    }`}
+                  >
+                    <StarIcon filled={isFilled} className="h-4 w-4" />
+                  </span>
+                );
+              })}
+            </div>
+            <Badge variant={statusMeta.variant} className="shrink-0">
+              {statusMeta.label}
+            </Badge>
+          </div>
+        ) : (
+          <div
+            role="group"
+            aria-label={`Chấm sao cho ${row.studentName}`}
+            className="flex shrink-0 items-center gap-0.5"
+          >
+            {STAR_VALUES.map((starVal) => {
+              const isFilled =
+                !absent && row.stars !== null && starVal <= row.stars;
+              return (
+                <button
+                  key={starVal}
+                  type="button"
+                  disabled={saving || absent}
+                  onClick={() => onSelectStar(row.studentId, starVal)}
+                  aria-label={`${starVal} sao cho ${row.studentName}`}
+                  aria-pressed={row.stars === starVal}
+                  className={`flex h-7 w-7 items-center justify-center rounded-md transition-transform duration-150 ${
+                    absent
+                      ? 'cursor-not-allowed text-gray-300 opacity-45'
+                      : isFilled
+                      ? 'text-[#D9A441] active:scale-90 cursor-pointer'
+                      : 'text-gray-300 hover:text-[#D9A441]/70 active:scale-90 cursor-pointer'
+                  }`}
+                >
+                  <StarIcon filled={isFilled} className="h-[18px] w-[18px]" />
+                </button>
+              );
+            })}
+          </div>
+        )}
+      </div>
+
+      {isFutureSession ? (
+        <>
+          {row.note && row.note.trim() && (
+            <p className="rounded-lg border border-line/70 bg-surface-subtle px-2.5 py-1.5 text-xs text-ink-secondary">
+              <span className="font-semibold text-ink">Ghi chú: </span>
+              {row.note.trim()}
+            </p>
+          )}
+          {!absent && row.comment.trim() && (
+            <p className="whitespace-pre-line rounded-lg border border-line/70 bg-surface-subtle px-2.5 py-1.5 text-xs text-ink-secondary">
+              {row.comment.trim()}
+            </p>
+          )}
+        </>
+      ) : (
+        <>
+          {/* Dòng 2: 4 chip trạng thái xếp ngang */}
+          <div
+            role="radiogroup"
+            aria-label={`Trạng thái điểm danh của ${row.studentName}`}
+            className="grid grid-cols-4 gap-1.5"
+          >
+            {ATTENDANCE_OPTIONS.map((opt) => {
+              const selected = row.status === opt.value;
+              return (
+                <button
+                  key={opt.value}
+                  type="button"
+                  role="radio"
+                  aria-checked={selected}
+                  disabled={saving}
+                  onClick={() => onSelectStatus(row.studentId, opt.value)}
+                  className={`flex min-h-[34px] items-center justify-center rounded-lg border px-1 py-1 text-center text-[11px] font-semibold leading-[1.15] transition-colors cursor-pointer disabled:opacity-60 ${
+                    selected
+                      ? opt.activeClass
+                      : 'border-line bg-surface-subtle text-ink-secondary hover:border-line-strong hover:text-ink'
+                  }`}
+                >
+                  {opt.label}
+                </button>
+              );
+            })}
+          </div>
+
+          {/* Cuối thẻ: Ô nhận xét buổi học 1 dòng gọn, tự mở rộng khi focus */}
+          <textarea
+            rows={commentExpanded && !absent ? 3 : 1}
+            maxLength={1000}
+            value={row.comment}
+            disabled={saving || absent}
+            onFocus={() => setCommentExpanded(true)}
+            onBlur={() => setCommentExpanded(false)}
+            onChange={(e) => onCommentChange(row.studentId, e.target.value)}
+            placeholder={
+              absent
+                ? 'Vắng — không chấm nhận xét'
+                : 'Nhận xét buổi học (tùy chọn)...'
+            }
+            aria-label={`Nhận xét đánh giá sao cho ${row.studentName}`}
+            className={`w-full resize-none rounded-lg border border-line bg-surface px-2.5 py-1.5 text-xs leading-snug text-ink placeholder:text-ink-muted outline-none transition-[min-height,border-color] duration-150 focus:border-teal focus:ring-2 focus:ring-teal/15 disabled:cursor-not-allowed disabled:bg-surface-subtle ${
+              commentExpanded && !absent ? 'min-h-[68px]' : 'min-h-[32px]'
+            }`}
+          />
+        </>
+      )}
+    </Card>
+  );
+});
 
 export default function TeacherAttendancePage() {
   const { scheduleId: rawScheduleId } = useParams<{ scheduleId: string }>();
@@ -256,73 +429,71 @@ export default function TeacherAttendancePage() {
     [rows]
   );
 
-  const handleSelectStatus = (
-    studentId: number,
-    status: AttendanceMarkStatus
-  ) => {
-    if (isFutureSession) return;
-    const absent = isAbsentStatus(status);
-    setRows((prev) =>
-      prev.map((row) =>
-        row.studentId === studentId
-          ? {
-              ...row,
-              status,
-              // Học viên chọn vắng: tự động xóa sao & nhận xét
-              stars: absent ? null : row.stars,
-              comment: absent ? '' : row.comment,
-            }
-          : row
-      )
-    );
-    setMissingStudentIds((prev) => {
-      if (!prev.has(studentId)) return prev;
-      const next = new Set(prev);
-      next.delete(studentId);
-      return next;
-    });
-    setSaveError(null);
-    setSaveSuccess(null);
-  };
+  const handleSelectStatus = useCallback(
+    (studentId: number, status: AttendanceMarkStatus) => {
+      if (isFutureSession) return;
+      const absent = isAbsentStatus(status);
+      setRows((prev) =>
+        prev.map((row) =>
+          row.studentId === studentId
+            ? {
+                ...row,
+                status,
+                // Học viên chọn vắng: tự động xóa sao & nhận xét
+                stars: absent ? null : row.stars,
+                comment: absent ? '' : row.comment,
+              }
+            : row
+        )
+      );
+      setMissingStudentIds((prev) => {
+        if (!prev.has(studentId)) return prev;
+        const next = new Set(prev);
+        next.delete(studentId);
+        return next;
+      });
+      setSaveError(null);
+      setSaveSuccess(null);
+    },
+    [isFutureSession]
+  );
 
-  const handleNoteChange = (studentId: number, note: string) => {
-    if (isFutureSession) return;
-    setRows((prev) =>
-      prev.map((row) => (row.studentId === studentId ? { ...row, note } : row))
-    );
-    setSaveSuccess(null);
-  };
+  const handleSelectStar = useCallback(
+    (studentId: number, starValue: number) => {
+      if (isFutureSession) return;
+      setRows((prev) =>
+        prev.map((row) => {
+          if (row.studentId !== studentId || isAbsentStatus(row.status)) {
+            return row;
+          }
+          // Bấm lại đúng sao đang chọn -> bỏ chấm về null
+          const nextStars = row.stars === starValue ? null : starValue;
+          return {
+            ...row,
+            stars: nextStars,
+          };
+        })
+      );
+      setSaveError(null);
+      setSaveSuccess(null);
+    },
+    [isFutureSession]
+  );
 
-  const handleSelectStar = (studentId: number, starValue: number) => {
-    if (isFutureSession) return;
-    setRows((prev) =>
-      prev.map((row) => {
-        if (row.studentId !== studentId || isAbsentStatus(row.status)) {
-          return row;
-        }
-        // Bấm lại đúng sao đang chọn -> bỏ chấm về null
-        const nextStars = row.stars === starValue ? null : starValue;
-        return {
-          ...row,
-          stars: nextStars,
-        };
-      })
-    );
-    setSaveError(null);
-    setSaveSuccess(null);
-  };
-
-  const handleCommentChange = (studentId: number, comment: string) => {
-    if (isFutureSession) return;
-    setRows((prev) =>
-      prev.map((row) =>
-        row.studentId === studentId && !isAbsentStatus(row.status)
-          ? { ...row, comment }
-          : row
-      )
-    );
-    setSaveSuccess(null);
-  };
+  const handleCommentChange = useCallback(
+    (studentId: number, comment: string) => {
+      if (isFutureSession) return;
+      setRows((prev) =>
+        prev.map((row) =>
+          row.studentId === studentId && !isAbsentStatus(row.status)
+            ? { ...row, comment }
+            : row
+        )
+      );
+      setSaveSuccess(null);
+    },
+    [isFutureSession]
+  );
 
   const handleMarkAllPresent = () => {
     if (isFutureSession) return;
@@ -355,13 +526,13 @@ export default function TeacherAttendancePage() {
 
     setSaving(true);
     try {
-      // Bước 1: Lưu điểm danh trước
+      // Bước 1: Lưu điểm danh trước (giữ nguyên note cũ trong DB vì UI đã bỏ ô ghi chú)
       const attRes = await bulkMarkAttendance({
         scheduleId,
         records: rows.map((r) => ({
           studentId: r.studentId,
           status: r.status as AttendanceMarkStatus,
-          note: r.note.trim() ? r.note.trim() : null,
+          note: r.note ?? null,
         })),
       });
 
@@ -414,7 +585,7 @@ export default function TeacherAttendancePage() {
             return {
               ...row,
               status: matchedAtt ? normalizeStatus(matchedAtt.status) : row.status,
-              note: matchedAtt?.note ?? row.note,
+              note: matchedAtt ? matchedAtt.note ?? null : row.note,
               hadSavedStars: normalizeStars(matchedEval?.stars) !== null,
             };
           })
@@ -450,7 +621,7 @@ export default function TeacherAttendancePage() {
     : null;
 
   return (
-    <div className="tab-content mx-auto flex w-full max-w-lg flex-col gap-4 px-4 pb-28 pt-4">
+    <div className="tab-content mx-auto flex w-full max-w-lg flex-col gap-3.5 px-4 pb-44 pt-4">
       <div className="flex items-center justify-between gap-2">
         <button
           type="button"
@@ -605,248 +776,70 @@ export default function TeacherAttendancePage() {
           </div>
 
           {/* Danh sách thẻ học viên */}
-          <div className="space-y-3">
-            {rows.map((row, index) => {
-              const isMissing = !isFutureSession && missingStudentIds.has(row.studentId);
-              const absent = isAbsentStatus(row.status);
-              const statusMeta = getAttendanceBadgeMeta(
-                row.status,
-                row.status !== null
-              );
-
-              return (
-                <Card
-                  key={row.studentId}
-                  className={`p-4 space-y-3 ${
-                    isMissing ? 'border-rose-400 ring-1 ring-rose-300' : ''
-                  }`}
-                >
-                  <div className="flex items-center justify-between gap-2">
-                    <div className="flex min-w-0 items-center gap-2">
-                      <span className="flex h-6 w-6 shrink-0 items-center justify-center rounded-full bg-teal/10 text-[11px] font-bold text-teal tabular-nums">
-                        {index + 1}
-                      </span>
-                      <h3 className="truncate text-sm font-bold text-ink">
-                        {row.studentName}
-                      </h3>
-                    </div>
-                    {isFutureSession ? (
-                      <Badge variant={statusMeta.variant} className="shrink-0">
-                        {statusMeta.label}
-                      </Badge>
-                    ) : (
-                      isMissing && <Badge variant="rose">Chưa chọn</Badge>
-                    )}
-                  </div>
-
-                  {isFutureSession ? (
-                    <>
-                      {row.note.trim() && (
-                        <p className="rounded-xl border border-line/70 bg-surface-subtle px-3 py-2 text-xs text-ink-secondary">
-                          <span className="font-semibold text-ink">Ghi chú: </span>
-                          {row.note.trim()}
-                        </p>
-                      )}
-
-                      {/* Đánh giá sao buổi học (chỉ xem) */}
-                      <div className="rounded-xl border border-line/70 bg-surface-subtle/60 p-3 space-y-2">
-                        <div className="flex items-center justify-between gap-2">
-                          <span className="text-[11px] font-semibold text-ink-secondary">
-                            Đánh giá sao buổi học
-                          </span>
-                          <span className="text-[11px] font-semibold text-ink-muted tabular-nums">
-                            {absent
-                              ? 'Vắng — không chấm sao'
-                              : row.stars !== null
-                              ? `${row.stars}/5 sao`
-                              : 'Chưa chấm sao'}
-                          </span>
-                        </div>
-
-                        <div
-                          aria-label={
-                            row.stars !== null && !absent
-                              ? `${row.stars} trên 5 sao cho ${row.studentName}`
-                              : `Chưa chấm sao cho ${row.studentName}`
-                          }
-                          className="flex items-center gap-1.5"
-                        >
-                          {STAR_VALUES.map((starVal) => {
-                            const isFilled =
-                              !absent && row.stars !== null && starVal <= row.stars;
-                            return (
-                              <span
-                                key={starVal}
-                                className={`flex h-8 w-8 items-center justify-center ${
-                                  isFilled ? 'text-[#D9A441]' : 'text-gray-300'
-                                }`}
-                              >
-                                <StarIcon filled={isFilled} className="h-5 w-5" />
-                              </span>
-                            );
-                          })}
-                        </div>
-
-                        {!absent && row.comment.trim() && (
-                          <p className="whitespace-pre-line rounded-xl border border-line/70 bg-surface px-3 py-2 text-xs text-ink-secondary">
-                            {row.comment.trim()}
-                          </p>
-                        )}
-                      </div>
-                    </>
-                  ) : (
-                    <>
-                      {/* 4 nút chọn trạng thái điểm danh */}
-                      <div
-                        role="radiogroup"
-                        aria-label={`Trạng thái điểm danh của ${row.studentName}`}
-                        className="grid grid-cols-2 gap-2"
-                      >
-                        {ATTENDANCE_OPTIONS.map((opt) => {
-                          const selected = row.status === opt.value;
-                          return (
-                            <button
-                              key={opt.value}
-                              type="button"
-                              role="radio"
-                              aria-checked={selected}
-                              disabled={saving}
-                              onClick={() =>
-                                handleSelectStatus(row.studentId, opt.value)
-                              }
-                              className={`min-h-[38px] rounded-xl border px-2.5 py-2 text-xs font-semibold transition-colors cursor-pointer disabled:opacity-60 ${
-                                selected
-                                  ? opt.activeClass
-                                  : 'border-line bg-surface-subtle text-ink-secondary hover:border-line-strong hover:text-ink'
-                              }`}
-                            >
-                              {opt.label}
-                            </button>
-                          );
-                        })}
-                      </div>
-
-                      {/* Ghi chú điểm danh */}
-                      <input
-                        type="text"
-                        maxLength={300}
-                        value={row.note}
-                        disabled={saving}
-                        onChange={(e) =>
-                          handleNoteChange(row.studentId, e.target.value)
-                        }
-                        placeholder="Ghi chú điểm danh (tùy chọn)..."
-                        aria-label={`Ghi chú điểm danh cho ${row.studentName}`}
-                        className="w-full rounded-xl border border-line bg-surface px-3 py-2 text-xs text-ink placeholder:text-ink-muted outline-none focus:border-teal focus:ring-2 focus:ring-teal/15 disabled:bg-surface-subtle"
-                      />
-
-                      {/* Đánh giá sao buổi học */}
-                      <div
-                        className={`rounded-xl border border-line/70 p-3 space-y-2 ${
-                          absent ? 'bg-surface-subtle/60 opacity-60' : 'bg-mint-canvas/40'
-                        }`}
-                      >
-                        <div className="flex items-center justify-between gap-2">
-                          <span className="text-[11px] font-semibold text-ink-secondary">
-                            Đánh giá sao buổi học
-                          </span>
-                          <span className="text-[11px] font-semibold text-teal tabular-nums">
-                            {absent
-                              ? 'Vắng — không chấm sao'
-                              : row.stars !== null
-                              ? `${row.stars}/5 sao`
-                              : 'Chưa chấm sao'}
-                          </span>
-                        </div>
-
-                        <div
-                          role="group"
-                          aria-label={`Chấm sao cho ${row.studentName}`}
-                          className="flex items-center gap-1.5"
-                        >
-                          {STAR_VALUES.map((starVal) => {
-                            const isFilled =
-                              !absent && row.stars !== null && starVal <= row.stars;
-                            return (
-                              <button
-                                key={starVal}
-                                type="button"
-                                disabled={saving || absent}
-                                onClick={() =>
-                                  handleSelectStar(row.studentId, starVal)
-                                }
-                                aria-label={`${starVal} sao cho ${row.studentName}`}
-                                aria-pressed={row.stars === starVal}
-                                className={`flex h-9 w-9 items-center justify-center rounded-lg transition-transform duration-150 ${
-                                  absent
-                                    ? 'cursor-not-allowed text-gray-300'
-                                    : isFilled
-                                    ? 'text-[#D9A441] active:scale-90 cursor-pointer'
-                                    : 'text-gray-300 hover:text-[#D9A441]/70 active:scale-90 cursor-pointer'
-                                }`}
-                              >
-                                <StarIcon filled={isFilled} className="h-6 w-6" />
-                              </button>
-                            );
-                          })}
-                        </div>
-
-                        <input
-                          type="text"
-                          maxLength={1000}
-                          value={row.comment}
-                          disabled={saving || absent}
-                          onChange={(e) =>
-                            handleCommentChange(row.studentId, e.target.value)
-                          }
-                          placeholder={
-                            absent
-                              ? 'Học viên vắng không chấm nhận xét'
-                              : 'Nhận xét ngắn buổi học (tùy chọn)...'
-                          }
-                          aria-label={`Nhận xét đánh giá sao cho ${row.studentName}`}
-                          className="w-full rounded-xl border border-line bg-surface px-3 py-2 text-xs text-ink placeholder:text-ink-muted outline-none focus:border-teal focus:ring-2 focus:ring-teal/15 disabled:cursor-not-allowed disabled:bg-surface-subtle"
-                        />
-                      </div>
-                    </>
-                  )}
-                </Card>
-              );
-            })}
+          <div className="space-y-2">
+            {rows.map((row, index) => (
+              <StudentAttendanceCard
+                key={row.studentId}
+                row={row}
+                index={index}
+                isFutureSession={isFutureSession}
+                isMissing={!isFutureSession && missingStudentIds.has(row.studentId)}
+                saving={saving}
+                onSelectStatus={handleSelectStatus}
+                onSelectStar={handleSelectStar}
+                onCommentChange={handleCommentChange}
+              />
+            ))}
           </div>
 
           {!isFutureSession && (
-            <>
-              {/* Thông báo lỗi / thành công */}
-              {saveSuccess && (
-                <div
-                  role="status"
-                  className="flex items-start gap-2 rounded-card border border-emerald-200 bg-emerald-50 p-3.5 text-xs font-medium text-emerald-700"
-                >
-                  <CheckOutlineIcon className="mt-0.5 h-4 w-4 shrink-0 text-emerald-600" />
-                  <p className="leading-relaxed">{saveSuccess}</p>
-                </div>
-              )}
+            <div
+              className="fixed left-0 right-0 z-20 border-t border-line bg-surface/95 backdrop-blur shadow-[0_-4px_16px_rgba(15,23,42,0.06)]"
+              style={{
+                bottom: 'calc(62px + env(safe-area-inset-bottom, 0px))',
+              }}
+            >
+              <div className="mx-auto max-w-lg px-4 py-2.5 space-y-2">
+                {saveSuccess && (
+                  <div
+                    role="status"
+                    className="flex items-start gap-2 rounded-xl border border-emerald-200 bg-emerald-50 px-3 py-2 text-xs font-medium text-emerald-700"
+                  >
+                    <CheckOutlineIcon className="mt-0.5 h-3.5 w-3.5 shrink-0 text-emerald-600" />
+                    <p className="leading-snug">{saveSuccess}</p>
+                  </div>
+                )}
 
-              {saveError && (
-                <div
-                  role="alert"
-                  className="flex items-start gap-2 rounded-card border border-rose-200 bg-rose-50 p-3.5 text-xs font-medium text-rose-700"
-                >
-                  <AlertTriangleOutlineIcon className="mt-0.5 h-4 w-4 shrink-0 text-rose-600" />
-                  <p className="leading-relaxed">{saveError}</p>
-                </div>
-              )}
+                {saveError && (
+                  <div
+                    role="alert"
+                    className="flex items-start gap-2 rounded-xl border border-rose-200 bg-rose-50 px-3 py-2 text-xs font-medium text-rose-700"
+                  >
+                    <AlertTriangleOutlineIcon className="mt-0.5 h-3.5 w-3.5 shrink-0 text-rose-600" />
+                    <p className="leading-snug">{saveError}</p>
+                  </div>
+                )}
 
-              <PrimaryButton
-                type="button"
-                onClick={handleSave}
-                disabled={saving}
-                className="w-full"
-              >
-                {saving ? 'Đang lưu...' : 'Lưu điểm danh & đánh giá'}
-              </PrimaryButton>
-            </>
+                <div className="flex items-center justify-between gap-3">
+                  <div className="min-w-0">
+                    <p className="text-xs font-medium text-ink-secondary">
+                      Đã điểm danh{' '}
+                      <span className="font-bold text-teal tabular-nums">
+                        {markedCount}/{rows.length}
+                      </span>
+                    </p>
+                  </div>
+                  <PrimaryButton
+                    type="button"
+                    onClick={handleSave}
+                    disabled={saving}
+                    className="min-h-[42px] shrink-0 px-4 py-2 text-xs font-semibold sm:text-sm"
+                  >
+                    {saving ? 'Đang lưu...' : 'Lưu điểm danh và sao'}
+                  </PrimaryButton>
+                </div>
+              </div>
+            </div>
           )}
         </>
       )}

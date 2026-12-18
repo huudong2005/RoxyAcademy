@@ -122,10 +122,11 @@ export default function EvaluationsPage() {
         <button
           type="button"
           onClick={() => navigate('/today')}
-          className="inline-flex items-center gap-1.5 text-xs font-semibold text-teal hover:underline cursor-pointer"
+          aria-label="Quay lại hôm nay"
+          title="Quay lại hôm nay"
+          className="inline-flex h-11 w-11 min-h-[44px] min-w-[44px] items-center justify-center rounded-full border border-line bg-surface text-teal shadow-xs hover:border-line-strong hover:bg-mint-canvas active:scale-95 transition-[transform,background-color,border-color] duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-teal/30 cursor-pointer"
         >
-          <ChevronLeftOutlineIcon className="h-4 w-4" />
-          <span>Quay lại hôm nay</span>
+          <ChevronLeftOutlineIcon className="h-5 w-5" />
         </button>
 
         <Card large className="p-6 text-center space-y-3">
@@ -153,22 +154,24 @@ export default function EvaluationsPage() {
         <button
           type="button"
           onClick={() => navigate('/today')}
-          className="inline-flex items-center gap-1.5 text-xs font-semibold text-teal hover:underline cursor-pointer"
+          aria-label="Quay lại hôm nay"
+          title="Quay lại hôm nay"
+          className="inline-flex h-11 w-11 min-h-[44px] min-w-[44px] items-center justify-center rounded-full border border-line bg-surface text-teal shadow-xs hover:border-line-strong hover:bg-mint-canvas active:scale-95 transition-[transform,background-color,border-color] duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-teal/30 cursor-pointer"
         >
-          <ChevronLeftOutlineIcon className="h-4 w-4" />
-          <span>Quay lại hôm nay</span>
+          <ChevronLeftOutlineIcon className="h-5 w-5" />
         </button>
 
         <button
           type="button"
           onClick={loadStars}
           disabled={loading}
-          className="inline-flex items-center gap-1 text-xs font-semibold text-teal hover:underline disabled:opacity-60 cursor-pointer"
+          aria-label="Làm mới"
+          title="Làm mới"
+          className="inline-flex h-11 w-11 min-h-[44px] min-w-[44px] items-center justify-center rounded-full border border-line bg-surface text-teal shadow-xs hover:border-line-strong hover:bg-mint-canvas active:scale-95 transition-[transform,background-color,border-color] duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-teal/30 disabled:opacity-60 disabled:pointer-events-none cursor-pointer"
         >
           <RefreshOutlineIcon
-            className={`h-3.5 w-3.5 ${loading ? 'animate-spin' : ''}`}
+            className={`h-5 w-5 ${loading ? 'animate-spin' : ''}`}
           />
-          Làm mới
         </button>
       </div>
 
