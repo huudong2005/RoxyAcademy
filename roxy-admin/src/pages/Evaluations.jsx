@@ -2,6 +2,7 @@ import { useState, useEffect, useMemo } from 'react';
 import { useSearchParams } from 'react-router-dom';
 import axiosClient from '../api/axiosClient';
 import { formatDate, formatDateTime } from '../utils/formatters';
+import { getStoredUser } from '../utils/authStorage';
 import {
   PageHeader,
   Card,
@@ -43,7 +44,7 @@ function extractApiError(err, fallback) {
   if (typeof data === 'string' && data.trim()) return data;
   if (data?.message) return data.message;
   if (err.response.status === 403) {
-    return 'Bạn không có quyền truy cập dữ liệu tổng sao của lớp này.';
+    return 'Bạn không có quyền truy cập dữ liệu tổng sao này.';
   }
   return fallback;
 }
@@ -68,22 +69,45 @@ function StarRowDisplay({ stars = 0, size = 'h-4 w-4' }) {
 }
 
 export default function Evaluations() {
-  const [searchParams] = useSearchParams();
+  const [searchParams, setSearchParams] = useSearchParams();
+  const [currentUser] = useState(() => getStoredUser());
   const vnNow = useMemo(() => getVnCurrentYearMonth(), []);
 
-  const initialClassId = searchParams.get('classId') || '';
+  const isSuperAdmin = currentUser?.role === 'SuperAdmin';
+  const isBranchLocked = !isSuperAdmin;
+  const userBranchId = currentUser?.branchId ? String(currentUser.branchId) : '';
+
+  const rawClassId = searchParams.get('classId') || '';
+  const initialClassId = /^\d+$/.test(rawClassId) ? rawClassId : '';
+  const rawBranchId = searchParams.get('branchId') || '';
+  const initialBranchId = isBranchLocked
+    ? userBranchId
+    : /^\d+$/.test(rawBranchId)
+      ? rawBranchId
+      : '';
   const initialYear = Number(searchParams.get('year')) || vnNow.year;
   const initialMonth = Number(searchParams.get('month')) || vnNow.month;
 
-  const [classes, setClasses] = useState([]);
-  const [loadingClasses, setLoadingClasses] = useState(true);
-  const [selectedClassId, setSelectedClassId] = useState(initialClassId);
+  // Bộ lọc dùng chung cho Tầng 1 & giữ nguyên khi quay lại từ Tầng 2
+  const [branches, setBranches] = useState([]);
+  const [loadingBranches, setLoadingBranches] = useState(true);
+  const [selectedBranchId, setSelectedBranchId] = useState(initialBranchId);
   const [selectedYear, setSelectedYear] = useState(initialYear);
   const [selectedMonth, setSelectedMonth] = useState(initialMonth);
 
+  // Tầng 1: Tổng quan các lớp
+  const [overviewData, setOverviewData] = useState(null);
+  const [loadingOverview, setLoadingOverview] = useState(false);
+  const [overviewError, setOverviewError] = useState('');
+  const [sortDirection, setSortDirection] = useState('desc'); // 'desc' | 'asc'
+
+  // Tầng 2: Chi tiết xếp hạng học viên của lớp
+  const [selectedClassId, setSelectedClassId] = useState(initialClassId);
+  const [selectedClassMeta, setSelectedClassMeta] = useState(null);
   const [monthlyData, setMonthlyData] = useState(null);
-  const [loading, setLoading] = useState(false);
-  const [error, setError] = useState('');
+  const [loadingClassDetail, setLoadingClassDetail] = useState(false);
+  const [classDetailError, setClassDetailError] = useState('');
+
   const [reloadKey, setReloadKey] = useState(0);
 
   // Modal chi tiết sao theo từng buổi của 1 học viên
@@ -107,46 +131,113 @@ export default function Evaluations() {
     []
   );
 
-  // Tải danh sách lớp học
+  // Tải danh sách cơ sở (lọc chặt theo vai trò: BranchManager/Teacher không lộ cơ sở ngoài phạm vi)
   useEffect(() => {
     let ignore = false;
-    const fetchClasses = async () => {
-      setLoadingClasses(true);
+    const fetchBranches = async () => {
+      setLoadingBranches(true);
       try {
-        const res = await axiosClient.get('/Classes');
+        const res = await axiosClient.get('/Branches');
         if (!ignore) {
-          const list = Array.isArray(res.data) ? res.data : [];
-          setClasses(list);
-          setSelectedClassId((prev) => {
-            if (prev && list.some((c) => String(c.id) === String(prev))) return prev;
-            return list.length > 0 ? String(list[0].id) : '';
-          });
+          const allBranches = Array.isArray(res.data) ? res.data : [];
+          if (isSuperAdmin) {
+            setBranches(allBranches);
+          } else if (userBranchId) {
+            const own = allBranches.filter((b) => String(b.id) === userBranchId);
+            setBranches(own);
+          } else {
+            setBranches([]);
+          }
         }
       } catch (err) {
         if (!ignore) {
-          console.error('Lỗi tải danh sách lớp:', err);
-          setClasses([]);
+          console.error('Lỗi tải danh sách cơ sở:', err);
+          setBranches([]);
         }
       } finally {
-        if (!ignore) setLoadingClasses(false);
+        if (!ignore) setLoadingBranches(false);
       }
     };
-    fetchClasses();
+    fetchBranches();
     return () => {
       ignore = true;
     };
-  }, []);
+  }, [isSuperAdmin, userBranchId]);
 
-  // Tải tổng sao học viên theo lớp + tháng/năm
-  useEffect(() => {
-    if (!selectedClassId) {
-      return undefined;
+  const branchOptions = useMemo(() => {
+    if (isSuperAdmin) {
+      return [
+        { value: '', label: 'Tất cả cơ sở' },
+        ...branches.map((b) => ({
+          value: String(b.id),
+          label: b.branchName || `Cơ sở #${b.id}`,
+        })),
+      ];
     }
+
+    if (userBranchId) {
+      const matched = branches.find((b) => String(b.id) === userBranchId);
+      const label =
+        matched?.branchName ||
+        currentUser?.branchName ||
+        (loadingBranches ? 'Đang tải cơ sở...' : `Cơ sở #${userBranchId}`);
+      return [{ value: userBranchId, label }];
+    }
+
+    return [{ value: '', label: 'Cơ sở được phân công' }];
+  }, [isSuperAdmin, branches, userBranchId, currentUser?.branchName, loadingBranches]);
+
+  const effectiveBranchId = isBranchLocked ? userBranchId : selectedBranchId;
+
+  // Tầng 1: Tải tổng quan các lớp theo Chi nhánh + Tháng/Năm
+  useEffect(() => {
+    if (selectedClassId) return undefined;
+
+    let ignore = false;
+    const fetchOverview = async () => {
+      setLoadingOverview(true);
+      setOverviewError('');
+      try {
+        const params = {
+          year: selectedYear,
+          month: selectedMonth,
+        };
+        if (effectiveBranchId) {
+          params.branchId = Number(effectiveBranchId);
+        }
+        const res = await axiosClient.get('/session-evaluations/monthly-overview', {
+          params,
+        });
+        if (!ignore) {
+          setOverviewData(res.data || null);
+        }
+      } catch (err) {
+        if (!ignore) {
+          console.error('Lỗi tải tổng quan sao các lớp:', err);
+          setOverviewData(null);
+          setOverviewError(
+            extractApiError(err, 'Không thể tải bảng tổng quan sao các lớp.')
+          );
+        }
+      } finally {
+        if (!ignore) setLoadingOverview(false);
+      }
+    };
+
+    fetchOverview();
+    return () => {
+      ignore = true;
+    };
+  }, [selectedClassId, effectiveBranchId, selectedYear, selectedMonth, reloadKey]);
+
+  // Tầng 2: Tải tổng sao học viên theo lớp + tháng/năm
+  useEffect(() => {
+    if (!selectedClassId) return undefined;
 
     let ignore = false;
     const fetchMonthlyStars = async () => {
-      setLoading(true);
-      setError('');
+      setLoadingClassDetail(true);
+      setClassDetailError('');
       try {
         const res = await axiosClient.get(
           `/session-evaluations/class/${selectedClassId}/monthly`,
@@ -161,10 +252,12 @@ export default function Evaluations() {
         if (!ignore) {
           console.error('Lỗi tải tổng sao học viên:', err);
           setMonthlyData(null);
-          setError(extractApiError(err, 'Không thể tải bảng tổng sao học viên.'));
+          setClassDetailError(
+            extractApiError(err, 'Không thể tải bảng tổng sao học viên.')
+          );
         }
       } finally {
-        if (!ignore) setLoading(false);
+        if (!ignore) setLoadingClassDetail(false);
       }
     };
 
@@ -174,9 +267,39 @@ export default function Evaluations() {
     };
   }, [selectedClassId, selectedYear, selectedMonth, reloadKey]);
 
+  // Sắp xếp danh sách lớp ở Tầng 1 theo tổng sao (tăng/giảm dần)
+  const sortedOverviewClasses = useMemo(() => {
+    const raw = Array.isArray(overviewData?.classes) ? overviewData.classes : [];
+    return [...raw].sort((a, b) => {
+      const aStars = Number(a.totalStars || 0);
+      const bStars = Number(b.totalStars || 0);
+      if (aStars !== bStars) {
+        return sortDirection === 'desc' ? bStars - aStars : aStars - bStars;
+      }
+      const aAvg = Number(a.averageStars || 0);
+      const bAvg = Number(b.averageStars || 0);
+      if (aAvg !== bAvg) {
+        return sortDirection === 'desc' ? bAvg - aAvg : aAvg - bAvg;
+      }
+      return (a.className || '').localeCompare(b.className || '', 'vi');
+    });
+  }, [overviewData, sortDirection]);
+
+  const overviewSummary = useMemo(() => {
+    const totalClasses = sortedOverviewClasses.length;
+    const evaluatedClasses = sortedOverviewClasses.filter(
+      (c) => (c.evaluatedSessionCount || 0) > 0 && (c.totalStars || 0) > 0
+    ).length;
+    const totalStars = sortedOverviewClasses.reduce(
+      (acc, c) => acc + Number(c.totalStars || 0),
+      0
+    );
+    return { totalClasses, evaluatedClasses, totalStars };
+  }, [sortedOverviewClasses]);
+
   const activeMonthlyData = selectedClassId ? monthlyData : null;
 
-  // Sắp xếp học viên theo tổng sao giảm dần, rồi sao trung bình giảm dần, rồi tên
+  // Sắp xếp học viên ở Tầng 2 theo tổng sao giảm dần, rồi sao trung bình giảm dần, rồi tên
   const sortedStudents = useMemo(() => {
     const raw = Array.isArray(activeMonthlyData?.students) ? activeMonthlyData.students : [];
     return [...raw].sort((a, b) => {
@@ -188,12 +311,37 @@ export default function Evaluations() {
     });
   }, [activeMonthlyData]);
 
-  const summary = useMemo(() => {
+  const studentSummary = useMemo(() => {
     const totalStudents = sortedStudents.length;
     const totalStars = sortedStudents.reduce((acc, s) => acc + (s.totalStars || 0), 0);
     const evaluatedStudents = sortedStudents.filter((s) => (s.evaluatedSessions || 0) > 0).length;
     return { totalStudents, totalStars, evaluatedStudents };
   }, [sortedStudents]);
+
+  const handleOpenClassDetail = (cls) => {
+    setSelectedClassMeta(cls);
+    setSelectedClassId(String(cls.classId));
+    setMonthlyData(null);
+    setClassDetailError('');
+    setSelectedStudent(null);
+  };
+
+  const handleBackToOverview = () => {
+    setSelectedClassId('');
+    setSelectedClassMeta(null);
+    setMonthlyData(null);
+    setClassDetailError('');
+    setSelectedStudent(null);
+    if (searchParams.has('classId')) {
+      const next = new URLSearchParams(searchParams);
+      next.delete('classId');
+      setSearchParams(next, { replace: true });
+    }
+  };
+
+  const toggleSortDirection = () => {
+    setSortDirection((prev) => (prev === 'desc' ? 'asc' : 'desc'));
+  };
 
   const renderRankBadge = (idx, totalStars) => {
     if (totalStars > 0) {
@@ -208,50 +356,64 @@ export default function Evaluations() {
     );
   };
 
+  const activeClassName =
+    activeMonthlyData?.className ||
+    selectedClassMeta?.className ||
+    (selectedClassId ? `Lớp #${selectedClassId}` : '');
+
   return (
     <div className="space-y-5 max-w-full">
       <PageHeader
         eyebrow="Thi đua & Khen thưởng"
         title={
           <span className="inline-flex items-center gap-2.5 flex-wrap">
-            <span>Tổng sao học viên</span>
-            {activeMonthlyData?.className && (
-              <Badge variant="gold">{activeMonthlyData.className}</Badge>
+            <span>{selectedClassId ? 'Xếp hạng sao học viên' : 'Tổng sao theo lớp'}</span>
+            {selectedClassId && activeClassName && (
+              <Badge variant="gold">{activeClassName}</Badge>
             )}
           </span>
         }
-        description="Bảng tổng hợp sao khen thưởng theo tháng của từng lớp — xếp hạng từ cao đến thấp để giáo viên dễ dàng trao quà."
+        description={
+          selectedClassId
+            ? 'Bảng tổng hợp sao khen thưởng theo tháng của từng học viên trong lớp — bấm vào học viên để xem chi tiết từng buổi.'
+            : 'Tổng quan điểm sao khen thưởng theo từng lớp trong tháng — bấm vào một lớp để xem bảng xếp hạng học viên.'
+        }
+        actions={
+          selectedClassId ? (
+            <SecondaryButton
+              type="button"
+              onClick={handleBackToOverview}
+              className="min-h-[40px] !px-4"
+            >
+              ← Quay lại tổng quan
+            </SecondaryButton>
+          ) : null
+        }
       />
 
-      {/* Bộ lọc Lớp + Tháng + Năm */}
+      {/* Bộ lọc Chi nhánh + Tháng + Năm */}
       <Card className="p-4">
         <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-12 gap-3">
           <div className="sm:col-span-2 lg:col-span-6">
             <label
-              htmlFor="eval-filter-class"
+              htmlFor="eval-filter-branch"
               className="block text-[11px] font-semibold uppercase tracking-wider text-ink-muted mb-1"
             >
-              Lớp học
+              Cơ sở
             </label>
             <CustomSelect
-              id="eval-filter-class"
-              value={selectedClassId}
-              disabled={loadingClasses || classes.length === 0}
-              onChange={(v) => setSelectedClassId(v)}
+              id="eval-filter-branch"
+              value={effectiveBranchId}
+              disabled={isBranchLocked || (loadingBranches && isSuperAdmin)}
+              onChange={(v) => {
+                if (isBranchLocked) return;
+                setSelectedBranchId(v);
+                if (selectedClassId) {
+                  handleBackToOverview();
+                }
+              }}
               className="min-h-[44px]"
-              options={
-                classes.length === 0
-                  ? [
-                      {
-                        value: '',
-                        label: loadingClasses ? 'Đang tải danh sách lớp...' : '-- Không có lớp học --',
-                      },
-                    ]
-                  : classes.map((c) => ({
-                      value: String(c.id),
-                      label: `${c.className}${c.branchName ? ` • ${c.branchName}` : ''}`,
-                    }))
-              }
+              options={branchOptions}
             />
           </div>
 
@@ -289,193 +451,457 @@ export default function Evaluations() {
         </div>
       </Card>
 
-      {/* Lỗi */}
-      {error && (
-        <div className="rounded-card border border-rose-200 bg-rose-50 p-4 text-rose-800 text-sm flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
-          <span>⚠️ {error}</span>
-          <SecondaryButton
-            type="button"
-            onClick={() => setReloadKey((k) => k + 1)}
-            className="min-h-[40px] !text-xs shrink-0"
-          >
-            Thử lại
-          </SecondaryButton>
-        </div>
-      )}
-
-      {/* Đang tải */}
-      {loading && (
-        <Card className="p-4 space-y-2">
-          {Array.from({ length: 5 }).map((_, idx) => (
-            <div key={idx} className="animate-pulse bg-surface-subtle rounded-lg h-12 w-full" />
-          ))}
-        </Card>
-      )}
-
-      {/* Chưa chọn lớp */}
-      {!loading && !error && !selectedClassId && (
-        <Card className="px-6 py-12 text-center">
-          <div className="mx-auto mb-3 flex h-14 w-14 items-center justify-center rounded-full bg-gold-soft text-2xl">
-            🌟
-          </div>
-          <h3 className="text-base font-bold text-ink">
-            Vui lòng chọn lớp học để xem tổng sao học viên
-          </h3>
-          <p className="mx-auto mt-1.5 max-w-md text-sm text-ink-secondary">
-            Chọn lớp học và tháng/năm ở bộ lọc phía trên để xem bảng xếp hạng sao của học viên.
-          </p>
-        </Card>
-      )}
-
-      {/* Lớp không có học viên */}
-      {!loading && !error && selectedClassId && sortedStudents.length === 0 && (
-        <Card className="px-6 py-12 text-center">
-          <div className="mx-auto mb-3 flex h-14 w-14 items-center justify-center rounded-full bg-gold-soft text-2xl">
-            🌟
-          </div>
-          <h3 className="text-base font-bold text-ink">
-            Chưa có dữ liệu học viên trong lớp này
-          </h3>
-          <p className="mx-auto mt-1.5 max-w-md text-sm text-ink-secondary">
-            Lớp chưa có học viên đang theo học hoặc chưa có buổi chấm sao nào trong tháng{' '}
-            {selectedMonth}/{selectedYear}.
-          </p>
-        </Card>
-      )}
-
-      {/* Bảng xếp hạng tổng sao học viên */}
-      {!loading && !error && sortedStudents.length > 0 && (
+      {/* ==================== TẦNG 1: TỔNG QUAN CÁC LỚP ==================== */}
+      {!selectedClassId && (
         <>
-          <div className="flex flex-wrap items-center gap-2 text-xs text-ink-secondary">
-            <span className="inline-flex items-center gap-1.5 rounded-full border border-line bg-surface px-3 py-1 font-medium text-ink">
-              Học viên: <strong className="tabular-nums">{summary.totalStudents}</strong>
-            </span>
-            <span className="inline-flex items-center gap-1.5 rounded-full border border-gold/40 bg-gold-soft px-3 py-1 font-semibold text-teal">
-              ★ Tổng sao lớp: <strong className="tabular-nums">{summary.totalStars}</strong>
-            </span>
-            <span className="inline-flex items-center gap-1.5 rounded-full border border-emerald-200 bg-emerald-50 px-3 py-1 font-medium text-emerald-700">
-              Đã chấm sao: <strong className="tabular-nums">{summary.evaluatedStudents}</strong>
-            </span>
-            <span className="text-[11px] text-ink-muted ml-auto">
-              Bấm vào từng học viên để xem chi tiết sao theo buổi
-            </span>
-          </div>
-
-          {/* Bảng Desktop */}
-          <Card className="hidden md:block overflow-hidden">
-            <div className="overflow-x-auto">
-              <table className="w-full text-left border-collapse">
-                <thead>
-                  <tr className="border-b border-line bg-surface-subtle text-[11px] font-semibold uppercase tracking-wider text-ink-muted">
-                    <th className="py-3.5 px-4 w-20 text-center">Hạng</th>
-                    <th className="py-3.5 px-4">Học viên</th>
-                    <th className="py-3.5 px-4 text-center whitespace-nowrap">Tổng sao</th>
-                    <th className="py-3.5 px-4 text-center whitespace-nowrap">Số buổi được chấm</th>
-                    <th className="py-3.5 px-4 text-center whitespace-nowrap">Sao trung bình</th>
-                  </tr>
-                </thead>
-                <tbody className="divide-y divide-line/60 text-sm">
-                  {sortedStudents.map((stu, idx) => (
-                    <tr
-                      key={stu.studentId}
-                      tabIndex={0}
-                      onClick={() => setSelectedStudent(stu)}
-                      onKeyDown={(e) => {
-                        if (e.key === 'Enter' || e.key === ' ') {
-                          e.preventDefault();
-                          setSelectedStudent(stu);
-                        }
-                      }}
-                      className="hover:bg-mint-canvas/70 focus-visible:bg-mint-canvas/80 focus-visible:outline-none transition-colors cursor-pointer"
-                      title="Bấm để xem chi tiết sao từng buổi trong tháng"
-                    >
-                      <td className="py-3.5 px-4 text-center">
-                        {renderRankBadge(idx, stu.totalStars || 0)}
-                      </td>
-                      <td className="py-3.5 px-4">
-                        <div className="flex items-center gap-2.5 min-w-0">
-                          <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-gold-soft border border-gold/40 text-xs font-bold text-teal">
-                            {getInitials(stu.studentName)}
-                          </div>
-                          <div className="min-w-0">
-                            <p className="font-semibold text-ink truncate">{stu.studentName}</p>
-                            <p className="text-[11px] font-mono text-ink-muted">
-                              #STU-{stu.studentId}
-                            </p>
-                          </div>
-                        </div>
-                      </td>
-                      <td className="py-3.5 px-4 text-center tabular-nums">
-                        <span className="inline-flex items-center gap-1 rounded-full bg-gold-soft border border-gold/40 px-3 py-1 text-sm font-bold text-teal">
-                          <span className="text-gold">★</span>
-                          <span>{stu.totalStars ?? 0}</span>
-                        </span>
-                      </td>
-                      <td className="py-3.5 px-4 text-center font-medium text-ink tabular-nums">
-                        {stu.evaluatedSessions ?? 0} buổi
-                      </td>
-                      <td className="py-3.5 px-4 text-center tabular-nums">
-                        {(stu.evaluatedSessions || 0) > 0 ? (
-                          <div className="inline-flex items-center gap-1.5 font-semibold text-ink">
-                            <span className="text-gold">★</span>
-                            <span>{Number(stu.averageStars || 0).toFixed(1)} / 5</span>
-                          </div>
-                        ) : (
-                          <span className="text-xs text-ink-muted">—</span>
-                        )}
-                      </td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
-            </div>
-          </Card>
-
-          {/* Cards Mobile */}
-          <div className="md:hidden space-y-3">
-            {sortedStudents.map((stu, idx) => (
-              <Card
-                key={stu.studentId}
-                interactive
-                onClick={() => setSelectedStudent(stu)}
-                className="p-4 space-y-3 cursor-pointer"
+          {overviewError && (
+            <div className="rounded-card border border-rose-200 bg-rose-50 p-4 text-rose-800 text-sm flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
+              <span>⚠️ {overviewError}</span>
+              <SecondaryButton
+                type="button"
+                onClick={() => setReloadKey((k) => k + 1)}
+                className="min-h-[40px] !text-xs shrink-0"
               >
-                <div className="flex items-center justify-between gap-2">
-                  <div className="flex items-center gap-2.5 min-w-0">
-                    <div className="w-7 text-center shrink-0">
-                      {renderRankBadge(idx, stu.totalStars || 0)}
-                    </div>
-                    <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-gold-soft border border-gold/40 text-xs font-bold text-teal">
-                      {getInitials(stu.studentName)}
-                    </div>
-                    <div className="min-w-0">
-                      <p className="text-sm font-bold text-ink truncate">{stu.studentName}</p>
-                      <p className="text-[11px] font-mono text-ink-muted">#STU-{stu.studentId}</p>
-                    </div>
-                  </div>
-                  <span className="inline-flex items-center gap-1 rounded-full bg-gold-soft border border-gold/40 px-2.5 py-1 text-sm font-bold text-teal shrink-0 tabular-nums">
-                    <span className="text-gold">★</span>
-                    <span>{stu.totalStars ?? 0}</span>
+                Thử lại
+              </SecondaryButton>
+            </div>
+          )}
+
+          {loadingOverview && (
+            <Card className="p-4 space-y-2">
+              {Array.from({ length: 5 }).map((_, idx) => (
+                <div key={idx} className="animate-pulse bg-surface-subtle rounded-lg h-12 w-full" />
+              ))}
+            </Card>
+          )}
+
+          {!loadingOverview && !overviewError && sortedOverviewClasses.length === 0 && (
+            <Card className="px-6 py-12 text-center">
+              <div className="mx-auto mb-3 flex h-14 w-14 items-center justify-center rounded-full bg-gold-soft text-2xl">
+                🌟
+              </div>
+              <h3 className="text-base font-bold text-ink">
+                Chưa có lớp học nào trong phạm vi lọc
+              </h3>
+              <p className="mx-auto mt-1.5 max-w-md text-sm text-ink-secondary">
+                Không tìm thấy lớp học phù hợp cho tháng {selectedMonth}/{selectedYear}. Thử chọn cơ sở hoặc thời gian khác.
+              </p>
+            </Card>
+          )}
+
+          {!loadingOverview && !overviewError && sortedOverviewClasses.length > 0 && (
+            <>
+              {/* Tóm tắt nhanh & nút sắp xếp */}
+              <div className="flex flex-wrap items-center justify-between gap-2 text-xs text-ink-secondary">
+                <div className="flex flex-wrap items-center gap-2">
+                  <span className="inline-flex items-center gap-1.5 rounded-full border border-line bg-surface px-3 py-1 font-medium text-ink">
+                    Tổng số lớp: <strong className="tabular-nums">{overviewSummary.totalClasses}</strong>
+                  </span>
+                  <span className="inline-flex items-center gap-1.5 rounded-full border border-emerald-200 bg-emerald-50 px-3 py-1 font-medium text-emerald-700">
+                    Lớp đã chấm sao: <strong className="tabular-nums">{overviewSummary.evaluatedClasses}</strong>
+                  </span>
+                  <span className="inline-flex items-center gap-1.5 rounded-full border border-gold/40 bg-gold-soft px-3 py-1 font-semibold text-teal">
+                    ★ Tổng sao toàn bộ: <strong className="tabular-nums">{overviewSummary.totalStars}</strong>
                   </span>
                 </div>
 
-                <div className="grid grid-cols-2 gap-2 pt-2 border-t border-line/60 text-xs">
-                  <div className="rounded-xl bg-surface-subtle px-3 py-2 border border-line/70 flex items-center justify-between">
-                    <span className="text-ink-muted">Buổi chấm</span>
-                    <strong className="text-ink tabular-nums">{stu.evaluatedSessions ?? 0}</strong>
-                  </div>
-                  <div className="rounded-xl bg-surface-subtle px-3 py-2 border border-line/70 flex items-center justify-between">
-                    <span className="text-ink-muted">Trung bình</span>
-                    <strong className="text-teal tabular-nums">
-                      {(stu.evaluatedSessions || 0) > 0
-                        ? `${Number(stu.averageStars || 0).toFixed(1)} ★`
-                        : '—'}
-                    </strong>
-                  </div>
+                <button
+                  type="button"
+                  onClick={toggleSortDirection}
+                  className="inline-flex items-center gap-1.5 rounded-full border border-line bg-surface px-3 py-1.5 text-xs font-semibold text-teal hover:bg-mint-canvas transition-colors cursor-pointer"
+                  aria-label="Đổi thứ tự sắp xếp theo tổng sao"
+                >
+                  <span>Sắp xếp tổng sao:</span>
+                  <span>{sortDirection === 'desc' ? 'Cao → Thấp ↓' : 'Thấp → Cao ↑'}</span>
+                </button>
+              </div>
+
+              {/* Bảng Desktop */}
+              <Card className="hidden md:block overflow-hidden">
+                <div className="overflow-x-auto">
+                  <table className="w-full text-left border-collapse">
+                    <thead>
+                      <tr className="border-b border-line bg-surface-subtle text-[11px] font-semibold uppercase tracking-wider text-ink-muted">
+                        <th className="py-3.5 px-4">Tên lớp</th>
+                        <th className="py-3.5 px-4">Cơ sở</th>
+                        <th className="py-3.5 px-4">Giáo viên chính</th>
+                        <th className="py-3.5 px-4 text-center whitespace-nowrap">Sĩ số</th>
+                        <th className="py-3.5 px-4 text-center whitespace-nowrap">Buổi đã chấm</th>
+                        <th
+                          className="py-3.5 px-4 text-center whitespace-nowrap"
+                          aria-sort={sortDirection === 'desc' ? 'descending' : 'ascending'}
+                        >
+                          <button
+                            type="button"
+                            onClick={toggleSortDirection}
+                            className="inline-flex items-center gap-1 font-semibold uppercase tracking-wider text-teal hover:underline cursor-pointer"
+                            title="Bấm để đổi thứ tự sắp xếp theo tổng sao"
+                          >
+                            <span>Tổng sao</span>
+                            <span aria-hidden="true">{sortDirection === 'desc' ? '↓' : '↑'}</span>
+                          </button>
+                        </th>
+                        <th className="py-3.5 px-4 text-center whitespace-nowrap">Sao TB</th>
+                        <th className="py-3.5 px-4">Học viên cao sao nhất</th>
+                      </tr>
+                    </thead>
+                    <tbody className="divide-y divide-line/60 text-sm">
+                      {sortedOverviewClasses.map((cls) => {
+                        const hasNoStars =
+                          (cls.evaluatedSessionCount || 0) === 0 || (cls.totalStars || 0) === 0;
+                        const hasTopStudent =
+                          Boolean(cls.topStudentName) && (cls.topStudentStars || 0) > 0;
+
+                        return (
+                          <tr
+                            key={cls.classId}
+                            tabIndex={0}
+                            onClick={() => handleOpenClassDetail(cls)}
+                            onKeyDown={(e) => {
+                              if (e.key === 'Enter' || e.key === ' ') {
+                                e.preventDefault();
+                                handleOpenClassDetail(cls);
+                              }
+                            }}
+                            className="hover:bg-mint-canvas/70 focus-visible:bg-mint-canvas/80 focus-visible:outline-none transition-colors cursor-pointer"
+                            title="Bấm để xem xếp hạng học viên của lớp"
+                          >
+                            <td className="py-3.5 px-4">
+                              <p className="font-semibold text-ink">{cls.className}</p>
+                            </td>
+                            <td className="py-3.5 px-4 text-ink-secondary">
+                              {cls.branchName || (cls.branchId ? `Cơ sở #${cls.branchId}` : '—')}
+                            </td>
+                            <td className="py-3.5 px-4 text-ink-secondary">
+                              {cls.teacherName || 'Chưa phân công'}
+                            </td>
+                            <td className="py-3.5 px-4 text-center font-medium text-ink tabular-nums">
+                              {cls.studentCount ?? 0}
+                            </td>
+                            <td className="py-3.5 px-4 text-center font-medium text-ink tabular-nums">
+                              {cls.evaluatedSessionCount ?? 0} buổi
+                            </td>
+                            <td className="py-3.5 px-4 text-center tabular-nums">
+                              {hasNoStars ? (
+                                <Badge variant="neutral">Chưa có sao</Badge>
+                              ) : (
+                                <span className="inline-flex items-center gap-1 rounded-full bg-gold-soft border border-gold/40 px-3 py-1 text-sm font-bold text-teal">
+                                  <span className="text-gold">★</span>
+                                  <span>{cls.totalStars}</span>
+                                </span>
+                              )}
+                            </td>
+                            <td className="py-3.5 px-4 text-center tabular-nums">
+                              {(cls.evaluatedSessionCount || 0) > 0 && !hasNoStars ? (
+                                <div className="inline-flex items-center gap-1 font-semibold text-ink">
+                                  <span className="text-gold">★</span>
+                                  <span>{Number(cls.averageStars || 0).toFixed(1)}</span>
+                                </div>
+                              ) : (
+                                <span className="text-xs text-ink-muted">—</span>
+                              )}
+                            </td>
+                            <td className="py-3.5 px-4">
+                              {hasTopStudent ? (
+                                <div className="flex items-center justify-between gap-2 min-w-0">
+                                  <span className="font-medium text-ink truncate">
+                                    🥇 {cls.topStudentName}
+                                  </span>
+                                  <span className="text-xs font-bold text-teal tabular-nums shrink-0">
+                                    ★ {cls.topStudentStars}
+                                  </span>
+                                </div>
+                              ) : (
+                                <span className="text-xs text-ink-muted">Chưa có</span>
+                              )}
+                            </td>
+                          </tr>
+                        );
+                      })}
+                    </tbody>
+                  </table>
                 </div>
               </Card>
-            ))}
-          </div>
+
+              {/* Cards Mobile */}
+              <div className="md:hidden space-y-3">
+                {sortedOverviewClasses.map((cls) => {
+                  const hasNoStars =
+                    (cls.evaluatedSessionCount || 0) === 0 || (cls.totalStars || 0) === 0;
+                  const hasTopStudent =
+                    Boolean(cls.topStudentName) && (cls.topStudentStars || 0) > 0;
+
+                  return (
+                    <Card
+                      key={cls.classId}
+                      interactive
+                      onClick={() => handleOpenClassDetail(cls)}
+                      className="p-4 space-y-3 cursor-pointer"
+                    >
+                      <div className="flex items-start justify-between gap-2">
+                        <div className="min-w-0">
+                          <p className="text-sm font-bold text-ink truncate">{cls.className}</p>
+                          <p className="text-xs text-ink-secondary mt-0.5 truncate">
+                            {cls.branchName || (cls.branchId ? `Cơ sở #${cls.branchId}` : '—')} •{' '}
+                            {cls.teacherName || 'Chưa phân công'}
+                          </p>
+                        </div>
+                        {hasNoStars ? (
+                          <Badge variant="neutral" className="shrink-0">
+                            Chưa có sao
+                          </Badge>
+                        ) : (
+                          <span className="inline-flex items-center gap-1 rounded-full bg-gold-soft border border-gold/40 px-2.5 py-1 text-sm font-bold text-teal shrink-0 tabular-nums">
+                            <span className="text-gold">★</span>
+                            <span>{cls.totalStars}</span>
+                          </span>
+                        )}
+                      </div>
+
+                      <div className="grid grid-cols-3 gap-2 pt-2 border-t border-line/60 text-xs">
+                        <div className="rounded-xl bg-surface-subtle px-2.5 py-2 border border-line/70 text-center">
+                          <span className="block text-[10px] text-ink-muted">Sĩ số</span>
+                          <strong className="text-ink tabular-nums">{cls.studentCount ?? 0}</strong>
+                        </div>
+                        <div className="rounded-xl bg-surface-subtle px-2.5 py-2 border border-line/70 text-center">
+                          <span className="block text-[10px] text-ink-muted">Buổi chấm</span>
+                          <strong className="text-ink tabular-nums">
+                            {cls.evaluatedSessionCount ?? 0}
+                          </strong>
+                        </div>
+                        <div className="rounded-xl bg-surface-subtle px-2.5 py-2 border border-line/70 text-center">
+                          <span className="block text-[10px] text-ink-muted">Sao TB</span>
+                          <strong className="text-teal tabular-nums">
+                            {(cls.evaluatedSessionCount || 0) > 0 && !hasNoStars
+                              ? `${Number(cls.averageStars || 0).toFixed(1)} ★`
+                              : '—'}
+                          </strong>
+                        </div>
+                      </div>
+
+                      <div className="flex items-center justify-between gap-2 text-xs pt-1">
+                        <span className="text-ink-secondary truncate">
+                          {hasTopStudent ? (
+                            <>
+                              🥇 <strong className="text-ink">{cls.topStudentName}</strong> (★{' '}
+                              {cls.topStudentStars})
+                            </>
+                          ) : (
+                            <span className="text-ink-muted">Chưa có học viên nổi bật</span>
+                          )}
+                        </span>
+                        <span className="text-teal font-semibold shrink-0">Chi tiết →</span>
+                      </div>
+                    </Card>
+                  );
+                })}
+              </div>
+            </>
+          )}
+        </>
+      )}
+
+      {/* ==================== TẦNG 2: CHI TIẾT XẾP HẠNG HỌC VIÊN CỦA LỚP ==================== */}
+      {selectedClassId && (
+        <>
+          {/* Thanh thông tin lớp & nút quay lại */}
+          <Card className="p-4 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3 bg-surface-subtle/60">
+            <div className="min-w-0">
+              <div className="flex items-center gap-2 flex-wrap">
+                <span className="text-xs font-semibold uppercase tracking-wider text-ink-muted">
+                  Lớp đang xem:
+                </span>
+                <span className="text-sm font-bold text-teal truncate">{activeClassName}</span>
+                {selectedClassMeta?.branchName && (
+                  <Badge variant="neutral">{selectedClassMeta.branchName}</Badge>
+                )}
+              </div>
+              {selectedClassMeta?.teacherName && (
+                <p className="text-xs text-ink-secondary mt-0.5">
+                  Giáo viên chính: <strong className="text-ink">{selectedClassMeta.teacherName}</strong>
+                </p>
+              )}
+            </div>
+
+            <SecondaryButton
+              type="button"
+              onClick={handleBackToOverview}
+              className="min-h-[40px] !px-4 shrink-0 self-start sm:self-auto"
+            >
+              ← Quay lại tổng quan
+            </SecondaryButton>
+          </Card>
+
+          {classDetailError && (
+            <div className="rounded-card border border-rose-200 bg-rose-50 p-4 text-rose-800 text-sm flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
+              <span>⚠️ {classDetailError}</span>
+              <SecondaryButton
+                type="button"
+                onClick={() => setReloadKey((k) => k + 1)}
+                className="min-h-[40px] !text-xs shrink-0"
+              >
+                Thử lại
+              </SecondaryButton>
+            </div>
+          )}
+
+          {loadingClassDetail && (
+            <Card className="p-4 space-y-2">
+              {Array.from({ length: 5 }).map((_, idx) => (
+                <div key={idx} className="animate-pulse bg-surface-subtle rounded-lg h-12 w-full" />
+              ))}
+            </Card>
+          )}
+
+          {!loadingClassDetail && !classDetailError && sortedStudents.length === 0 && (
+            <Card className="px-6 py-12 text-center">
+              <div className="mx-auto mb-3 flex h-14 w-14 items-center justify-center rounded-full bg-gold-soft text-2xl">
+                🌟
+              </div>
+              <h3 className="text-base font-bold text-ink">
+                Chưa có dữ liệu học viên trong lớp này
+              </h3>
+              <p className="mx-auto mt-1.5 max-w-md text-sm text-ink-secondary">
+                Lớp chưa có học viên đang theo học hoặc chưa có buổi chấm sao nào trong tháng{' '}
+                {selectedMonth}/{selectedYear}.
+              </p>
+            </Card>
+          )}
+
+          {!loadingClassDetail && !classDetailError && sortedStudents.length > 0 && (
+            <>
+              <div className="flex flex-wrap items-center gap-2 text-xs text-ink-secondary">
+                <span className="inline-flex items-center gap-1.5 rounded-full border border-line bg-surface px-3 py-1 font-medium text-ink">
+                  Học viên: <strong className="tabular-nums">{studentSummary.totalStudents}</strong>
+                </span>
+                <span className="inline-flex items-center gap-1.5 rounded-full border border-gold/40 bg-gold-soft px-3 py-1 font-semibold text-teal">
+                  ★ Tổng sao lớp: <strong className="tabular-nums">{studentSummary.totalStars}</strong>
+                </span>
+                <span className="inline-flex items-center gap-1.5 rounded-full border border-emerald-200 bg-emerald-50 px-3 py-1 font-medium text-emerald-700">
+                  Đã chấm sao: <strong className="tabular-nums">{studentSummary.evaluatedStudents}</strong>
+                </span>
+                <span className="text-[11px] text-ink-muted ml-auto">
+                  Bấm vào từng học viên để xem chi tiết sao theo buổi
+                </span>
+              </div>
+
+              {/* Bảng Desktop */}
+              <Card className="hidden md:block overflow-hidden">
+                <div className="overflow-x-auto">
+                  <table className="w-full text-left border-collapse">
+                    <thead>
+                      <tr className="border-b border-line bg-surface-subtle text-[11px] font-semibold uppercase tracking-wider text-ink-muted">
+                        <th className="py-3.5 px-4 w-20 text-center">Hạng</th>
+                        <th className="py-3.5 px-4">Học viên</th>
+                        <th className="py-3.5 px-4 text-center whitespace-nowrap">Tổng sao</th>
+                        <th className="py-3.5 px-4 text-center whitespace-nowrap">Số buổi được chấm</th>
+                        <th className="py-3.5 px-4 text-center whitespace-nowrap">Sao trung bình</th>
+                      </tr>
+                    </thead>
+                    <tbody className="divide-y divide-line/60 text-sm">
+                      {sortedStudents.map((stu, idx) => (
+                        <tr
+                          key={stu.studentId}
+                          tabIndex={0}
+                          onClick={() => setSelectedStudent(stu)}
+                          onKeyDown={(e) => {
+                            if (e.key === 'Enter' || e.key === ' ') {
+                              e.preventDefault();
+                              setSelectedStudent(stu);
+                            }
+                          }}
+                          className="hover:bg-mint-canvas/70 focus-visible:bg-mint-canvas/80 focus-visible:outline-none transition-colors cursor-pointer"
+                          title="Bấm để xem chi tiết sao từng buổi trong tháng"
+                        >
+                          <td className="py-3.5 px-4 text-center">
+                            {renderRankBadge(idx, stu.totalStars || 0)}
+                          </td>
+                          <td className="py-3.5 px-4">
+                            <div className="flex items-center gap-2.5 min-w-0">
+                              <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-gold-soft border border-gold/40 text-xs font-bold text-teal">
+                                {getInitials(stu.studentName)}
+                              </div>
+                              <div className="min-w-0">
+                                <p className="font-semibold text-ink truncate">{stu.studentName}</p>
+                                <p className="text-[11px] font-mono text-ink-muted">
+                                  #STU-{stu.studentId}
+                                </p>
+                              </div>
+                            </div>
+                          </td>
+                          <td className="py-3.5 px-4 text-center tabular-nums">
+                            <span className="inline-flex items-center gap-1 rounded-full bg-gold-soft border border-gold/40 px-3 py-1 text-sm font-bold text-teal">
+                              <span className="text-gold">★</span>
+                              <span>{stu.totalStars ?? 0}</span>
+                            </span>
+                          </td>
+                          <td className="py-3.5 px-4 text-center font-medium text-ink tabular-nums">
+                            {stu.evaluatedSessions ?? 0} buổi
+                          </td>
+                          <td className="py-3.5 px-4 text-center tabular-nums">
+                            {(stu.evaluatedSessions || 0) > 0 ? (
+                              <div className="inline-flex items-center gap-1.5 font-semibold text-ink">
+                                <span className="text-gold">★</span>
+                                <span>{Number(stu.averageStars || 0).toFixed(1)} / 5</span>
+                              </div>
+                            ) : (
+                              <span className="text-xs text-ink-muted">—</span>
+                            )}
+                          </td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                </div>
+              </Card>
+
+              {/* Cards Mobile */}
+              <div className="md:hidden space-y-3">
+                {sortedStudents.map((stu, idx) => (
+                  <Card
+                    key={stu.studentId}
+                    interactive
+                    onClick={() => setSelectedStudent(stu)}
+                    className="p-4 space-y-3 cursor-pointer"
+                  >
+                    <div className="flex items-center justify-between gap-2">
+                      <div className="flex items-center gap-2.5 min-w-0">
+                        <div className="w-7 text-center shrink-0">
+                          {renderRankBadge(idx, stu.totalStars || 0)}
+                        </div>
+                        <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-gold-soft border border-gold/40 text-xs font-bold text-teal">
+                          {getInitials(stu.studentName)}
+                        </div>
+                        <div className="min-w-0">
+                          <p className="text-sm font-bold text-ink truncate">{stu.studentName}</p>
+                          <p className="text-[11px] font-mono text-ink-muted">#STU-{stu.studentId}</p>
+                        </div>
+                      </div>
+                      <span className="inline-flex items-center gap-1 rounded-full bg-gold-soft border border-gold/40 px-2.5 py-1 text-sm font-bold text-teal shrink-0 tabular-nums">
+                        <span className="text-gold">★</span>
+                        <span>{stu.totalStars ?? 0}</span>
+                      </span>
+                    </div>
+
+                    <div className="grid grid-cols-2 gap-2 pt-2 border-t border-line/60 text-xs">
+                      <div className="rounded-xl bg-surface-subtle px-3 py-2 border border-line/70 flex items-center justify-between">
+                        <span className="text-ink-muted">Buổi chấm</span>
+                        <strong className="text-ink tabular-nums">{stu.evaluatedSessions ?? 0}</strong>
+                      </div>
+                      <div className="rounded-xl bg-surface-subtle px-3 py-2 border border-line/70 flex items-center justify-between">
+                        <span className="text-ink-muted">Trung bình</span>
+                        <strong className="text-teal tabular-nums">
+                          {(stu.evaluatedSessions || 0) > 0
+                            ? `${Number(stu.averageStars || 0).toFixed(1)} ★`
+                            : '—'}
+                        </strong>
+                      </div>
+                    </div>
+                  </Card>
+                ))}
+              </div>
+            </>
+          )}
         </>
       )}
 

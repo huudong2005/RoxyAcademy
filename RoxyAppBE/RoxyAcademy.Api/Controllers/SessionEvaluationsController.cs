@@ -234,6 +234,137 @@ public class SessionEvaluationsController(RoxyDbContext db) : ControllerBase
         });
     }
 
+    [HttpGet("monthly-overview")]
+    [Authorize(Roles = "SuperAdmin,BranchManager,Teacher")]
+    public async Task<ActionResult<MonthlyEvaluationOverviewDto>> GetMonthlyOverview(
+        [FromQuery] int? branchId,
+        [FromQuery] int? year,
+        [FromQuery] int? month)
+    {
+        var vnNow = VnNow;
+        var targetYear = year ?? vnNow.Year;
+        var targetMonth = month ?? vnNow.Month;
+
+        if (targetMonth < 1 || targetMonth > 12 || targetYear < 2000 || targetYear > 2100)
+            return BadRequest(new { message = "Tháng hoặc năm không hợp lệ." });
+
+        var classQuery = db.Classes.AsNoTracking();
+
+        if (Role == "SuperAdmin")
+        {
+            if (branchId.HasValue)
+                classQuery = classQuery.Where(c => c.BranchId == branchId.Value);
+        }
+        else if (Role == "BranchManager")
+        {
+            var userBranchId = User.GetBranchId() ?? -1;
+            classQuery = classQuery.Where(c => c.BranchId == userBranchId);
+        }
+        else if (Role == "Teacher")
+        {
+            classQuery = classQuery.Where(c =>
+                c.TeacherId == CurrentUserId ||
+                c.AssistantTeacherId == CurrentUserId ||
+                c.Schedules.Any(s => s.SubstituteTeacherId == CurrentUserId));
+
+            if (branchId.HasValue)
+                classQuery = classQuery.Where(c => c.BranchId == branchId.Value);
+        }
+        else
+        {
+            return Forbid();
+        }
+
+        var classes = await classQuery
+            .Select(c => new
+            {
+                c.Id,
+                c.ClassName,
+                c.BranchId,
+                BranchName = c.Branch.BranchName,
+                c.TeacherId,
+                TeacherName = c.User != null ? c.User.FullName : null,
+                StudentCount = db.StudentClasses.Count(sc => sc.ClassId == c.Id && sc.Status == "Active")
+            })
+            .ToListAsync();
+
+        if (classes.Count == 0)
+            return Ok(new MonthlyEvaluationOverviewDto(targetYear, targetMonth, []));
+
+        var classIds = classes.Select(c => c.Id).ToList();
+        var startDate = new DateOnly(targetYear, targetMonth, 1);
+        var endDate = startDate.AddMonths(1).AddDays(-1);
+
+        var evaluations = await db.SessionEvaluations
+            .AsNoTracking()
+            .Where(e =>
+                classIds.Contains(e.Schedule.ClassId) &&
+                e.Schedule.StudyDate >= startDate &&
+                e.Schedule.StudyDate <= endDate)
+            .Select(e => new
+            {
+                e.Schedule.ClassId,
+                e.ScheduleId,
+                e.StudentId,
+                StudentName = e.Student.FullName,
+                e.Stars
+            })
+            .ToListAsync();
+
+        var evalsByClass = evaluations
+            .GroupBy(e => e.ClassId)
+            .ToDictionary(g => g.Key, g => g.ToList());
+
+        var items = classes
+            .Select(c =>
+            {
+                evalsByClass.TryGetValue(c.Id, out var classEvals);
+
+                var totalStars = classEvals?.Sum(e => e.Stars) ?? 0;
+                var evaluatedSessionCount = classEvals != null
+                    ? classEvals.Select(e => e.ScheduleId).Distinct().Count()
+                    : 0;
+                var averageStars = classEvals != null && classEvals.Count > 0
+                    ? Math.Round((double)totalStars / classEvals.Count, 2)
+                    : 0;
+
+                var topStudent = classEvals?
+                    .GroupBy(e => new { e.StudentId, e.StudentName })
+                    .Select(g => new
+                    {
+                        g.Key.StudentId,
+                        g.Key.StudentName,
+                        TotalStars = g.Sum(x => x.Stars)
+                    })
+                    .OrderByDescending(x => x.TotalStars)
+                    .ThenBy(x => x.StudentName)
+                    .ThenBy(x => x.StudentId)
+                    .FirstOrDefault();
+
+                return new MonthlyClassEvaluationOverviewItemDto(
+                    c.Id,
+                    c.ClassName,
+                    c.BranchId,
+                    c.BranchName,
+                    c.TeacherId,
+                    c.TeacherName,
+                    c.StudentCount,
+                    totalStars,
+                    evaluatedSessionCount,
+                    averageStars,
+                    topStudent?.StudentId,
+                    topStudent?.StudentName,
+                    topStudent?.TotalStars ?? 0
+                );
+            })
+            .OrderByDescending(x => x.TotalStars)
+            .ThenBy(x => x.ClassName)
+            .ThenBy(x => x.ClassId)
+            .ToList();
+
+        return Ok(new MonthlyEvaluationOverviewDto(targetYear, targetMonth, items));
+    }
+
     [HttpGet("class/{classId:int}/monthly")]
     [Authorize(Roles = "SuperAdmin,BranchManager,Teacher")]
     public async Task<ActionResult<ClassMonthlyEvaluationDto>> GetClassMonthly(
@@ -264,6 +395,7 @@ public class SessionEvaluationsController(RoxyDbContext db) : ControllerBase
         else if (Role == "Teacher")
         {
             var isClassTeacher = cls.TeacherId == CurrentUserId ||
+                cls.AssistantTeacherId == CurrentUserId ||
                 await db.Schedules.AnyAsync(s => s.ClassId == classId && s.SubstituteTeacherId == CurrentUserId);
             if (!isClassTeacher)
                 return StatusCode(StatusCodes.Status403Forbidden, new { message = "Bạn không phụ trách giảng dạy lớp học này." });
@@ -366,6 +498,7 @@ public class SessionEvaluationsController(RoxyDbContext db) : ControllerBase
             var teachesStudent = await db.StudentClasses.AnyAsync(sc =>
                 sc.StudentId == studentId &&
                 (sc.Class.TeacherId == CurrentUserId ||
+                 sc.Class.AssistantTeacherId == CurrentUserId ||
                  db.Schedules.Any(s => s.ClassId == sc.ClassId && s.SubstituteTeacherId == CurrentUserId)));
             if (!teachesStudent)
                 return StatusCode(StatusCodes.Status403Forbidden, new { message = "Bạn chỉ có quyền xem đánh giá sao của học viên thuộc lớp mình giảng dạy." });

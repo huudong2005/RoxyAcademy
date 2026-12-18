@@ -49,6 +49,28 @@ public record ClassMonthlyEvaluationDto(
     List<ClassMonthlyStudentEvaluationDto> Students
 );
 
+public record MonthlyClassEvaluationOverviewItemDto(
+    int ClassId,
+    string ClassName,
+    int BranchId,
+    string BranchName,
+    int TeacherId,
+    string? TeacherName,
+    int StudentCount,
+    int TotalStars,
+    int EvaluatedSessionCount,
+    double AverageStars,
+    int? TopStudentId,
+    string? TopStudentName,
+    int TopStudentStars
+);
+
+public record MonthlyEvaluationOverviewDto(
+    int Year,
+    int Month,
+    List<MonthlyClassEvaluationOverviewItemDto> Classes
+);
+
 public record StudentSessionEvaluationItemDto(
     int Id,
     int ScheduleId,
