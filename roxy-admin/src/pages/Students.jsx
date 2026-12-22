@@ -495,12 +495,17 @@ export default function Students() {
   const handleCreateInlineParent = async () => {
     setInlineParentError('');
     setInlineParentSuccess('');
-    const fullName = inlineParentData.fullName.trim();
+    const rawParentName = inlineParentData.fullName.trim();
+    const trimmedStudentName = formData.fullName.trim().replace(/\s+/g, ' ');
     const phoneNumber = inlineParentData.phoneNumber.trim();
 
+    let fullName = rawParentName;
     if (!fullName) {
-      setInlineParentError('Họ tên phụ huynh là bắt buộc.');
-      return;
+      if (!trimmedStudentName) {
+        setInlineParentError('Vui lòng nhập họ tên học viên trước (hoặc nhập họ tên phụ huynh).');
+        return;
+      }
+      fullName = `PH em ${trimmedStudentName}`;
     }
     if (!/^0\d{9}$/.test(phoneNumber)) {
       setInlineParentError('Số điện thoại phải gồm 10 chữ số và bắt đầu bằng 0.');
@@ -1964,11 +1969,11 @@ export default function Students() {
                       <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
                         <div>
                           <label className="block text-[11px] font-semibold text-ink-secondary mb-1">
-                            Họ tên phụ huynh <span className="text-rose-500">*</span>
+                            Họ tên phụ huynh
                           </label>
                           <input
                             type="text"
-                            placeholder="VD: Trần Thị Lan"
+                            placeholder="Để trống sẽ tự ghi PH em [tên học viên]"
                             value={inlineParentData.fullName}
                             onChange={(e) =>
                               setInlineParentData((prev) => ({ ...prev, fullName: e.target.value }))
