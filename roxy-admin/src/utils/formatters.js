@@ -49,6 +49,29 @@ export function getLocalTodayISO() {
 }
 
 /**
+ * Chuyển chuỗi ngày/giờ UTC ISO hoặc YYYY-MM-DD sang YYYY-MM-DD theo múi giờ VN (để gắn vào input type="date")
+ */
+export function toVnDateInput(dateString) {
+  if (!dateString) return '';
+  if (typeof dateString === 'string') {
+    const dateOnlyMatch = dateString.trim().match(/^(\d{4})-(\d{2})-(\d{2})$/);
+    if (dateOnlyMatch) {
+      return `${dateOnlyMatch[1]}-${dateOnlyMatch[2]}-${dateOnlyMatch[3]}`;
+    }
+  }
+  const d = parseUtcDate(dateString);
+  if (!d) return '';
+  const parts = new Intl.DateTimeFormat('en-CA', {
+    timeZone: 'Asia/Ho_Chi_Minh',
+    year: 'numeric',
+    month: '2-digit',
+    day: '2-digit',
+  }).formatToParts(d);
+  const map = Object.fromEntries(parts.map((p) => [p.type, p.value]));
+  return `${map.year}-${map.month}-${map.day}`;
+}
+
+/**
  * Định dạng ngày ISO YYYY-MM-DD hoặc DateTime UTC sang DD/MM/YYYY (theo giờ VN)
  */
 export function formatDate(dateString) {

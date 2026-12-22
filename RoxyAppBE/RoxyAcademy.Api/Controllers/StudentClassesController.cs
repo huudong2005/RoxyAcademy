@@ -17,6 +17,13 @@ public class StudentClassesController(RoxyDbContext db) : ControllerBase
 	private int UserId => User.GetUserId();
 	private bool IsStaff => Role is "SuperAdmin" or "BranchManager";
 
+	private static DateTime NormalizeToUtc(DateTime value) => value.Kind switch
+	{
+		DateTimeKind.Utc => value,
+		DateTimeKind.Local => value.ToUniversalTime(),
+		_ => DateTime.SpecifyKind(value, DateTimeKind.Utc)
+	};
+
 	[HttpGet]
 	public async Task<ActionResult<IEnumerable<StudentClassDto>>> GetStudentClasses([FromQuery] int? studentId, [FromQuery] int? classId)
 	{
@@ -98,13 +105,20 @@ public class StudentClassesController(RoxyDbContext db) : ControllerBase
 
 		// Phụ huynh đăng ký thì chờ duyệt, Nhân viên đăng ký thì duyệt luôn
 		var isApproved = IsStaff;
+		var registeredAt = DateTime.UtcNow;
+		if (IsStaff && req.RegisteredAt.HasValue)
+		{
+			registeredAt = NormalizeToUtc(req.RegisteredAt.Value);
+			if (registeredAt > DateTime.UtcNow)
+				return BadRequest(new { message = "Ngày đăng ký không được ở tương lai." });
+		}
 
 		var studentClass = new StudentClass
 		{
 			StudentId = req.StudentId,
 			ClassId = req.ClassId,
 			Status = isApproved ? "Active" : "Pending",
-			RegisteredAt = DateTime.UtcNow,
+			RegisteredAt = registeredAt,
 			ApprovedBy = isApproved ? UserId : null,
 			ApprovedAt = isApproved ? DateTime.UtcNow : null,
 			Note = req.Note
@@ -138,6 +152,14 @@ public class StudentClassesController(RoxyDbContext db) : ControllerBase
 
 		if (req.Status == "Active" && sc.Student.Status == "Dropped")
 			return BadRequest(new { message = "Học viên đang ở trạng thái Ngừng học (Dropped). Vui lòng chuyển học viên về Đang học trước khi duyệt ghi danh." });
+
+		if (req.RegisteredAt.HasValue)
+		{
+			var registeredAt = NormalizeToUtc(req.RegisteredAt.Value);
+			if (registeredAt > DateTime.UtcNow)
+				return BadRequest(new { message = "Ngày đăng ký không được ở tương lai." });
+			sc.RegisteredAt = registeredAt;
+		}
 
 		sc.Status = req.Status;
 		sc.Note = req.Note;

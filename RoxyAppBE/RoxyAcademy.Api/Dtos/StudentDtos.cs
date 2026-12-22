@@ -62,6 +62,12 @@ public class UpdateStudentRequest
     public string? Status { get; set; }                       // null = giữ nguyên
 
     public int? BranchId { get; set; }                        // Chỉ SuperAdmin; null = giữ nguyên
+
+    [StringLength(150)]
+    public string? ParentFullName { get; set; }               // Chỉ nhân viên; null = giữ nguyên
+
+    [StringLength(20)]
+    public string? ParentPhone { get; set; }                  // Chỉ nhân viên; null = giữ nguyên
 }
 
 public class StudentQuery

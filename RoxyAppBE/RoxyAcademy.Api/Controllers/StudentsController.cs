@@ -1,4 +1,5 @@
-﻿using Microsoft.AspNetCore.Authorization;
+﻿using System.Text.RegularExpressions;
+using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
@@ -264,6 +265,39 @@ public class StudentsController(RoxyDbContext db, IPasswordHasher<AppUser> hashe
         var dobError = ValidateDob(req.DOB, checkMinAge: dobChanged);
         if (dobError != null) return BadRequest(new { message = dobError });
 
+        AppUser? parentUser = null;
+        string? trimmedParentName = null;
+        string? trimmedParentPhone = null;
+
+        if (IsStaff && (req.ParentFullName != null || req.ParentPhone != null))
+        {
+            if (req.ParentFullName != null)
+            {
+                if (string.IsNullOrWhiteSpace(req.ParentFullName))
+                    return BadRequest(new { message = "Họ tên phụ huynh không được để trống." });
+                trimmedParentName = req.ParentFullName.Trim();
+            }
+
+            if (req.ParentPhone != null)
+            {
+                trimmedParentPhone = req.ParentPhone.Trim();
+                if (!Regex.IsMatch(trimmedParentPhone, @"^0\d{9}$"))
+                    return BadRequest(new { message = "Số điện thoại phụ huynh phải gồm 10 chữ số và bắt đầu bằng 0." });
+            }
+
+            parentUser = student.ParentId > 0
+                ? await db.Users.FirstOrDefaultAsync(u => u.Id == student.ParentId)
+                : null;
+            if (parentUser == null)
+                return NotFound(new { message = "Không tìm thấy tài khoản phụ huynh của học viên này." });
+
+            if (trimmedParentPhone != null &&
+                await db.Users.AnyAsync(u => u.PhoneNumber == trimmedParentPhone && u.Id != parentUser.Id))
+            {
+                return Conflict(new { message = "Số điện thoại này đã được sử dụng bởi tài khoản khác." });
+            }
+        }
+
         await using var tx = await db.Database.BeginTransactionAsync();
 
         student.FullName = req.FullName.Trim();
@@ -312,6 +346,20 @@ public class StudentsController(RoxyDbContext db, IPasswordHasher<AppUser> hashe
 
             if (req.Status != null && req.Status != student.Status)
                 await ApplyStatusAsync(student, req.Status);
+        }
+
+        if (parentUser != null)
+        {
+            if (trimmedParentName != null)
+                parentUser.FullName = trimmedParentName;
+
+            if (trimmedParentPhone != null && parentUser.PhoneNumber != trimmedParentPhone)
+            {
+                parentUser.PhoneNumber = trimmedParentPhone;
+                parentUser.ZaloId = null;
+            }
+
+            parentUser.UpdatedAt = DateTime.UtcNow;
         }
 
         student.UpdatedAt = DateTime.UtcNow;

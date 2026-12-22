@@ -1,7 +1,7 @@
 import { useState, useEffect, useMemo, useCallback } from 'react';
 import { useSearchParams } from 'react-router-dom';
 import axiosClient from '../api/axiosClient';
-import { formatDateTime, getLocalTodayISO } from '../utils/formatters';
+import { formatDateTime, getLocalTodayISO, toVnDateInput } from '../utils/formatters';
 import ConfirmModal from '../components/ConfirmModal';
 import { getStoredUser } from '../utils/authStorage';
 import {
@@ -216,9 +216,14 @@ export default function ClassList() {
   const [loadingBranchStudents, setLoadingBranchStudents] = useState(false);
   const [showEnrollForm, setShowEnrollForm] = useState(false);
   const [enrollStudentId, setEnrollStudentId] = useState('');
+  const [enrollRegisteredAt, setEnrollRegisteredAt] = useState(() => getLocalTodayISO());
   const [enrollNote, setEnrollNote] = useState('');
   const [enrollSubmitting, setEnrollSubmitting] = useState(false);
   const [enrollSubmitError, setEnrollSubmitError] = useState('');
+  const [editingEnrollmentId, setEditingEnrollmentId] = useState(null);
+  const [editingRegDate, setEditingRegDate] = useState('');
+  const [editingRegSubmitting, setEditingRegSubmitting] = useState(false);
+  const [editingRegError, setEditingRegError] = useState('');
   const [statusActionModal, setStatusActionModal] = useState(null); // { sc, targetStatus, note, submitting, error }
 
   // State Modal Thêm / Sửa Tiến độ bài học
@@ -863,8 +868,12 @@ export default function ClassList() {
     setDetailTab('students');
     setShowEnrollForm(false);
     setEnrollStudentId('');
+    setEnrollRegisteredAt(getLocalTodayISO());
     setEnrollNote('');
     setEnrollSubmitError('');
+    setEditingEnrollmentId(null);
+    setEditingRegDate('');
+    setEditingRegError('');
     loadClassEnrollments(cls.id);
     if (canManageEnrollments(cls)) {
       loadBranchStudents(cls.branchId);
@@ -883,15 +892,26 @@ export default function ClassList() {
       setEnrollSubmitError('Vui lòng chọn học viên cần ghi danh.');
       return;
     }
+    const today = getLocalTodayISO();
+    if (!enrollRegisteredAt) {
+      setEnrollSubmitError('Vui lòng chọn ngày đăng ký.');
+      return;
+    }
+    if (enrollRegisteredAt > today) {
+      setEnrollSubmitError('Ngày đăng ký không được lớn hơn ngày hôm nay.');
+      return;
+    }
 
     setEnrollSubmitting(true);
     try {
       await axiosClient.post('/StudentClasses', {
         studentId: Number(enrollStudentId),
         classId: selectedDetailClass.id,
+        registeredAt: enrollRegisteredAt,
         note: enrollNote.trim() || null,
       });
       setEnrollStudentId('');
+      setEnrollRegisteredAt(getLocalTodayISO());
       setEnrollNote('');
       setShowEnrollForm(false);
       await loadClassEnrollments(selectedDetailClass.id);
@@ -901,6 +921,53 @@ export default function ClassList() {
       setEnrollSubmitError(data?.message || 'Không thể ghi danh học viên vào lớp.');
     } finally {
       setEnrollSubmitting(false);
+    }
+  };
+
+  const handleStartEditEnrollmentDate = (sc) => {
+    setEditingEnrollmentId(sc.id);
+    setEditingRegDate(toVnDateInput(sc.registeredAt) || getLocalTodayISO());
+    setEditingRegError('');
+  };
+
+  const handleCancelEditEnrollmentDate = () => {
+    setEditingEnrollmentId(null);
+    setEditingRegDate('');
+    setEditingRegError('');
+  };
+
+  const handleSaveEnrollmentDate = async (sc) => {
+    if (!selectedDetailClass) return;
+    const today = getLocalTodayISO();
+    if (!editingRegDate) {
+      setEditingRegError('Vui lòng chọn ngày đăng ký.');
+      return;
+    }
+    if (editingRegDate > today) {
+      setEditingRegError('Ngày đăng ký không được lớn hơn ngày hôm nay.');
+      return;
+    }
+
+    setEditingRegSubmitting(true);
+    setEditingRegError('');
+    try {
+      await axiosClient.put(`/StudentClasses/${sc.id}/status`, {
+        status: sc.status,
+        note: sc.note ?? null,
+        registeredAt: editingRegDate,
+      });
+      setEditingEnrollmentId(null);
+      setEditingRegDate('');
+      await loadClassEnrollments(selectedDetailClass.id);
+    } catch (err) {
+      const data = err.response?.data;
+      const detail =
+        data?.message ||
+        (data?.errors ? Object.values(data.errors).flat().join(' ') : '') ||
+        'Không thể cập nhật ngày đăng ký.';
+      setEditingRegError(detail);
+    } finally {
+      setEditingRegSubmitting(false);
     }
   };
 
@@ -1966,7 +2033,11 @@ export default function ClassList() {
                       <PrimaryButton
                         type="button"
                         onClick={() => {
-                          setShowEnrollForm((v) => !v);
+                          setShowEnrollForm((v) => {
+                            const next = !v;
+                            if (next) setEnrollRegisteredAt(getLocalTodayISO());
+                            return next;
+                          });
                           setEnrollSubmitError('');
                         }}
                         className="px-3.5 py-1.5 text-xs self-start sm:self-auto"
@@ -2012,7 +2083,7 @@ export default function ClassList() {
 
                         return (
                           <>
-                            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 text-xs">
+                            <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 text-xs">
                               <div>
                                 <label className="block font-semibold text-ink-secondary mb-1">
                                   Chọn học viên <span className="text-rose-500">*</span>
@@ -2036,6 +2107,20 @@ export default function ClassList() {
                                       label: `${stu.fullName}${stu.parentPhone ? ` (${stu.parentPhone})` : ''}`,
                                     })),
                                   ]}
+                                />
+                              </div>
+
+                              <div>
+                                <label className="block font-semibold text-ink-secondary mb-1">
+                                  Ngày đăng ký <span className="text-rose-500">*</span>
+                                </label>
+                                <input
+                                  type="date"
+                                  required
+                                  max={getLocalTodayISO()}
+                                  value={enrollRegisteredAt}
+                                  onChange={(e) => setEnrollRegisteredAt(e.target.value)}
+                                  className="w-full rounded-full border border-line bg-surface px-4 py-2 text-xs text-ink focus:border-gold focus:ring-2 focus:ring-gold/25 focus:outline-none"
                                 />
                               </div>
 
@@ -2132,8 +2217,17 @@ export default function ClassList() {
                                 </span>
                               </div>
 
-                              <div className="text-[11px] text-ink-muted flex flex-wrap gap-x-3 gap-y-0.5">
+                              <div className="text-[11px] text-ink-muted flex flex-wrap items-center gap-x-3 gap-y-0.5">
                                 <span>Đăng ký: {formatDateTime(sc.registeredAt)}</span>
+                                {canManageEnrollments(selectedDetailClass) && editingEnrollmentId !== sc.id && (
+                                  <button
+                                    type="button"
+                                    onClick={() => handleStartEditEnrollmentDate(sc)}
+                                    className="font-semibold text-teal hover:text-gold-active cursor-pointer"
+                                  >
+                                    Sửa ngày
+                                  </button>
+                                )}
                                 {sc.approvedByName && (
                                   <span>
                                     Duyệt bởi: <span className="font-medium text-ink-secondary">{sc.approvedByName}</span>
@@ -2141,6 +2235,45 @@ export default function ClassList() {
                                   </span>
                                 )}
                               </div>
+
+                              {editingEnrollmentId === sc.id && (
+                                <div className="mt-2 rounded-xl border border-gold/40 bg-surface-subtle p-2.5 space-y-2">
+                                  <div className="flex flex-wrap items-center gap-2">
+                                    <label className="text-[11px] font-semibold text-ink-secondary">
+                                      Ngày đăng ký mới:
+                                    </label>
+                                    <input
+                                      type="date"
+                                      max={getLocalTodayISO()}
+                                      value={editingRegDate}
+                                      onChange={(e) => setEditingRegDate(e.target.value)}
+                                      disabled={editingRegSubmitting}
+                                      className="rounded-full border border-line bg-surface px-3 py-1 text-xs text-ink focus:border-gold focus:ring-2 focus:ring-gold/25 focus:outline-none"
+                                    />
+                                    <PrimaryButton
+                                      type="button"
+                                      disabled={editingRegSubmitting}
+                                      onClick={() => handleSaveEnrollmentDate(sc)}
+                                      className="px-3 py-1 text-[11px]"
+                                    >
+                                      {editingRegSubmitting ? 'Đang lưu...' : 'Lưu'}
+                                    </PrimaryButton>
+                                    <SecondaryButton
+                                      type="button"
+                                      disabled={editingRegSubmitting}
+                                      onClick={handleCancelEditEnrollmentDate}
+                                      className="px-3 py-1 text-[11px]"
+                                    >
+                                      Hủy
+                                    </SecondaryButton>
+                                  </div>
+                                  {editingRegError && (
+                                    <div className="rounded-lg bg-rose-50 border border-rose-200 px-2.5 py-1 text-[11px] text-rose-700">
+                                      ⚠️ {editingRegError}
+                                    </div>
+                                  )}
+                                </div>
+                              )}
 
                               {sc.note && (
                                 <p className="text-[11px] text-ink-secondary bg-surface-subtle rounded-xl px-2.5 py-1.5 border border-line/60">

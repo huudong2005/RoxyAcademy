@@ -26,6 +26,8 @@ public class CreateStudentClassRequest
 
     [StringLength(500)]
     public string? Note { get; set; }
+
+    public DateTime? RegisteredAt { get; set; }
 }
 
 public class UpdateStudentClassStatusRequest
@@ -36,4 +38,6 @@ public class UpdateStudentClassStatusRequest
 
     [StringLength(500)]
     public string? Note { get; set; }
+
+    public DateTime? RegisteredAt { get; set; }
 }

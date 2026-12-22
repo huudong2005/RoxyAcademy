@@ -3,7 +3,7 @@ import { useSearchParams } from 'react-router-dom';
 import axiosClient from '../api/axiosClient';
 import ImageUpload from '../components/ImageUpload';
 import { getStoredUser } from '../utils/authStorage';
-import { formatDate } from '../utils/formatters';
+import { formatDate, getLocalTodayISO, toVnDateInput } from '../utils/formatters';
 import {
   PrimaryButton,
   SecondaryButton,
@@ -94,6 +94,10 @@ export default function Students() {
   const [studentClassesLoading, setStudentClassesLoading] = useState(false);
   const [studentClassesError, setStudentClassesError] = useState('');
   const [studentClassesReloadKey, setStudentClassesReloadKey] = useState(0);
+  const [editingRegClassId, setEditingRegClassId] = useState(null);
+  const [editingRegDate, setEditingRegDate] = useState('');
+  const [editingRegSubmitting, setEditingRegSubmitting] = useState(false);
+  const [editingRegError, setEditingRegError] = useState('');
 
   // Modal Thêm / Sửa
   const [formModalOpen, setFormModalOpen] = useState(false);
@@ -105,6 +109,8 @@ export default function Students() {
     dob: '',
     gender: 'Male',
     parentId: '',
+    parentFullName: '',
+    parentPhone: '',
     branchId: '',
     school: '',
     grade: '',
@@ -117,7 +123,6 @@ export default function Students() {
   const [inlineParentData, setInlineParentData] = useState({
     fullName: '',
     phoneNumber: '',
-    password: '',
   });
   const [inlineParentSubmitting, setInlineParentSubmitting] = useState(false);
   const [inlineParentError, setInlineParentError] = useState('');
@@ -417,7 +422,7 @@ export default function Students() {
     setEditingStudent(null);
     setFormError('');
     setShowInlineParentForm(false);
-    setInlineParentData({ fullName: '', phoneNumber: '', password: '' });
+    setInlineParentData({ fullName: '', phoneNumber: '' });
     setInlineParentError('');
     setInlineParentSuccess('');
     setFormData({
@@ -425,6 +430,8 @@ export default function Students() {
       dob: '',
       gender: 'Male',
       parentId: parents.length > 0 ? parents[0].id : '',
+      parentFullName: '',
+      parentPhone: '',
       branchId: isBranchManager ? currentUser.branchId : branches.length > 0 ? branches[0].id : '',
       school: '',
       grade: '',
@@ -465,7 +472,7 @@ export default function Students() {
     setEditingStudent(stu);
     setFormError('');
     setShowInlineParentForm(false);
-    setInlineParentData({ fullName: '', phoneNumber: '', password: '' });
+    setInlineParentData({ fullName: '', phoneNumber: '' });
     setInlineParentError('');
     setInlineParentSuccess('');
     setFormData({
@@ -473,6 +480,8 @@ export default function Students() {
       dob: stu.dob ? stu.dob.split('T')[0] : '',
       gender: stu.gender || 'Male',
       parentId: stu.parentId || '',
+      parentFullName: stu.parentName || '',
+      parentPhone: stu.parentPhone || '',
       branchId: stu.branchId || '',
       school: stu.school || '',
       grade: stu.grade || '',
@@ -488,7 +497,6 @@ export default function Students() {
     setInlineParentSuccess('');
     const fullName = inlineParentData.fullName.trim();
     const phoneNumber = inlineParentData.phoneNumber.trim();
-    const password = inlineParentData.password;
 
     if (!fullName) {
       setInlineParentError('Họ tên phụ huynh là bắt buộc.');
@@ -496,10 +504,6 @@ export default function Students() {
     }
     if (!/^0\d{9}$/.test(phoneNumber)) {
       setInlineParentError('Số điện thoại phải gồm 10 chữ số và bắt đầu bằng 0.');
-      return;
-    }
-    if (password && password.length < 8) {
-      setInlineParentError('Mật khẩu phải từ 8 ký tự (hoặc để trống để đặt lại sau).');
       return;
     }
 
@@ -516,14 +520,14 @@ export default function Students() {
         phoneNumber,
         role: 'Parent',
         branchId: branchIdVal,
-        password: password ? password : null,
+        password: null,
         preferredLanguage: 'vi',
       });
 
       const createdParent = res.data;
       setParents((prev) => [createdParent, ...prev]);
       setFormData((prev) => ({ ...prev, parentId: String(createdParent.id) }));
-      setInlineParentData({ fullName: '', phoneNumber: '', password: '' });
+      setInlineParentData({ fullName: '', phoneNumber: '' });
       setShowInlineParentForm(false);
       setInlineParentSuccess(`Đã tạo và chọn phụ huynh ${createdParent.fullName} (${createdParent.phoneNumber}).`);
     } catch (err) {
@@ -544,6 +548,9 @@ export default function Students() {
     setStudentClasses([]);
     setStudentClassesLoading(true);
     setStudentClassesError('');
+    setEditingRegClassId(null);
+    setEditingRegDate('');
+    setEditingRegError('');
     setDetailModalOpen(true);
   };
 
@@ -562,12 +569,42 @@ export default function Students() {
 
     const fetchStudentClasses = async () => {
       try {
-        const res = await axiosClient.get(`/Students/${selectedStudent.id}/classes`, {
-          signal: controller.signal,
-        });
+        const [classesRes, enrollmentsRes] = await Promise.allSettled([
+          axiosClient.get(`/Students/${selectedStudent.id}/classes`, {
+            signal: controller.signal,
+          }),
+          axiosClient.get(`/StudentClasses?studentId=${selectedStudent.id}`, {
+            signal: controller.signal,
+          }),
+        ]);
         if (cancelled) return;
-        const list = Array.isArray(res.data) ? res.data : res.data?.items ?? [];
-        setStudentClasses(list);
+        if (classesRes.status === 'rejected') {
+          throw classesRes.reason;
+        }
+        const rawList = Array.isArray(classesRes.value.data)
+          ? classesRes.value.data
+          : classesRes.value.data?.items ?? [];
+        const enrollmentList =
+          enrollmentsRes.status === 'fulfilled'
+            ? Array.isArray(enrollmentsRes.value.data)
+              ? enrollmentsRes.value.data
+              : enrollmentsRes.value.data?.items ?? []
+            : [];
+        const enrollmentByClassId = new Map(
+          enrollmentList
+            .filter((sc) => sc.status === 'Active')
+            .map((sc) => [sc.classId, sc])
+        );
+        const merged = rawList.map((cls) => {
+          const matchedSc = enrollmentByClassId.get(cls.classId);
+          return {
+            ...cls,
+            studentClassId: cls.studentClassId ?? cls.id ?? matchedSc?.id ?? null,
+            enrollmentStatus: cls.status ?? matchedSc?.status ?? 'Active',
+            enrollmentNote: cls.note ?? matchedSc?.note ?? null,
+          };
+        });
+        setStudentClasses(merged);
       } catch (err) {
         if (cancelled || err?.code === 'ERR_CANCELED' || err?.name === 'CanceledError') {
           return;
@@ -591,6 +628,61 @@ export default function Students() {
     };
   }, [detailModalOpen, selectedStudent?.id, studentClassesReloadKey]);
 
+  const handleStartEditRegDate = (cls) => {
+    setEditingRegClassId(cls.classId);
+    setEditingRegDate(toVnDateInput(cls.registeredAt) || getLocalTodayISO());
+    setEditingRegError('');
+  };
+
+  const handleCancelEditRegDate = () => {
+    setEditingRegClassId(null);
+    setEditingRegDate('');
+    setEditingRegError('');
+  };
+
+  const handleSaveRegDate = async (cls) => {
+    if (!cls.studentClassId) {
+      setEditingRegError('Không tìm thấy mã ghi danh để cập nhật.');
+      return;
+    }
+    const today = getLocalTodayISO();
+    if (!editingRegDate) {
+      setEditingRegError('Vui lòng chọn ngày đăng ký.');
+      return;
+    }
+    if (editingRegDate > today) {
+      setEditingRegError('Ngày đăng ký không được lớn hơn ngày hôm nay.');
+      return;
+    }
+
+    setEditingRegSubmitting(true);
+    setEditingRegError('');
+    try {
+      await axiosClient.put(`/StudentClasses/${cls.studentClassId}/status`, {
+        status: cls.enrollmentStatus || 'Active',
+        note: cls.enrollmentNote ?? null,
+        registeredAt: editingRegDate,
+      });
+      setStudentClasses((prev) =>
+        prev.map((item) =>
+          item.classId === cls.classId ? { ...item, registeredAt: editingRegDate } : item
+        )
+      );
+      setEditingRegClassId(null);
+      setEditingRegDate('');
+      setStudentClassesReloadKey((k) => k + 1);
+    } catch (err) {
+      const data = err.response?.data;
+      const detail =
+        data?.message ||
+        (data?.errors ? Object.values(data.errors).flat().join(' ') : '') ||
+        'Không thể cập nhật ngày đăng ký.';
+      setEditingRegError(detail);
+    } finally {
+      setEditingRegSubmitting(false);
+    }
+  };
+
   const formatClassDateRange = (startDate, endDate) => {
     const startText = startDate ? formatDate(startDate) : '';
     const endText = endDate ? formatDate(endDate) : '';
@@ -608,6 +700,17 @@ export default function Students() {
     if (!formData.fullName.trim()) {
       setFormError('Họ tên học viên là bắt buộc.');
       return;
+    }
+
+    if (editingStudent) {
+      if (!formData.parentFullName.trim()) {
+        setFormError('Họ tên phụ huynh là bắt buộc.');
+        return;
+      }
+      if (!/^0\d{9}$/.test(formData.parentPhone.trim())) {
+        setFormError('Số điện thoại phụ huynh phải gồm 10 chữ số và bắt đầu bằng 0.');
+        return;
+      }
     }
 
     if (!editingStudent && !formData.parentId) {
@@ -634,10 +737,48 @@ export default function Students() {
           grade: formData.grade.trim() || null,
           note: formData.note.trim() || null,
           status: formData.status,
+          parentFullName: formData.parentFullName.trim(),
+          parentPhone: formData.parentPhone.trim(),
           ...(isSuperAdmin && { branchId: branchIdVal }),
         };
 
         await axiosClient.put(`/Students/${editingStudent.id}`, payload);
+
+        // Cập nhật lại danh sách phụ huynh & hồ sơ chi tiết đang mở (nếu có)
+        setParents((prev) =>
+          prev.map((p) =>
+            p.id === editingStudent.parentId
+              ? {
+                  ...p,
+                  fullName: payload.parentFullName,
+                  phoneNumber: payload.parentPhone,
+                }
+              : p
+          )
+        );
+        if (selectedStudent?.id === editingStudent.id) {
+          try {
+            const refreshed = await axiosClient.get(`/Students/${editingStudent.id}`);
+            setSelectedStudent(refreshed.data);
+          } catch {
+            setSelectedStudent((prev) =>
+              prev && prev.id === editingStudent.id
+                ? {
+                    ...prev,
+                    fullName: payload.fullName,
+                    dob: payload.dob,
+                    gender: payload.gender,
+                    school: payload.school,
+                    grade: payload.grade,
+                    note: payload.note,
+                    status: payload.status,
+                    parentName: payload.parentFullName,
+                    parentPhone: payload.parentPhone,
+                  }
+                : prev
+            );
+          }
+        }
       } else {
         // Tạo mới học viên (POST /api/Students)
         const payload = {
@@ -661,7 +802,9 @@ export default function Students() {
       const detail =
         data?.message ||
         (data?.errors ? Object.values(data.errors).flat().join(' ') : '') ||
-        'Có lỗi xảy ra khi lưu hồ sơ học viên.';
+        (err.response?.status === 409
+          ? 'Số điện thoại phụ huynh đã được sử dụng bởi tài khoản khác.'
+          : 'Có lỗi xảy ra khi lưu hồ sơ học viên.');
       setFormError(detail);
       console.error(err);
     } finally {
@@ -1522,19 +1665,76 @@ export default function Students() {
                 <ul className="space-y-2">
                   {studentClasses.map((cls) => {
                     const dateRange = formatClassDateRange(cls.startDate, cls.endDate);
+                    const isEditingThis = editingRegClassId === cls.classId;
+                    const todayIso = getLocalTodayISO();
                     return (
                       <li
                         key={cls.classId}
                         className="rounded-xl border border-line/60 bg-surface px-3 py-2.5"
                       >
-                        <div className="font-semibold text-teal">
-                          {cls.className || `Lớp #${cls.classId}`}
+                        <div className="flex flex-wrap items-center justify-between gap-2">
+                          <div className="font-semibold text-teal">
+                            {cls.className || `Lớp #${cls.classId}`}
+                          </div>
+                          {(isSuperAdmin || isBranchManager) && cls.studentClassId && !isEditingThis && (
+                            <button
+                              type="button"
+                              onClick={() => handleStartEditRegDate(cls)}
+                              className="text-[11px] font-semibold text-teal hover:text-gold-active cursor-pointer"
+                            >
+                              Sửa ngày đăng ký
+                            </button>
+                          )}
                         </div>
                         <div className="mt-1 flex flex-wrap items-center gap-x-3 gap-y-1 text-[11px] text-ink-muted">
                           {cls.branchName && <span>Cơ sở: {cls.branchName}</span>}
                           <span>GV: {cls.teacherName || 'Chưa phân công'}</span>
                           {dateRange && <span>{dateRange}</span>}
+                          <span>
+                            Ngày đăng ký:{' '}
+                            <span className="font-medium text-ink-secondary">
+                              {formatDate(cls.registeredAt)}
+                            </span>
+                          </span>
                         </div>
+                        {isEditingThis && (
+                          <div className="mt-2.5 rounded-xl border border-gold/40 bg-surface-subtle p-2.5 space-y-2">
+                            <div className="flex flex-wrap items-center gap-2">
+                              <label className="text-[11px] font-semibold text-ink-secondary">
+                                Ngày đăng ký mới:
+                              </label>
+                              <input
+                                type="date"
+                                max={todayIso}
+                                value={editingRegDate}
+                                onChange={(e) => setEditingRegDate(e.target.value)}
+                                disabled={editingRegSubmitting}
+                                className="rounded-full border border-line bg-surface px-3 py-1 text-xs text-ink focus:border-gold focus:ring-2 focus:ring-gold/25 focus:outline-none"
+                              />
+                              <PrimaryButton
+                                type="button"
+                                disabled={editingRegSubmitting}
+                                onClick={() => handleSaveRegDate(cls)}
+                                className="px-3 py-1 text-[11px]"
+                              >
+                                {editingRegSubmitting ? 'Đang lưu...' : 'Lưu'}
+                              </PrimaryButton>
+                              <SecondaryButton
+                                type="button"
+                                disabled={editingRegSubmitting}
+                                onClick={handleCancelEditRegDate}
+                                className="px-3 py-1 text-[11px]"
+                              >
+                                Hủy
+                              </SecondaryButton>
+                            </div>
+                            {editingRegError && (
+                              <div className="rounded-lg bg-rose-50 border border-rose-200 px-2.5 py-1 text-[11px] text-rose-700">
+                                ⚠️ {editingRegError}
+                              </div>
+                            )}
+                          </div>
+                        )}
                       </li>
                     );
                   })}
@@ -1692,12 +1892,43 @@ export default function Students() {
                   </div>
 
                   {editingStudent ? (
-                    <input
-                      type="text"
-                      disabled
-                      value={`${editingStudent.parentName || 'Phụ huynh'}${editingStudent.parentPhone ? ` (${editingStudent.parentPhone})` : ''}`}
-                      className="w-full rounded-full border border-line bg-surface-subtle px-4 py-2.5 text-sm text-ink-muted cursor-not-allowed"
-                    />
+                    <div className="space-y-2.5">
+                      <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                        <div>
+                          <label className="block text-[11px] font-semibold text-ink-secondary mb-1">
+                            Họ tên phụ huynh <span className="text-rose-500">*</span>
+                          </label>
+                          <input
+                            type="text"
+                            required
+                            placeholder="VD: Trần Thị Lan"
+                            value={formData.parentFullName}
+                            onChange={(e) =>
+                              setFormData({ ...formData, parentFullName: e.target.value })
+                            }
+                            className="w-full rounded-full border border-line bg-surface px-4 py-2.5 text-sm text-ink placeholder:text-ink-muted focus:border-gold focus:ring-2 focus:ring-gold/25 focus:outline-none"
+                          />
+                        </div>
+                        <div>
+                          <label className="block text-[11px] font-semibold text-ink-secondary mb-1">
+                            Số điện thoại phụ huynh <span className="text-rose-500">*</span>
+                          </label>
+                          <input
+                            type="tel"
+                            required
+                            placeholder="09xxxxxxxx"
+                            value={formData.parentPhone}
+                            onChange={(e) =>
+                              setFormData({ ...formData, parentPhone: e.target.value })
+                            }
+                            className="w-full rounded-full border border-line bg-surface px-4 py-2.5 text-sm text-ink placeholder:text-ink-muted focus:border-gold focus:ring-2 focus:ring-gold/25 focus:outline-none"
+                          />
+                        </div>
+                      </div>
+                      <p className="rounded-xl border border-amber-200 bg-amber-50/80 px-3 py-2 text-[11px] text-amber-800">
+                        ⚠️ Lưu ý: Sửa tại đây sẽ đổi tài khoản phụ huynh dùng đăng nhập Mini App và áp dụng cho mọi con của phụ huynh này.
+                      </p>
+                    </div>
                   ) : (
                     <CustomSelect
                       value={formData.parentId}
@@ -1730,7 +1961,7 @@ export default function Students() {
                         </div>
                       )}
 
-                      <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
+                      <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
                         <div>
                           <label className="block text-[11px] font-semibold text-ink-secondary mb-1">
                             Họ tên phụ huynh <span className="text-rose-500">*</span>
@@ -1755,20 +1986,6 @@ export default function Students() {
                             value={inlineParentData.phoneNumber}
                             onChange={(e) =>
                               setInlineParentData((prev) => ({ ...prev, phoneNumber: e.target.value }))
-                            }
-                            className="w-full rounded-full border border-line bg-surface px-3 py-2 text-xs text-ink placeholder:text-ink-muted focus:border-gold focus:ring-2 focus:ring-gold/25 focus:outline-none"
-                          />
-                        </div>
-                        <div>
-                          <label className="block text-[11px] font-semibold text-ink-secondary mb-1">
-                            Mật khẩu (tùy chọn)
-                          </label>
-                          <input
-                            type="password"
-                            placeholder="Để trống đặt sau (≥8 ký tự)"
-                            value={inlineParentData.password}
-                            onChange={(e) =>
-                              setInlineParentData((prev) => ({ ...prev, password: e.target.value }))
                             }
                             className="w-full rounded-full border border-line bg-surface px-3 py-2 text-xs text-ink placeholder:text-ink-muted focus:border-gold focus:ring-2 focus:ring-gold/25 focus:outline-none"
                           />
