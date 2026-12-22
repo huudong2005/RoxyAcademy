@@ -1,4 +1,4 @@
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useRef } from 'react';
 import { useSearchParams } from 'react-router-dom';
 import axiosClient from '../api/axiosClient';
 import ImageUpload from '../components/ImageUpload';
@@ -117,6 +117,14 @@ export default function Students() {
     note: '',
     status: 'Active',
   });
+
+  // Tìm kiếm phụ huynh có sẵn trong form Thêm học viên mới
+  const [parentSearchQuery, setParentSearchQuery] = useState('');
+  const [parentSearchResults, setParentSearchResults] = useState([]);
+  const [parentSearchLoading, setParentSearchLoading] = useState(false);
+  const [parentSearchError, setParentSearchError] = useState('');
+  const [selectedParent, setSelectedParent] = useState(null);
+  const parentSearchReqRef = useRef(0);
 
   // Tạo nhanh tài khoản Phụ huynh ngay trong form Học viên (POST /Users, role Parent)
   const [showInlineParentForm, setShowInlineParentForm] = useState(false);
@@ -417,6 +425,56 @@ export default function Students() {
     setReloadKey((k) => k + 1);
   };
 
+  // Tìm kiếm phụ huynh theo từ khóa (debounce 300ms, bỏ qua kết quả cũ)
+  useEffect(() => {
+    if (!formModalOpen || editingStudent || !isStaff) {
+      return;
+    }
+
+    const trimmed = parentSearchQuery.trim();
+    if (!trimmed) {
+      parentSearchReqRef.current += 1;
+      setParentSearchResults([]);
+      setParentSearchLoading(false);
+      setParentSearchError('');
+      return;
+    }
+
+    const reqId = ++parentSearchReqRef.current;
+    const controller = new AbortController();
+    setParentSearchLoading(true);
+    setParentSearchError('');
+
+    const timer = setTimeout(async () => {
+      try {
+        const res = await axiosClient.get('/Users', {
+          params: { role: 'Parent', search: trimmed, pageSize: 20 },
+          signal: controller.signal,
+        });
+        if (parentSearchReqRef.current !== reqId) return;
+        const list = Array.isArray(res.data?.items)
+          ? res.data.items
+          : Array.isArray(res.data)
+          ? res.data
+          : [];
+        setParentSearchResults(list);
+      } catch (err) {
+        if (err?.code === 'ERR_CANCELED' || err?.name === 'CanceledError') return;
+        if (parentSearchReqRef.current !== reqId) return;
+        setParentSearchError('Không thể tìm kiếm phụ huynh. Vui lòng thử lại.');
+      } finally {
+        if (parentSearchReqRef.current === reqId) {
+          setParentSearchLoading(false);
+        }
+      }
+    }, 300);
+
+    return () => {
+      clearTimeout(timer);
+      controller.abort();
+    };
+  }, [formModalOpen, editingStudent, isStaff, parentSearchQuery]);
+
   // Mở modal Thêm mới
   const handleOpenCreateModal = () => {
     setEditingStudent(null);
@@ -425,11 +483,16 @@ export default function Students() {
     setInlineParentData({ fullName: '', phoneNumber: '' });
     setInlineParentError('');
     setInlineParentSuccess('');
+    setSelectedParent(null);
+    setParentSearchQuery('');
+    setParentSearchResults([]);
+    setParentSearchLoading(false);
+    setParentSearchError('');
     setFormData({
       fullName: '',
       dob: '',
       gender: 'Male',
-      parentId: parents.length > 0 ? parents[0].id : '',
+      parentId: '',
       parentFullName: '',
       parentPhone: '',
       branchId: isBranchManager ? currentUser.branchId : branches.length > 0 ? branches[0].id : '',
@@ -475,6 +538,11 @@ export default function Students() {
     setInlineParentData({ fullName: '', phoneNumber: '' });
     setInlineParentError('');
     setInlineParentSuccess('');
+    setSelectedParent(null);
+    setParentSearchQuery('');
+    setParentSearchResults([]);
+    setParentSearchLoading(false);
+    setParentSearchError('');
     setFormData({
       fullName: stu.fullName || '',
       dob: stu.dob ? stu.dob.split('T')[0] : '',
@@ -495,18 +563,16 @@ export default function Students() {
   const handleCreateInlineParent = async () => {
     setInlineParentError('');
     setInlineParentSuccess('');
+    const normalizePhone = (val) =>
+      String(val || '')
+        .trim()
+        .replace(/[\s.-]/g, '')
+        .replace(/^\+84/, '0');
+
     const rawParentName = inlineParentData.fullName.trim();
     const trimmedStudentName = formData.fullName.trim().replace(/\s+/g, ' ');
-    const phoneNumber = inlineParentData.phoneNumber.trim();
+    const phoneNumber = normalizePhone(inlineParentData.phoneNumber);
 
-    let fullName = rawParentName;
-    if (!fullName) {
-      if (!trimmedStudentName) {
-        setInlineParentError('Vui lòng nhập họ tên học viên trước (hoặc nhập họ tên phụ huynh).');
-        return;
-      }
-      fullName = `PH em ${trimmedStudentName}`;
-    }
     if (!/^0\d{9}$/.test(phoneNumber)) {
       setInlineParentError('Số điện thoại phải gồm 10 chữ số và bắt đầu bằng 0.');
       return;
@@ -514,6 +580,38 @@ export default function Students() {
 
     setInlineParentSubmitting(true);
     try {
+      const lookupRes = await axiosClient.get('/Users', {
+        params: { role: 'Parent', search: phoneNumber, pageSize: 20 },
+      });
+      const lookupList = Array.isArray(lookupRes.data?.items)
+        ? lookupRes.data.items
+        : Array.isArray(lookupRes.data)
+        ? lookupRes.data
+        : [];
+      const matchedParent = lookupList.find(
+        (u) => normalizePhone(u.phoneNumber) === phoneNumber
+      );
+
+      if (matchedParent) {
+        setSelectedParent(matchedParent);
+        setFormData((prev) => ({ ...prev, parentId: String(matchedParent.id) }));
+        setInlineParentData({ fullName: '', phoneNumber: '' });
+        setShowInlineParentForm(false);
+        setInlineParentSuccess(
+          `Số điện thoại đã có tài khoản: Đã chọn sẵn phụ huynh ${matchedParent.fullName} (${matchedParent.phoneNumber}).`
+        );
+        return;
+      }
+
+      let fullName = rawParentName;
+      if (!fullName) {
+        if (!trimmedStudentName) {
+          setInlineParentError('Vui lòng nhập họ tên học viên trước (hoặc nhập họ tên phụ huynh).');
+          return;
+        }
+        fullName = `PH em ${trimmedStudentName}`;
+      }
+
       const branchIdVal = isBranchManager
         ? currentUser.branchId
         : formData.branchId
@@ -531,6 +629,7 @@ export default function Students() {
 
       const createdParent = res.data;
       setParents((prev) => [createdParent, ...prev]);
+      setSelectedParent(createdParent);
       setFormData((prev) => ({ ...prev, parentId: String(createdParent.id) }));
       setInlineParentData({ fullName: '', phoneNumber: '' });
       setShowInlineParentForm(false);
@@ -538,9 +637,12 @@ export default function Students() {
     } catch (err) {
       const data = err.response?.data;
       const detail =
-        data?.message ||
-        (data?.errors ? Object.values(data.errors).flat().join(' ') : '') ||
-        'Không thể tạo tài khoản phụ huynh.';
+        err.response?.status === 409
+          ? data?.message ||
+            'Số điện thoại này đã được sử dụng bởi tài khoản khác. Vui lòng tìm kiếm và chọn phụ huynh có sẵn.'
+          : data?.message ||
+            (data?.errors ? Object.values(data.errors).flat().join(' ') : '') ||
+            'Không thể tạo tài khoản phụ huynh.';
       setInlineParentError(detail);
     } finally {
       setInlineParentSubmitting(false);
@@ -708,10 +810,6 @@ export default function Students() {
     }
 
     if (editingStudent) {
-      if (!formData.parentFullName.trim()) {
-        setFormError('Họ tên phụ huynh là bắt buộc.');
-        return;
-      }
       if (!/^0\d{9}$/.test(formData.parentPhone.trim())) {
         setFormError('Số điện thoại phụ huynh phải gồm 10 chữ số và bắt đầu bằng 0.');
         return;
@@ -719,7 +817,7 @@ export default function Students() {
     }
 
     if (!editingStudent && !formData.parentId) {
-      setFormError('Vui lòng chọn phụ huynh cho học viên.');
+      setFormError('Vui lòng chọn phụ huynh hoặc tạo tài khoản phụ huynh mới.');
       return;
     }
 
@@ -734,6 +832,8 @@ export default function Students() {
     try {
       if (editingStudent) {
         // Cập nhật học viên (PUT /api/Students/{id})
+        const resolvedParentFullName =
+          formData.parentFullName.trim() || `PH em ${formData.fullName.trim()}`;
         const payload = {
           fullName: formData.fullName.trim(),
           dob: formData.dob || null,
@@ -742,7 +842,7 @@ export default function Students() {
           grade: formData.grade.trim() || null,
           note: formData.note.trim() || null,
           status: formData.status,
-          parentFullName: formData.parentFullName.trim(),
+          parentFullName: resolvedParentFullName,
           parentPhone: formData.parentPhone.trim(),
           ...(isSuperAdmin && { branchId: branchIdVal }),
         };
@@ -1901,12 +2001,11 @@ export default function Students() {
                       <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                         <div>
                           <label className="block text-[11px] font-semibold text-ink-secondary mb-1">
-                            Họ tên phụ huynh <span className="text-rose-500">*</span>
+                            Họ tên phụ huynh
                           </label>
                           <input
                             type="text"
-                            required
-                            placeholder="VD: Trần Thị Lan"
+                            placeholder="Để trống sẽ tự ghi PH em [tên học viên]"
                             value={formData.parentFullName}
                             onChange={(e) =>
                               setFormData({ ...formData, parentFullName: e.target.value })
@@ -1935,17 +2034,84 @@ export default function Students() {
                       </p>
                     </div>
                   ) : (
-                    <CustomSelect
-                      value={formData.parentId}
-                      onChange={(v) => setFormData({ ...formData, parentId: v })}
-                      options={[
-                        { value: '', label: '-- Chọn phụ huynh --' },
-                        ...parents.map((p) => ({
-                          value: p.id,
-                          label: `${p.fullName} (${p.phoneNumber})`,
-                        })),
-                      ]}
-                    />
+                    <div className="space-y-2">
+                      {selectedParent && formData.parentId ? (
+                        <div className="flex items-center justify-between gap-2 rounded-2xl border border-emerald-300 bg-emerald-50/70 px-3.5 py-2.5 text-xs">
+                          <div className="min-w-0">
+                            <span className="block text-[11px] font-medium text-emerald-700">
+                              Đã chọn phụ huynh:
+                            </span>
+                            <span className="block truncate font-semibold text-ink">
+                              {selectedParent.fullName} ({selectedParent.phoneNumber})
+                            </span>
+                          </div>
+                          <button
+                            type="button"
+                            onClick={() => {
+                              setSelectedParent(null);
+                              setFormData((prev) => ({ ...prev, parentId: '' }));
+                              setInlineParentSuccess('');
+                            }}
+                            className="shrink-0 rounded-full border border-line bg-surface px-3 py-1 text-[11px] font-semibold text-ink-secondary hover:bg-surface-subtle hover:text-ink cursor-pointer"
+                          >
+                            Bỏ chọn
+                          </button>
+                        </div>
+                      ) : (
+                        <>
+                          <input
+                            type="text"
+                            placeholder="-- Chọn phụ huynh -- (gõ tên hoặc SĐT để tìm)"
+                            value={parentSearchQuery}
+                            onChange={(e) => setParentSearchQuery(e.target.value)}
+                            className="w-full rounded-full border border-line bg-surface px-4 py-2.5 text-sm text-ink placeholder:text-ink-muted focus:border-gold focus:ring-2 focus:ring-gold/25 focus:outline-none"
+                          />
+
+                          {parentSearchLoading && (
+                            <p className="px-1 text-[11px] text-ink-muted">
+                              Đang tìm phụ huynh...
+                            </p>
+                          )}
+
+                          {parentSearchError && (
+                            <p className="px-1 text-[11px] text-rose-600">
+                              {parentSearchError}
+                            </p>
+                          )}
+
+                          {!parentSearchLoading &&
+                            !parentSearchError &&
+                            parentSearchQuery.trim() &&
+                            parentSearchResults.length === 0 && (
+                              <p className="px-1 text-[11px] text-ink-muted">
+                                Không tìm thấy phụ huynh phù hợp.
+                              </p>
+                            )}
+
+                          {!parentSearchLoading &&
+                            !parentSearchError &&
+                            parentSearchResults.length > 0 && (
+                              <div className="max-h-44 overflow-y-auto rounded-2xl border border-line bg-surface divide-y divide-line/60">
+                                {parentSearchResults.map((p) => (
+                                  <button
+                                    key={p.id}
+                                    type="button"
+                                    onClick={() => {
+                                      setSelectedParent(p);
+                                      setFormData((prev) => ({ ...prev, parentId: String(p.id) }));
+                                      setInlineParentSuccess('');
+                                      setFormError('');
+                                    }}
+                                    className="w-full px-3.5 py-2 text-left text-xs text-ink hover:bg-gold-soft/50 transition-colors cursor-pointer"
+                                  >
+                                    {p.fullName} ({p.phoneNumber})
+                                  </button>
+                                ))}
+                              </div>
+                            )}
+                        </>
+                      )}
+                    </div>
                   )}
 
                   {inlineParentSuccess && (
