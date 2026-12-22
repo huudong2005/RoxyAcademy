@@ -1123,7 +1123,7 @@ export function TeacherDetailDrawer({
                     </div>
                     {(cls.startDate || cls.endDate) && (
                       <p className="text-xs text-ink-muted tabular-nums">
-                        Thời gian: {formatDate(cls.startDate)} → {formatDate(cls.endDate)}
+                        Thời gian: {formatDate(cls.startDate)} → {cls.endDate ? formatDate(cls.endDate) : 'Chưa xác định'}
                       </p>
                     )}
                   </div>

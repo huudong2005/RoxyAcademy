@@ -1,3 +1,5 @@
+using RoxyAcademy.Api.Models;
+
 namespace RoxyAcademy.Api.Services;
 
 public sealed record ShiftSlot(string Code, TimeOnly Start, TimeOnly End);
@@ -132,13 +134,13 @@ public static class ScheduleShifts
             return true;
         }
 
-        if (!startDate.HasValue || !endDate.HasValue)
+        if (!startDate.HasValue)
         {
-            error = "Ngày bắt đầu và ngày kết thúc là bắt buộc khi xếp lịch học tự động.";
+            error = "Ngày bắt đầu là bắt buộc khi xếp lịch học tự động.";
             return false;
         }
 
-        if (endDate.Value < startDate.Value)
+        if (endDate.HasValue && endDate.Value < startDate.Value)
         {
             error = "Ngày kết thúc không được trước ngày bắt đầu.";
             return false;
@@ -186,5 +188,60 @@ public static class ScheduleShifts
         }
 
         return true;
+    }
+
+    public static DateOnly GetVietnamToday() =>
+        DateOnly.FromDateTime(DateTime.UtcNow.AddHours(7));
+
+    public static DateOnly GetEffectiveEndDate(DateOnly startDate, DateOnly? endDate, DateOnly today)
+    {
+        if (endDate.HasValue)
+            return endDate.Value;
+
+        var anchor = startDate > today ? startDate : today;
+        return anchor.AddMonths(3);
+    }
+
+    public static List<Schedule> BuildTemplateSchedules(
+        int classId,
+        DateOnly startDate,
+        DateOnly endDate,
+        IReadOnlyCollection<int> days,
+        string? weekdayShiftCode,
+        string? weekendShiftCode,
+        string? trimmedRoom,
+        IReadOnlySet<DateOnly>? skipDates = null)
+    {
+        var result = new List<Schedule>();
+        var nowUtc = DateTime.UtcNow;
+
+        for (var date = startDate; date <= endDate; date = date.AddDays(1))
+        {
+            if (skipDates != null && skipDates.Contains(date))
+                continue;
+
+            var isoDay = ToIsoDayOfWeek(date.DayOfWeek);
+            if (!days.Contains(isoDay))
+                continue;
+
+            var slot = GetSlotForDay(weekdayShiftCode, weekendShiftCode, isoDay);
+            if (slot == null)
+                continue;
+
+            result.Add(new Schedule
+            {
+                ClassId = classId,
+                StudyDate = date,
+                StartTime = slot.Start,
+                EndTime = slot.End,
+                Room = trimmedRoom,
+                SubstituteTeacherId = null,
+                Status = "Scheduled",
+                Note = null,
+                CreatedAt = nowUtc
+            });
+        }
+
+        return result;
     }
 }

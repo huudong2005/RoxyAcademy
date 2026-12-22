@@ -629,6 +629,11 @@ export default function ClassList() {
       }
     }
 
+    if (formData.startDate && formData.endDate && formData.endDate < formData.startDate) {
+      setSubmitError('Ngày kết thúc không được trước ngày khai giảng.');
+      return;
+    }
+
     if (formData.scheduleDays.length > 0) {
       if (hasWeekdaySelected && !formData.scheduleShift) {
         setSubmitError('Vui lòng chọn ca ngày thường (T2–T6) cho lịch học tự động.');
@@ -638,12 +643,8 @@ export default function ClassList() {
         setSubmitError('Vui lòng chọn ca cuối tuần (T7–CN) cho lịch học tự động.');
         return;
       }
-      if (!formData.startDate || !formData.endDate) {
-        setSubmitError('Vui lòng nhập đầy đủ ngày khai giảng và ngày kết thúc khi xếp lịch tự động.');
-        return;
-      }
-      if (formData.endDate < formData.startDate) {
-        setSubmitError('Ngày kết thúc không được trước ngày khai giảng.');
+      if (!formData.startDate) {
+        setSubmitError('Vui lòng nhập ngày khai giảng khi xếp lịch tự động.');
         return;
       }
     }
@@ -662,8 +663,8 @@ export default function ClassList() {
         branchId: Number(effectiveBranchId),
         classType: formData.classType,
         maxStudents: formData.maxStudents ? Number(formData.maxStudents) : null,
-        startDate: formData.startDate || null,
-        endDate: formData.endDate || null,
+        startDate: formData.startDate?.trim() || null,
+        endDate: formData.endDate?.trim() || null,
         scheduleDays: sortedScheduleDays.length ? sortedScheduleDays.join(',') : null,
         scheduleShift:
           hasWeekdaySelected && formData.scheduleShift ? formData.scheduleShift : null,
@@ -1317,7 +1318,7 @@ export default function ClassList() {
                         {cls.classType === 'OneToOne' ? 'Kèm 1-1' : 'Lớp nhóm'}
                       </div>
                       <div className="text-[11px] text-ink-muted">
-                        {formatDate(cls.startDate)} → {formatDate(cls.endDate)}
+                        {formatDate(cls.startDate)} → {cls.endDate ? formatDate(cls.endDate) : 'Chưa xác định'}
                       </div>
                       {(() => {
                         const shiftLines = getClassShiftSummaryLines(cls, weekdayShifts, weekendShifts);
@@ -1699,6 +1700,9 @@ export default function ClassList() {
                     onChange={handleChange}
                     className="w-full rounded-full border border-line bg-surface px-4 py-2.5 text-sm text-ink focus:border-gold focus:ring-2 focus:ring-gold/25 focus:outline-none"
                   />
+                  <p className="mt-1.5 text-[11px] text-ink-muted leading-relaxed">
+                    Để trống nếu chưa xác định ngày kết thúc, hệ thống tự xếp lịch trước 3 tháng
+                  </p>
                 </div>
               </div>
 
@@ -2526,7 +2530,9 @@ export default function ClassList() {
 
                       <div>
                         <span className="text-ink-muted block text-xs">Ngày bế giảng dự kiến:</span>
-                        <span className="font-semibold text-ink">{formatDate(selectedDetailClass.endDate)}</span>
+                        <span className="font-semibold text-ink">
+                          {selectedDetailClass.endDate ? formatDate(selectedDetailClass.endDate) : 'Chưa xác định'}
+                        </span>
                       </div>
 
                       <div>

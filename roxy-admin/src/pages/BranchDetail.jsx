@@ -711,7 +711,7 @@ function ClassesTabContent({
                     </td>
                     <td className="px-2.5 py-2.5 text-xs text-ink-secondary tabular-nums">
                       {cls.startDate ? formatDate(cls.startDate) : '—'} –{' '}
-                      {cls.endDate ? formatDate(cls.endDate) : '—'}
+                      {cls.endDate ? formatDate(cls.endDate) : 'Chưa xác định'}
                     </td>
                     <td className="px-2.5 py-2.5">{renderClassStatusBadge(cls.status)}</td>
                   </tr>

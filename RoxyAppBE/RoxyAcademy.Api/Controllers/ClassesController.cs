@@ -221,11 +221,13 @@ public class ClassesController(RoxyDbContext db) : ControllerBase
 
         if (templateDays.Count > 0)
         {
-            var holidayDates = await GetHolidayDatesAsync(req.StartDate!.Value, req.EndDate!.Value);
-            var generatedSchedules = BuildTemplateSchedules(
+            var today = ScheduleShifts.GetVietnamToday();
+            var effectiveEndDate = ScheduleShifts.GetEffectiveEndDate(req.StartDate!.Value, req.EndDate, today);
+            var holidayDates = await RollingScheduleHelper.GetHolidayDatesAsync(db, req.StartDate!.Value, effectiveEndDate);
+            var generatedSchedules = ScheduleShifts.BuildTemplateSchedules(
                 classId: 0,
                 req.StartDate!.Value,
-                req.EndDate!.Value,
+                effectiveEndDate,
                 templateDays,
                 normalizedWeekdayShift,
                 normalizedWeekendShift,
@@ -348,7 +350,7 @@ public class ClassesController(RoxyDbContext db) : ControllerBase
             });
         }
 
-        var today = DateOnly.FromDateTime(DateTime.UtcNow.AddHours(7));
+        var today = ScheduleShifts.GetVietnamToday();
 
         if (req.Status == "Upcoming" &&
             ((req.StartDate.HasValue && today >= req.StartDate.Value) ||
@@ -486,16 +488,17 @@ public class ClassesController(RoxyDbContext db) : ControllerBase
         {
             var tomorrow = today.AddDays(1);
             var genStart = req.StartDate!.Value > tomorrow ? req.StartDate!.Value : tomorrow;
-            if (genStart <= req.EndDate!.Value)
+            var effectiveEndDate = ScheduleShifts.GetEffectiveEndDate(req.StartDate!.Value, req.EndDate, today);
+            if (genStart <= effectiveEndDate)
             {
-                var holidayDates = await GetHolidayDatesAsync(genStart, req.EndDate!.Value);
+                var holidayDates = await RollingScheduleHelper.GetHolidayDatesAsync(db, genStart, effectiveEndDate);
                 if (holidayDates.Count > 0)
                     keptDates.UnionWith(holidayDates);
 
-                newSchedules = BuildTemplateSchedules(
+                newSchedules = ScheduleShifts.BuildTemplateSchedules(
                     id,
                     genStart,
-                    req.EndDate!.Value,
+                    effectiveEndDate,
                     newDays,
                     normalizedWeekdayShift,
                     normalizedWeekendShift,
@@ -559,7 +562,7 @@ public class ClassesController(RoxyDbContext db) : ControllerBase
         }
 
         // 2. Còn lịch học tương lai chưa diễn ra
-        var today = DateOnly.FromDateTime(DateTime.UtcNow.AddHours(7));
+        var today = ScheduleShifts.GetVietnamToday();
         var futureSchedulesCount = await db.Schedules
             .CountAsync(s => s.ClassId == id && s.Status == "Scheduled" && s.StudyDate >= today);
         if (futureSchedulesCount > 0)
@@ -604,49 +607,6 @@ public class ClassesController(RoxyDbContext db) : ControllerBase
 
         await db.SaveChangesAsync();
         return NoContent();
-    }
-
-    private static List<Schedule> BuildTemplateSchedules(
-        int classId,
-        DateOnly startDate,
-        DateOnly endDate,
-        IReadOnlyCollection<int> days,
-        string? weekdayShiftCode,
-        string? weekendShiftCode,
-        string? trimmedRoom,
-        IReadOnlySet<DateOnly>? skipDates = null)
-    {
-        var result = new List<Schedule>();
-        var nowUtc = DateTime.UtcNow;
-
-        for (var date = startDate; date <= endDate; date = date.AddDays(1))
-        {
-            if (skipDates != null && skipDates.Contains(date))
-                continue;
-
-            var isoDay = ScheduleShifts.ToIsoDayOfWeek(date.DayOfWeek);
-            if (!days.Contains(isoDay))
-                continue;
-
-            var slot = ScheduleShifts.GetSlotForDay(weekdayShiftCode, weekendShiftCode, isoDay);
-            if (slot == null)
-                continue;
-
-            result.Add(new Schedule
-            {
-                ClassId = classId,
-                StudyDate = date,
-                StartTime = slot.Start,
-                EndTime = slot.End,
-                Room = trimmedRoom,
-                SubstituteTeacherId = null,
-                Status = "Scheduled",
-                Note = null,
-                CreatedAt = nowUtc
-            });
-        }
-
-        return result;
     }
 
     private static bool IsUnmodifiedFromOldTemplate(
@@ -728,27 +688,5 @@ public class ClassesController(RoxyDbContext db) : ControllerBase
         }
 
         return null;
-    }
-
-    private async Task<HashSet<DateOnly>> GetHolidayDatesAsync(DateOnly start, DateOnly end)
-    {
-        var holidays = await db.Holidays
-            .AsNoTracking()
-            .Where(h => h.StartDate <= end && h.EndDate >= start)
-            .Select(h => new { h.StartDate, h.EndDate })
-            .ToListAsync();
-
-        var dates = new HashSet<DateOnly>();
-        foreach (var h in holidays)
-        {
-            var from = h.StartDate > start ? h.StartDate : start;
-            var to = h.EndDate < end ? h.EndDate : end;
-            for (var d = from; d <= to; d = d.AddDays(1))
-            {
-                dates.Add(d);
-            }
-        }
-
-        return dates;
     }
 }

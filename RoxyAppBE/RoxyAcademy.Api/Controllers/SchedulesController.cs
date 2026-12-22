@@ -12,7 +12,7 @@ namespace RoxyAcademy.Api.Controllers;
 [Route("api/[controller]")]
 [ApiController]
 [Authorize]
-public class SchedulesController(RoxyDbContext db) : ControllerBase
+public class SchedulesController(RoxyDbContext db, ILogger<SchedulesController> logger) : ControllerBase
 {
     private string Role => User.GetRole();
     private int UserId => User.GetUserId();
@@ -45,6 +45,8 @@ public class SchedulesController(RoxyDbContext db) : ControllerBase
         [FromQuery] DateOnly? fromDate = null,
         [FromQuery] DateOnly? toDate = null)
     {
+        await RollingScheduleHelper.EnsureRollingSchedulesAsync(db, logger);
+
         var q = db.Schedules
             .Include(s => s.Class).ThenInclude(c => c.Branch)
             .Include(s => s.Class).ThenInclude(c => c.User) // Main Teacher
