@@ -178,13 +178,6 @@ export default function AdminLayout() {
         { to: '/courses', icon: '📖', label: 'Khóa học', visible: isStaff },
         { to: '/holidays', icon: '🏖️', label: 'Ngày nghỉ lễ', visible: isStaff },
         { to: '/branches', icon: '🏢', label: 'Quản lý chi nhánh', visible: isSuperAdmin },
-        {
-          key: 'zalo-mini-app',
-          staticBadge: 'Giai đoạn 2',
-          icon: '📱',
-          label: 'Zalo Mini App',
-          visible: true,
-        },
       ],
     },
   ]
@@ -202,33 +195,18 @@ export default function AdminLayout() {
             {group.title}
           </div>
           <div className="space-y-0.5">
-            {group.items.map((item) =>
-              item.staticBadge ? (
-                <div
-                  key={item.key || item.label}
-                  className="flex items-center justify-between min-h-[32px] px-3 py-1 text-xs font-medium text-white/50"
-                >
-                  <span className="flex items-center gap-2.5">
-                    <span className="text-[15px]">{item.icon}</span>
-                    <span>{item.label}</span>
-                  </span>
-                  <span className="rounded-full bg-white/10 px-2 py-0.5 text-[10px] text-white/75">
-                    {item.staticBadge}
-                  </span>
-                </div>
-              ) : (
-                <NavLink
-                  key={item.to}
-                  to={item.to}
-                  end={item.end}
-                  className={navItemClass}
-                  onClick={onItemClick}
-                >
-                  <span className="text-[15px]">{item.icon}</span>
-                  <span>{item.label}</span>
-                </NavLink>
-              )
-            )}
+            {group.items.map((item) => (
+              <NavLink
+                key={item.to}
+                to={item.to}
+                end={item.end}
+                className={navItemClass}
+                onClick={onItemClick}
+              >
+                <span className="text-[15px]">{item.icon}</span>
+                <span>{item.label}</span>
+              </NavLink>
+            ))}
           </div>
         </div>
       ))}
