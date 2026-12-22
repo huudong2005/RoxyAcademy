@@ -187,7 +187,7 @@ export default function CourseRegisterPage() {
       navigate('/courses', {
         replace: true,
         state: {
-          registrationSuccess: `Gửi đăng ký ${courseTitle} thành công! Trung tâm Roxy Academy sẽ sớm liên hệ tư vấn cho quý phụ huynh.`,
+          registrationSuccess: `Học viện Roxy Academy sẽ sớm liên hệ tư vấn cho quý phụ huynh về ${courseTitle}.`,
         },
       });
     } catch (err: any) {

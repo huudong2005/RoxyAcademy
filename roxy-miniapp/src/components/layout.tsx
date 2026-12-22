@@ -1,4 +1,4 @@
-import React, { useEffect } from 'react';
+import React, { useEffect, useState } from 'react';
 import {
   App,
   Route,
@@ -21,6 +21,7 @@ import CourseDetailPage from '@/pages/CourseDetailPage';
 import CourseRegisterPage from '@/pages/CourseRegisterPage';
 import CoursesPage from '@/pages/CoursesPage';
 import EvaluationsPage from '@/pages/EvaluationsPage';
+import GuestPage from '@/pages/GuestPage';
 import HomeworksPage from '@/pages/HomeworksPage';
 import LoginPage from '@/pages/LoginPage';
 import NewsfeedPage from '@/pages/NewsfeedPage';
@@ -66,6 +67,15 @@ function AuthenticatedShell() {
   const { hasNewBadge, refreshBadge } = useAccountBadge();
   const location = useLocation();
   const navigate = useNavigate();
+  const [showLoginScreen, setShowLoginScreen] = useState(false);
+  const [loginReason, setLoginReason] = useState<string | undefined>(undefined);
+
+  useEffect(() => {
+    if (!initializing && !isAuthenticated) {
+      setShowLoginScreen(false);
+      setLoginReason(undefined);
+    }
+  }, [initializing, isAuthenticated]);
 
   useEffect(() => {
     if (!initializing && isAuthenticated) {
@@ -92,13 +102,31 @@ function AuthenticatedShell() {
   }
 
   if (!isAuthenticated) {
+    if (showLoginScreen) {
+      return (
+        <LoginPage
+          loginReason={loginReason}
+          onBackToGuest={() => {
+            setShowLoginScreen(false);
+            setLoginReason(undefined);
+          }}
+          onLoginSuccess={(loggedInUser) => {
+            setShowLoginScreen(false);
+            setLoginReason(undefined);
+            navigate(
+              loggedInUser.role === 'Teacher' ? '/teacher/today' : '/today',
+              { replace: true }
+            );
+          }}
+        />
+      );
+    }
+
     return (
-      <LoginPage
-        onLoginSuccess={(loggedInUser) => {
-          navigate(
-            loggedInUser.role === 'Teacher' ? '/teacher/today' : '/today',
-            { replace: true }
-          );
+      <GuestPage
+        onRequestLogin={(reason) => {
+          setLoginReason(reason);
+          setShowLoginScreen(true);
         }}
       />
     );

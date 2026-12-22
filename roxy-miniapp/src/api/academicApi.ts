@@ -31,6 +31,7 @@ import {
   type NewsfeedDto,
   type NotificationDto,
   type PaymentDto,
+  type PublicCourseDto,
   type ScheduleDto,
   type ScheduleWithAttendance,
   type SendMessagePayload,
@@ -578,6 +579,14 @@ export async function changePassword(
 }
 
 // ==================== KHÓA HỌC & ĐĂNG KÝ KHÓA HỌC ====================
+
+/**
+ * Lấy danh sách khóa học công khai cho trang khách: GET /courses/public (không yêu cầu đăng nhập).
+ */
+export async function fetchPublicCourses(): Promise<PublicCourseDto[]> {
+  const res = await axiosClient.get('/courses/public');
+  return unwrapArray<PublicCourseDto>(res.data);
+}
 
 /**
  * Lấy danh sách khóa học: GET /Courses (role Parent chỉ trả khóa isActive === true).

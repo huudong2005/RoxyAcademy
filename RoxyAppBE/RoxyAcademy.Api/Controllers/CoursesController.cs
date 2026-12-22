@@ -44,6 +44,27 @@ public class CoursesController(RoxyDbContext db) : ControllerBase
         return Ok(courses);
     }
 
+    [HttpGet("public")]
+    [AllowAnonymous]
+    public async Task<ActionResult<IEnumerable<PublicCourseDto>>> GetPublicCourses()
+    {
+        var courses = await db.Courses
+            .AsNoTracking()
+            .Where(c => c.IsActive)
+            .OrderBy(c => c.Id)
+            .Select(c => new PublicCourseDto(
+                c.Id,
+                c.CourseName,
+                c.Description,
+                c.ImageUrl,
+                c.Introduction,
+                c.Content,
+                c.TotalSessions))
+            .ToListAsync();
+
+        return Ok(courses);
+    }
+
     [HttpGet("{id}")]
     public async Task<ActionResult<CourseDto>> GetCourse(int id)
     {

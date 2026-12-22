@@ -617,6 +617,16 @@ export interface CourseDto {
   content?: string | null;
 }
 
+export interface PublicCourseDto {
+  id: number;
+  courseName: string;
+  description?: string | null;
+  imageUrl?: string | null;
+  introduction?: string | null;
+  content?: string | null;
+  totalSessions?: number | null;
+}
+
 export interface CreateCourseRegistrationPayload {
   parentName: string;
   parentPhone: string;

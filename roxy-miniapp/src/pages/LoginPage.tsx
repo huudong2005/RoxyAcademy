@@ -9,8 +9,8 @@ import axiosClient from '@/api/axiosClient';
 import logo from '@/assets/logo-roxy-v2.svg';
 import {
   AlertTriangleOutlineIcon,
+  ChevronLeftOutlineIcon,
   PhoneOutlineIcon,
-  RefreshOutlineIcon,
   SettingsOutlineIcon,
   ShieldCheckOutlineIcon,
 } from '@/components/icons';
@@ -26,9 +26,15 @@ import { clearAuthSession } from '@/utils/storage';
 
 interface LoginPageProps {
   onLoginSuccess: (user: UserInfo) => void;
+  onBackToGuest: () => void;
+  loginReason?: string;
 }
 
-export default function LoginPage({ onLoginSuccess }: LoginPageProps) {
+export default function LoginPage({
+  onLoginSuccess,
+  onBackToGuest,
+  loginReason,
+}: LoginPageProps) {
   const { completeLogin } = useAuth();
   const [loading, setLoading] = useState(false);
   const [serverError, setServerError] = useState<string>('');
@@ -299,6 +305,18 @@ export default function LoginPage({ onLoginSuccess }: LoginPageProps) {
       className="flex min-h-dvh flex-col items-center justify-center bg-mint-canvas px-4 pb-6"
       style={{ paddingTop: 'var(--roxy-screen-safe-top)' }}
     >
+      <div className="mb-3 w-full max-w-md">
+        <button
+          type="button"
+          onClick={onBackToGuest}
+          disabled={loading || devLoading}
+          className="inline-flex items-center gap-1.5 text-xs font-semibold text-teal hover:underline disabled:opacity-60 cursor-pointer"
+        >
+          <ChevronLeftOutlineIcon className="h-4 w-4" />
+          <span>Quay lại trang khách</span>
+        </button>
+      </div>
+
       <Card large className="w-full max-w-md p-6 sm:p-8">
         {/* Header Thương hiệu Roxy Academy */}
         <div className="text-center">
@@ -308,21 +326,42 @@ export default function LoginPage({ onLoginSuccess }: LoginPageProps) {
             className="mx-auto mb-3.5 h-16 w-auto"
           />
           <p className="text-[11px] font-semibold uppercase tracking-[0.14em] text-ink-muted">
-            CỔNG PHỤ HUYNH &amp; HỌC VIÊN
+            XÁC THỰC TÀI KHOẢN ZALO
           </p>
-          <h1 className="mt-1 text-2xl font-bold tracking-[-0.02em] text-ink">
-            Roxy Academy
+          <h1 className="mt-1 text-xl font-bold tracking-[-0.02em] text-ink">
+            Đăng nhập Roxy Academy
           </h1>
-          <p className="mt-1.5 text-xs leading-relaxed text-ink-secondary">
-            Theo dõi lịch học, điểm danh, bài tập và học phí của bé ngay trên Zalo.
-          </p>
+        </div>
+
+        {/* Lý do chuyển tới đăng nhập (nếu bấm từ tính năng riêng tư / đăng ký khóa học) */}
+        {loginReason && (
+          <div className="mt-4 rounded-card border border-teal/20 bg-mint-canvas/70 px-3.5 py-2.5 text-xs text-teal font-medium">
+            {loginReason}
+          </div>
+        )}
+
+        {/* Màn giải thích trước khi xin quyền Zalo */}
+        <div className="mt-4 rounded-card border border-line bg-surface-subtle p-4 text-xs leading-relaxed text-ink-secondary space-y-2">
+          <div className="flex items-start gap-2.5">
+            <ShieldCheckOutlineIcon className="h-5 w-5 shrink-0 text-teal mt-0.5" />
+            <div>
+              <p className="font-bold text-ink">
+                Vì sao cần cấp quyền thông tin Zalo?
+              </p>
+              <p className="mt-1">
+                Mini App cần <strong>số điện thoại (và tên/ảnh) Zalo</strong> để
+                đối chiếu tài khoản phụ huynh/giáo viên do trung tâm tạo sẵn, từ
+                đó xem lịch học, điểm danh, bài tập, sao, học phí của bé.
+              </p>
+            </div>
+          </div>
         </div>
 
         {/* Khung thông báo lỗi trả về từ Server */}
         {serverError && (
           <div
             role="alert"
-            className="mt-5 rounded-card border border-rose-200 bg-rose-50 p-3.5 text-xs text-rose-800 space-y-2.5"
+            className="mt-4 rounded-card border border-rose-200 bg-rose-50 p-3.5 text-xs text-rose-800 space-y-2"
           >
             <div className="flex items-start gap-2.5">
               <AlertTriangleOutlineIcon className="h-4 w-4 shrink-0 mt-0.5 text-rose-600" />
@@ -333,75 +372,52 @@ export default function LoginPage({ onLoginSuccess }: LoginPageProps) {
                 <p className="mt-0.5 leading-relaxed">{serverError}</p>
               </div>
             </div>
-            <div className="pt-1">
-              <SecondaryButton
-                onClick={handleZaloLogin}
-                disabled={loading}
-                className="w-full min-h-[38px] py-2 text-xs border-rose-200 text-rose-700 hover:bg-rose-100"
-              >
-                <RefreshOutlineIcon className="h-3.5 w-3.5" />
-                <span>Thử lại</span>
-              </SecondaryButton>
-            </div>
           </div>
         )}
 
-        {/* Hộp hướng dẫn bật lại quyền số điện thoại trên Zalo */}
+        {/* Thông báo ngắn gọn khi người dùng từ chối consent — cho quay lại trang khách ngay */}
         {permissionDenied && (
           <div
             role="region"
-            aria-label="Hướng dẫn cấp quyền số điện thoại Zalo"
+            aria-label="Thông báo từ chối cấp quyền Zalo"
             className="mt-4 rounded-card border border-amber-300 bg-gold-soft/80 p-4 text-xs text-ink space-y-3"
           >
             <div className="flex items-start gap-2.5">
-              <ShieldCheckOutlineIcon className="h-5 w-5 shrink-0 text-teal mt-0.5" />
+              <AlertTriangleOutlineIcon className="h-5 w-5 shrink-0 text-amber-700 mt-0.5" />
               <div>
                 <p className="font-bold text-teal">
-                  Hướng dẫn bật quyền số điện thoại trên Zalo
+                  Chưa cấp quyền đăng nhập Zalo
                 </p>
-                {permissionMessage && (
-                  <p className="mt-1 text-ink-secondary leading-relaxed">
-                    {permissionMessage}
-                  </p>
-                )}
+                <p className="mt-1 text-ink-secondary leading-relaxed">
+                  {permissionMessage ||
+                    'Bạn đã từ chối cấp quyền. Bạn vẫn có thể quay lại trang khách để xem thông tin khóa học và bản tin bình thường.'}
+                </p>
               </div>
             </div>
 
-            <ol className="list-decimal space-y-1.5 pl-5 text-ink-secondary leading-relaxed">
-              <li>
-                Chạm biểu tượng <strong>ba chấm (•••)</strong> ở góc phải phía trên màn hình Zalo Mini App.
-              </li>
-              <li>
-                Chọn <strong>Quản lý quyền</strong> (hoặc bấm nút mở cài đặt quyền bên dưới).
-              </li>
-              <li>
-                Bật cho phép quyền <strong>Số điện thoại</strong> rồi bấm <strong>Thử lại</strong>.
-              </li>
-            </ol>
-
             <div className="flex flex-col sm:flex-row gap-2 pt-1">
+              <SecondaryButton
+                onClick={onBackToGuest}
+                disabled={loading}
+                className="flex-1 min-h-[40px] py-2 text-xs font-semibold"
+              >
+                <ChevronLeftOutlineIcon className="h-4 w-4" />
+                <span>Quay lại trang khách</span>
+              </SecondaryButton>
               <SecondaryButton
                 onClick={handleOpenZaloPermissionSetting}
                 disabled={loading}
                 className="flex-1 min-h-[40px] py-2 text-xs"
               >
                 <SettingsOutlineIcon className="h-4 w-4" />
-                <span>Mở cài đặt quyền Zalo</span>
+                <span>Cài đặt quyền Zalo</span>
               </SecondaryButton>
-              <PrimaryButton
-                onClick={handleZaloLogin}
-                disabled={loading}
-                className="flex-1 min-h-[40px] py-2 text-xs"
-              >
-                <RefreshOutlineIcon className="h-4 w-4" />
-                <span>Thử lại</span>
-              </PrimaryButton>
             </div>
           </div>
         )}
 
-        {/* Khu vực nút "Đăng nhập bằng Zalo" + câu giải thích bắt buộc */}
-        <div className="mt-6 space-y-3">
+        {/* 2 nút hành động chính: Tiếp tục đăng nhập bằng Zalo / Để sau */}
+        <div className="mt-5 space-y-2.5">
           <PrimaryButton
             onClick={handleZaloLogin}
             disabled={loading || devLoading}
@@ -433,14 +449,18 @@ export default function LoginPage({ onLoginSuccess }: LoginPageProps) {
             ) : (
               <>
                 <PhoneOutlineIcon className="h-4 w-4 text-teal" />
-                <span>Đăng nhập bằng Zalo</span>
+                <span>Tiếp tục đăng nhập bằng Zalo</span>
               </>
             )}
           </PrimaryButton>
 
-          <p className="text-center text-xs leading-relaxed text-ink-secondary px-2">
-            Dùng số điện thoại Zalo để nhận diện tài khoản phụ huynh của trung tâm.
-          </p>
+          <SecondaryButton
+            onClick={onBackToGuest}
+            disabled={loading || devLoading}
+            className="w-full py-2.5 text-sm"
+          >
+            <span>Để sau</span>
+          </SecondaryButton>
         </div>
 
         {import.meta.env.DEV && canShowDevLogin && (

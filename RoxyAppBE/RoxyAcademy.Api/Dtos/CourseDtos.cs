@@ -17,6 +17,17 @@ public record CourseDto(
     string? Content = null
 );
 
+// Dùng để trả dữ liệu khóa học công khai (không kèm học phí mặc định hay dữ liệu nội bộ)
+public record PublicCourseDto(
+    int Id,
+    string CourseName,
+    string? Description,
+    string? ImageUrl,
+    string? Introduction,
+    string? Content,
+    int? TotalSessions
+);
+
 // Dùng để nhận dữ liệu khi Thêm mới (Create)
 public class CreateCourseRequest
 {
