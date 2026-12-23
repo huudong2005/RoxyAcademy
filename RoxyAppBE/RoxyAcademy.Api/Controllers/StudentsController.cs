@@ -157,7 +157,39 @@ public class StudentsController(RoxyDbContext db, IPasswordHasher<AppUser> hashe
                  .Take(query.PageSize))
             .ToListAsync();
 
-        return Ok(new PagedResult<StudentDto>(items.Select(Mask).ToList(), total, query.Page, query.PageSize));
+        Dictionary<int, IReadOnlyList<StudentActiveClassDto>> classesByStudent = new();
+        if (items.Count > 0)
+        {
+            var studentIds = items.Select(x => x.Id).ToList();
+            var activeClasses = await (
+                from sc in db.StudentClasses
+                join c in db.Classes on sc.ClassId equals c.Id
+                where studentIds.Contains(sc.StudentId) && sc.Status == "Active"
+                orderby c.ClassName
+                select new
+                {
+                    sc.StudentId,
+                    Class = new StudentActiveClassDto(
+                        c.Id,
+                        c.ClassName,
+                        db.Users.Where(u => u.Id == c.TeacherId).Select(u => u.FullName).FirstOrDefault()
+                    )
+                }
+            ).ToListAsync();
+
+            classesByStudent = activeClasses
+                .GroupBy(x => x.StudentId)
+                .ToDictionary(g => g.Key, g => (IReadOnlyList<StudentActiveClassDto>)g.Select(x => x.Class).ToList());
+        }
+
+        var result = items
+            .Select(item => Mask(item) with
+            {
+                ActiveClasses = classesByStudent.GetValueOrDefault(item.Id) ?? []
+            })
+            .ToList();
+
+        return Ok(new PagedResult<StudentDto>(result, total, query.Page, query.PageSize));
     }
 
     [HttpGet("{id}")]

@@ -2,6 +2,12 @@
 
 namespace RoxyAcademy.Api.Dtos;
 
+public record StudentActiveClassDto(
+    int ClassId,
+    string ClassName,
+    string? TeacherName
+);
+
 public record StudentDto(
     int Id,
     string FullName,
@@ -19,7 +25,10 @@ public record StudentDto(
     string? AvatarUrl,
     string Status,
     DateTime CreatedAt
-);
+)
+{
+    public IReadOnlyList<StudentActiveClassDto> ActiveClasses { get; init; } = [];
+}
 
 public class CreateStudentRequest
 {

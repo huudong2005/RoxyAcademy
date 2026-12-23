@@ -993,29 +993,6 @@ export default function Students() {
     }
   };
 
-  // Helper hiển thị chip giới tính
-  const renderGenderChip = (gender) => {
-    if (gender === 'Male') {
-      return (
-        <Badge variant="blue" className="normal-case tracking-normal px-2 py-0.5 text-[11px]">
-          Nam
-        </Badge>
-      );
-    }
-    if (gender === 'Female') {
-      return (
-        <Badge variant="rose" className="normal-case tracking-normal px-2 py-0.5 text-[11px]">
-          Nữ
-        </Badge>
-      );
-    }
-    return (
-      <Badge variant="neutral" className="normal-case tracking-normal px-2 py-0.5 text-[11px]">
-        Khác
-      </Badge>
-    );
-  };
-
   // Danh sách con đủ điều kiện đăng ký lớp (loại trừ Dropped)
   const eligibleChildren = parentChildren.filter((child) => child.status !== 'Dropped');
 
@@ -1319,10 +1296,9 @@ export default function Students() {
             <thead className="bg-surface-subtle border-b border-line text-[11px] uppercase font-semibold tracking-wider text-ink-muted">
               <tr>
                 <th scope="col" className="px-2 py-2.5">Học viên</th>
-                <th scope="col" className="px-2 py-2.5">Giới tính &amp; Tuổi</th>
                 <th scope="col" className="px-2 py-2.5">Phụ huynh &amp; SĐT</th>
-                <th scope="col" className="px-2 py-2.5">Cơ sở</th>
-                <th scope="col" className="px-2 py-2.5">Trường / Khối lớp</th>
+                <th scope="col" className="px-2 py-2.5">Lớp đang theo học</th>
+                <th scope="col" className="px-2 py-2.5">Giáo viên phụ trách</th>
                 <th scope="col" className="px-2 py-2.5">Trạng thái</th>
                 <th scope="col" className="px-2 py-2.5 text-center whitespace-nowrap sticky right-0 z-20 bg-surface-subtle shadow-[-4px_0_8px_-4px_rgba(30,46,43,0.08)]">Thao tác</th>
               </tr>
@@ -1330,7 +1306,7 @@ export default function Students() {
             <tbody className="divide-y divide-line/60 bg-surface">
               {loading ? (
                 <tr>
-                  <td colSpan="7" className="px-6 py-12 text-center text-ink-muted">
+                  <td colSpan="6" className="px-6 py-12 text-center text-ink-muted">
                     <div className="flex items-center justify-center gap-2">
                       <svg className="h-5 w-5 animate-spin text-teal" fill="none" viewBox="0 0 24 24">
                         <circle className="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" strokeWidth="4" />
@@ -1342,7 +1318,7 @@ export default function Students() {
                 </tr>
               ) : students.length === 0 ? (
                 <tr>
-                  <td colSpan="7" className="px-6 py-12 text-center text-ink-muted">
+                  <td colSpan="6" className="px-6 py-12 text-center text-ink-muted">
                     <div className="flex flex-col items-center justify-center gap-2">
                       <span className="text-3xl">🎓</span>
                       <p className="text-sm font-medium text-ink-secondary">Không tìm thấy học viên nào</p>
@@ -1364,19 +1340,7 @@ export default function Students() {
                       </div>
                     </td>
 
-                    {/* Cột 2: Giới tính & Tuổi */}
-                    <td className="px-2 py-2.5 whitespace-nowrap">
-                      <div className="flex items-center gap-1.5">
-                        {renderGenderChip(stu.gender)}
-                        {calculateAge(stu.dob) && (
-                          <span className="text-xs font-medium text-ink-secondary">
-                            {calculateAge(stu.dob).replace(/[()]/g, '')}
-                          </span>
-                        )}
-                      </div>
-                    </td>
-
-                    {/* Cột 3: Phụ huynh & SĐT */}
+                    {/* Cột 2: Phụ huynh & SĐT */}
                     <td className="px-2 py-2.5 max-w-[155px]">
                       <div className="font-medium text-ink">{stu.parentName || '—'}</div>
                       {stu.parentPhone ? (
@@ -1391,25 +1355,54 @@ export default function Students() {
                       )}
                     </td>
 
-                    {/* Cột 4: Cơ sở */}
-                    <td className="px-2 py-2.5 min-w-[85px] max-w-[115px]">
-                      <span className="inline-flex items-center rounded-full bg-surface-subtle border border-line px-2 py-0.5 text-xs text-ink-secondary font-medium">
-                        {stu.branchName || `Cơ sở #${stu.branchId}`}
-                      </span>
+                    {/* Cột 3: Lớp đang theo học */}
+                    <td className="px-2 py-2.5 min-w-[140px] max-w-[220px]">
+                      {Array.isArray(stu.activeClasses) && stu.activeClasses.length > 0 ? (
+                        <div className="flex flex-col gap-1">
+                          {stu.activeClasses.map((cls) => (
+                            <div
+                              key={cls.classId}
+                              className="h-6 flex items-center min-w-0"
+                              title={cls.className}
+                            >
+                              <span className="inline-block max-w-full truncate rounded-full bg-surface-subtle border border-line px-2.5 py-0.5 text-xs leading-tight font-medium text-ink-secondary">
+                                {cls.className}
+                              </span>
+                            </div>
+                          ))}
+                        </div>
+                      ) : (
+                        <span className="text-xs text-ink-muted italic">Chưa xếp lớp</span>
+                      )}
                     </td>
 
-                    {/* Cột 5: Trường / Khối lớp */}
-                    <td className="px-2 py-2.5 max-w-[150px] text-ink-secondary">
-                      <div>{stu.school || '—'}</div>
-                      {stu.grade && <div className="text-[11px] text-ink-muted">Khối: {stu.grade}</div>}
+                    {/* Cột 4: Giáo viên phụ trách */}
+                    <td className="px-2 py-2.5 min-w-[130px] max-w-[190px]">
+                      {Array.isArray(stu.activeClasses) && stu.activeClasses.length > 0 ? (
+                        <div className="flex flex-col gap-1">
+                          {stu.activeClasses.map((cls) => (
+                            <div
+                              key={cls.classId}
+                              className="h-6 flex items-center min-w-0 text-xs text-ink-secondary"
+                              title={cls.teacherName || undefined}
+                            >
+                              <span className="block max-w-full truncate">
+                                {cls.teacherName || '—'}
+                              </span>
+                            </div>
+                          ))}
+                        </div>
+                      ) : (
+                        <span className="text-xs text-ink-muted">—</span>
+                      )}
                     </td>
 
-                    {/* Cột 6: Trạng thái */}
+                    {/* Cột 5: Trạng thái */}
                     <td className="px-2 py-2.5 whitespace-nowrap">
                       {renderStatusBadge(stu.status)}
                     </td>
 
-                    {/* Cột 7: Thao tác */}
+                    {/* Cột 6: Thao tác */}
                     <td className="px-2 py-2.5 whitespace-nowrap text-center sticky right-0 z-10 bg-surface shadow-[-4px_0_8px_-4px_rgba(30,46,43,0.08)]">
                       <div className="inline-flex items-center justify-center gap-1.5">
                         {/* Nút Xem chi tiết (Tất cả vai trò đều bấm được) */}
