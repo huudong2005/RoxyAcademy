@@ -66,9 +66,9 @@ export default function AppHeader() {
               </h1>
             </div>
           ) : (
-            <div className="min-w-0">
-              <h1 className="text-[13px] font-bold leading-tight text-ink">
-                Phụ huynh học sinh
+            <div className="shrink-0">
+              <h1 className="text-[11px] font-bold leading-tight text-ink whitespace-nowrap shrink-0">
+                PHHS
               </h1>
             </div>
           )}

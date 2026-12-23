@@ -67,7 +67,7 @@ export default function TodayTopBar() {
                 </span>
               )}
             </span>
-            <span className="max-w-full truncate text-[11px] font-semibold leading-tight">
+            <span className="max-w-full truncate whitespace-nowrap text-[10px] font-semibold leading-tight">
               {label}
             </span>
           </button>
