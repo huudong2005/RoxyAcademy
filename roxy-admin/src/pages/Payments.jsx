@@ -1545,8 +1545,8 @@ function RecordPaymentModal({ tuitions, onClose, onSuccess }) {
               </label>
               <input
                 type="number"
-                min="1000"
-                step="1000"
+                min="1"
+                step="1"
                 max={payableAmount}
                 disabled={payableAmount <= 0}
                 placeholder="VD: 1500000"

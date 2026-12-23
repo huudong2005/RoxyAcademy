@@ -1681,7 +1681,7 @@ export default function ClassList() {
                     type="number"
                     name="tuitionFee"
                     min="0"
-                    step="10000"
+                    step="1"
                     placeholder="Để trống nếu theo học phí khóa học"
                     value={formData.tuitionFee}
                     onChange={handleChange}

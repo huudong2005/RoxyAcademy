@@ -2234,7 +2234,7 @@ function CreateTuitionModal({
                 <InputPill
                   type="number"
                   min="0"
-                  step="1000"
+                  step="1"
                   placeholder="VD: 2500000"
                   value={amount}
                   onChange={(e) => setAmount(e.target.value)}
@@ -2255,7 +2255,7 @@ function CreateTuitionModal({
                 <input
                   type="number"
                   min="0"
-                  step="1000"
+                  step="1"
                   placeholder="0"
                   value={discount}
                   onChange={(e) => setDiscount(e.target.value)}
@@ -2475,7 +2475,7 @@ function EditTuitionModal({ tuition, onClose, onSuccess }) {
                 <InputPill
                   type="number"
                   min="0"
-                  step="1000"
+                  step="1"
                   value={amount}
                   onChange={(e) => setAmount(e.target.value)}
                   required
@@ -2490,7 +2490,7 @@ function EditTuitionModal({ tuition, onClose, onSuccess }) {
                 <InputPill
                   type="number"
                   min="0"
-                  step="1000"
+                  step="1"
                   value={discount}
                   onChange={(e) => setDiscount(e.target.value)}
                   className="!h-10 !py-0 font-mono text-xs"
@@ -2759,8 +2759,8 @@ function QuickPayModal({ tuition, onClose, onSuccess }) {
               </label>
               <input
                 type="number"
-                min="1000"
-                step="1000"
+                min="1"
+                step="1"
                 max={payableAmount}
                 disabled={payableAmount <= 0}
                 value={amount}
@@ -3090,10 +3090,10 @@ function ParentPaymentModal({ tuition, onClose, onSuccess }) {
               <InputPill
                 type="number"
                 required
-                min={1000}
+                min={1}
                 max={payableAmount}
                 disabled={payableAmount <= 0}
-                step={1000}
+                step={1}
                 value={amount}
                 onChange={(e) => setAmount(e.target.value)}
                 className="!h-10 !py-0 font-mono font-bold text-xs md:text-sm"

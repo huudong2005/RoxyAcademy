@@ -1061,8 +1061,8 @@ function CourseFormModal({ mode, course, onClose, onSuccess }) {
                   </label>
                   <InputPill
                     type="number"
-                    min={1}
-                    step={50000}
+                    min={0}
+                    step={1}
                     placeholder="Để trống nếu chưa công bố học phí"
                     value={defaultFee}
                     onChange={(e) => setDefaultFee(e.target.value)}
