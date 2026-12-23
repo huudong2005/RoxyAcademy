@@ -27,6 +27,10 @@ public partial class Tuition
 
     public DateTime CreatedAt { get; set; }
 
+    public DateTime? DueSoonReminderSentAt { get; set; }
+
+    public DateTime? OverdueReminderSentAt { get; set; }
+
     public virtual Branch Branch { get; set; } = null!;
 
     public virtual ICollection<Payment> Payments { get; set; } = new List<Payment>();

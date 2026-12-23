@@ -350,12 +350,20 @@ public class TuitionsController(
             });
         }
 
+        var dueDateChanged = req.DueDate != tuition.DueDate;
+
         tuition.Title = req.Title.Trim();
         tuition.Amount = req.Amount;
         tuition.Discount = req.Discount;
         tuition.DueDate = req.DueDate;
         tuition.IsCancelled = req.IsCancelled;
         tuition.Note = req.Note?.Trim();
+
+        if (dueDateChanged)
+        {
+            tuition.DueSoonReminderSentAt = null;
+            tuition.OverdueReminderSentAt = null;
+        }
 
         await db.SaveChangesAsync();
         return Ok(new { message = "Cập nhật khoản thu thành công!" });

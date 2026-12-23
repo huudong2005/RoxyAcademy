@@ -140,6 +140,11 @@ public class MonthlyBillingBackgroundService(
             await db.SaveChangesAsync(stoppingToken);
         }
 
+        await SendTuitionRemindersAsync(
+            db,
+            recipients.Select(r => (r.Id, r.Role, r.BranchId)).ToList(),
+            stoppingToken);
+
         var executedAtVn = DateTime.UtcNow.AddHours(7);
         logger.LogInformation(
             "MonthlyBillingBackgroundService hoàn tất lúc {ExecutedAtVn:dd/MM/yyyy HH:mm:ss} (UTC+7) | Period={Month:D2}/{Year} | Created={CreatedCount} | Skipped={SkippedCount} | Uncreated={UncreatedCount} | AdminNotificationsSent={NotifCount}",
@@ -171,4 +176,174 @@ public class MonthlyBillingBackgroundService(
 
         return body.Length > 1000 ? body[..997] + "..." : body;
     }
+
+    private async Task SendTuitionRemindersAsync(
+        RoxyDbContext db,
+        IReadOnlyCollection<(int Id, string Role, int? BranchId)> recipients,
+        CancellationToken stoppingToken)
+    {
+        var today = ScheduleShifts.GetVietnamToday();
+        var dueSoonLimit = today.AddDays(3);
+
+        var candidates = await db.Tuitions
+            .Where(t => !t.IsCancelled &&
+                ((t.DueDate >= today && t.DueDate <= dueSoonLimit && t.DueSoonReminderSentAt == null) ||
+                 (t.DueDate < today && t.OverdueReminderSentAt == null)))
+            .Select(t => new
+            {
+                Tuition = t,
+                StudentFullName = t.Student.FullName,
+                ParentId = t.Student.ParentId,
+                ConfirmedPaid = t.Payments
+                    .Where(p => p.Status == "Confirmed")
+                    .Sum(p => (decimal?)p.Amount) ?? 0m
+            })
+            .ToListAsync(stoppingToken);
+
+        var dueSoonSentCount = 0;
+        var overdueSentCount = 0;
+        var overdueByBranch = new Dictionary<int, (int Count, decimal TotalAmount)>();
+
+        foreach (var item in candidates)
+        {
+            var remaining = (item.Tuition.Amount - item.Tuition.Discount) - item.ConfirmedPaid;
+            if (remaining <= 0m)
+            {
+                continue;
+            }
+
+            var isDueSoon = item.Tuition.DueDate >= today
+                            && item.Tuition.DueDate <= dueSoonLimit
+                            && item.Tuition.DueSoonReminderSentAt == null;
+            var isOverdue = item.Tuition.DueDate < today
+                            && item.Tuition.OverdueReminderSentAt == null;
+
+            if (!isDueSoon && !isOverdue)
+            {
+                continue;
+            }
+
+            Notification? notification = null;
+            try
+            {
+                var nowUtc = DateTime.UtcNow;
+
+                if (item.ParentId > 0)
+                {
+                    var title = isDueSoon
+                        ? "Nhắc học phí sắp đến hạn"
+                        : "Thông báo học phí quá hạn";
+                    var body = isDueSoon
+                        ? $"Khoản thu \"{item.Tuition.Title}\" của học viên {item.StudentFullName} còn nợ {remaining:N0} đ, sắp đến hạn nộp ngày {item.Tuition.DueDate:dd/MM/yyyy}."
+                        : $"Khoản thu \"{item.Tuition.Title}\" của học viên {item.StudentFullName} đã quá hạn nộp (hạn {item.Tuition.DueDate:dd/MM/yyyy}), số tiền còn nợ {remaining:N0} đ. Vui lòng thanh toán sớm.";
+
+                    notification = new Notification
+                    {
+                        UserId = item.ParentId,
+                        Title = title,
+                        Body = TruncateText(body, 1000),
+                        Type = "Tuition",
+                        RefId = item.Tuition.Id,
+                        IsRead = false,
+                        CreatedAt = nowUtc
+                    };
+                    db.Notifications.Add(notification);
+                }
+
+                if (isDueSoon)
+                {
+                    item.Tuition.DueSoonReminderSentAt = nowUtc;
+                }
+                else
+                {
+                    item.Tuition.OverdueReminderSentAt = nowUtc;
+                }
+
+                await db.SaveChangesAsync(stoppingToken);
+
+                if (isDueSoon)
+                {
+                    dueSoonSentCount++;
+                }
+                else
+                {
+                    overdueSentCount++;
+                    var current = overdueByBranch.GetValueOrDefault(item.Tuition.BranchId);
+                    overdueByBranch[item.Tuition.BranchId] = (current.Count + 1, current.TotalAmount + remaining);
+                }
+            }
+            catch (OperationCanceledException) when (stoppingToken.IsCancellationRequested)
+            {
+                throw;
+            }
+            catch (Exception ex)
+            {
+                if (notification != null)
+                {
+                    db.Entry(notification).State = EntityState.Detached;
+                }
+                db.Entry(item.Tuition).State = EntityState.Unchanged;
+
+                logger.LogWarning(
+                    ex,
+                    "Lỗi khi xử lý nhắc học phí cho TuitionId={TuitionId}, BranchId={BranchId}.",
+                    item.Tuition.Id,
+                    item.Tuition.BranchId);
+            }
+        }
+
+        var managerNotifCount = 0;
+        foreach (var (branchId, stats) in overdueByBranch)
+        {
+            var branchManagers = recipients
+                .Where(r => r.Role == "BranchManager" && r.BranchId == branchId)
+                .ToList();
+
+            foreach (var manager in branchManagers)
+            {
+                var managerNotif = new Notification
+                {
+                    UserId = manager.Id,
+                    Title = $"Tổng hợp học phí quá hạn ngày {today:dd/MM/yyyy}",
+                    Body = TruncateText(
+                        $"Cơ sở có {stats.Count} khoản học phí quá hạn mới, tổng số tiền còn nợ {stats.TotalAmount:N0} đ.",
+                        1000),
+                    Type = "Tuition",
+                    RefId = null,
+                    IsRead = false,
+                    CreatedAt = DateTime.UtcNow
+                };
+
+                try
+                {
+                    db.Notifications.Add(managerNotif);
+                    await db.SaveChangesAsync(stoppingToken);
+                    managerNotifCount++;
+                }
+                catch (OperationCanceledException) when (stoppingToken.IsCancellationRequested)
+                {
+                    throw;
+                }
+                catch (Exception ex)
+                {
+                    db.Entry(managerNotif).State = EntityState.Detached;
+                    logger.LogWarning(
+                        ex,
+                        "Lỗi khi gửi thông báo tổng hợp học phí quá hạn cho BranchManager UserId={UserId}, BranchId={BranchId}.",
+                        manager.Id,
+                        branchId);
+                }
+            }
+        }
+
+        logger.LogInformation(
+            "TuitionReminders hoàn tất cho ngày {Today:dd/MM/yyyy} | DueSoonProcessed={DueSoonCount} | OverdueProcessed={OverdueCount} | ManagerSummarySent={ManagerNotifCount}",
+            today,
+            dueSoonSentCount,
+            overdueSentCount,
+            managerNotifCount);
+    }
+
+    private static string TruncateText(string value, int maxLength) =>
+        value.Length > maxLength ? value[..(maxLength - 3)] + "..." : value;
 }
