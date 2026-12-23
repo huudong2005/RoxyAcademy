@@ -5,6 +5,7 @@ using RoxyAcademy.Api.Data;
 using RoxyAcademy.Api.Dtos;
 using RoxyAcademy.Api.Extensions;
 using RoxyAcademy.Api.Models;
+using RoxyAcademy.Api.Services;
 
 namespace RoxyAcademy.Api.Controllers;
 
@@ -38,10 +39,13 @@ public class SessionEvaluationsController(RoxyDbContext db) : ControllerBase
         var scopeError = CheckScheduleAccess(schedule);
         if (scopeError != null) return scopeError;
 
+        var enrollmentCutoffUtc = EnrollmentDateHelper.GetEnrollmentCutoffUtc(schedule.StudyDate);
         var activeEnrollments = await db.StudentClasses
             .AsNoTracking()
             .Include(sc => sc.Student)
-            .Where(sc => sc.ClassId == schedule.ClassId && sc.Status == "Active")
+            .Where(sc => sc.ClassId == schedule.ClassId
+                && sc.Status == "Active"
+                && sc.RegisteredAt < enrollmentCutoffUtc)
             .ToListAsync();
 
         var attendances = await db.Attendances
@@ -136,13 +140,12 @@ public class SessionEvaluationsController(RoxyDbContext db) : ControllerBase
         }
 
         var studentIds = deduped.Keys.ToList();
+        var enrollmentCutoffUtc = EnrollmentDateHelper.GetEnrollmentCutoffUtc(schedule.StudyDate);
 
-        var enrolledIds = (await db.StudentClasses
+        var enrollmentsByStudent = await db.StudentClasses
             .AsNoTracking()
             .Where(sc => sc.ClassId == schedule.ClassId && studentIds.Contains(sc.StudentId))
-            .Select(sc => sc.StudentId)
-            .ToListAsync())
-            .ToHashSet();
+            .ToDictionaryAsync(sc => sc.StudentId, sc => new { sc.Status, sc.RegisteredAt });
 
         var attendanceStatuses = await db.Attendances
             .AsNoTracking()
@@ -152,13 +155,18 @@ public class SessionEvaluationsController(RoxyDbContext db) : ControllerBase
         // Validate toàn bộ trước khi ghi DB
         foreach (var (studentId, item) in deduped)
         {
-            if (!enrolledIds.Contains(studentId))
+            if (!enrollmentsByStudent.TryGetValue(studentId, out var enrollment))
             {
                 return BadRequest(new { message = $"Học viên (ID: {studentId}) không thuộc lớp của buổi học này." });
             }
 
             if (item.Stars.HasValue)
             {
+                if (enrollment.RegisteredAt >= enrollmentCutoffUtc)
+                {
+                    return BadRequest(new { message = $"Học viên (ID: {studentId}) ghi danh sau ngày buổi học, không thể chấm sao cho buổi này." });
+                }
+
                 if (item.Stars.Value is < 1 or > 5)
                 {
                     return BadRequest(new { message = "Số sao đánh giá phải nằm trong khoảng từ 1 đến 5." });

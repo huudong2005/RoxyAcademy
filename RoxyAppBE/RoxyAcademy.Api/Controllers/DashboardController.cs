@@ -5,6 +5,7 @@ using RoxyAcademy.Api.Data;
 using RoxyAcademy.Api.Dtos;
 using RoxyAcademy.Api.Extensions;
 using RoxyAcademy.Api.Models;
+using RoxyAcademy.Api.Services;
 
 namespace RoxyAcademy.Api.Controllers;
 
@@ -138,8 +139,11 @@ public class DashboardController(RoxyDbContext db) : ControllerBase
         if (todayScheduleRows.Count > 0)
         {
             var todayClassIds = todayScheduleRows.Select(s => s.ClassId).Distinct().ToList();
+            var todayCutoffUtc = EnrollmentDateHelper.GetEnrollmentCutoffUtc(today);
             var enrollmentsQ = db.StudentClasses
-                .Where(sc => todayClassIds.Contains(sc.ClassId) && sc.Status == "Active");
+                .Where(sc => todayClassIds.Contains(sc.ClassId)
+                    && sc.Status == "Active"
+                    && sc.RegisteredAt < todayCutoffUtc);
 
             if (Role == "Parent")
                 enrollmentsQ = enrollmentsQ.Where(sc => sc.Student.ParentId == UserId);
@@ -259,6 +263,7 @@ public class DashboardController(RoxyDbContext db) : ControllerBase
     private IQueryable<Schedule> VisibleTodaySchedulesQuery(DateOnly today)
     {
         var q = db.Schedules.Where(s => s.StudyDate == today);
+        var todayCutoffUtc = EnrollmentDateHelper.GetEnrollmentCutoffUtc(today);
         return Role switch
         {
             "SuperAdmin" => q,
@@ -266,9 +271,9 @@ public class DashboardController(RoxyDbContext db) : ControllerBase
             "Teacher" => q.Where(s => s.Class.BranchId == UserBranchId &&
                 (s.Class.TeacherId == UserId || s.Class.AssistantTeacherId == UserId || s.SubstituteTeacherId == UserId)),
             "Parent" => q.Where(s => db.StudentClasses.Any(sc =>
-                sc.ClassId == s.ClassId && sc.Status == "Active" && sc.Student.ParentId == UserId)),
+                sc.ClassId == s.ClassId && sc.Status == "Active" && sc.RegisteredAt < todayCutoffUtc && sc.Student.ParentId == UserId)),
             "Student" => q.Where(s => db.StudentClasses.Any(sc =>
-                sc.ClassId == s.ClassId && sc.Status == "Active" && sc.Student.UserId == UserId)),
+                sc.ClassId == s.ClassId && sc.Status == "Active" && sc.RegisteredAt < todayCutoffUtc && sc.Student.UserId == UserId)),
             _ => q.Where(_ => false)
         };
     }

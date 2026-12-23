@@ -5,6 +5,7 @@ using RoxyAcademy.Api.Data;
 using RoxyAcademy.Api.Dtos;
 using RoxyAcademy.Api.Extensions;
 using RoxyAcademy.Api.Models;
+using RoxyAcademy.Api.Services;
 
 namespace RoxyAcademy.Api.Controllers;
 
@@ -61,10 +62,13 @@ public class AttendancesController(RoxyDbContext db) : ControllerBase
             return Forbid();
         }
 
-        // 2. Lấy danh sách học viên đang học trong lớp (Status = Active)
+        // 2. Lấy danh sách học viên đang học trong lớp (Status = Active) và ghi danh không muộn hơn ngày buổi học
+        var enrollmentCutoffUtc = EnrollmentDateHelper.GetEnrollmentCutoffUtc(schedule.StudyDate);
         var studentClassesQ = db.StudentClasses
             .Include(sc => sc.Student)
-            .Where(sc => sc.ClassId == schedule.ClassId && sc.Status == "Active");
+            .Where(sc => sc.ClassId == schedule.ClassId
+                && sc.Status == "Active"
+                && sc.RegisteredAt < enrollmentCutoffUtc);
 
         if (Role == "Parent")
         {
@@ -182,9 +186,12 @@ public class AttendancesController(RoxyDbContext db) : ControllerBase
             return BadRequest(new { message = "Không thể điểm danh cho buổi học trong tương lai." });
         }
 
-        // Lấy danh sách học viên hiện đang ở trong lớp (tránh điểm danh cho người đã nghỉ)
+        // Lấy danh sách học viên đang Active và ghi danh không muộn hơn ngày buổi học
+        var enrollmentCutoffUtc = EnrollmentDateHelper.GetEnrollmentCutoffUtc(schedule.StudyDate);
         var enrolledStudentIds = await db.StudentClasses
-            .Where(sc => sc.ClassId == schedule.ClassId && sc.Status == "Active")
+            .Where(sc => sc.ClassId == schedule.ClassId
+                && sc.Status == "Active"
+                && sc.RegisteredAt < enrollmentCutoffUtc)
             .Select(sc => sc.StudentId)
             .ToListAsync();
 

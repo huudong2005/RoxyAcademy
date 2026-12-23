@@ -6,6 +6,7 @@ using RoxyAcademy.Api.Data;
 using RoxyAcademy.Api.Dtos;
 using RoxyAcademy.Api.Extensions;
 using RoxyAcademy.Api.Models;
+using RoxyAcademy.Api.Services;
 
 namespace RoxyAcademy.Api.Controllers;
 
@@ -697,11 +698,13 @@ public class LeaveRequestsController(RoxyDbContext db) : ControllerBase
                 var schedule = await db.Schedules.FirstOrDefaultAsync(s => s.Id == leave.ScheduleId.Value);
                 if (schedule != null)
                 {
-                    // Đảm bảo học viên đang học active lớp của buổi này
+                    // Đảm bảo học viên đang học active lớp của buổi này và ghi danh không muộn hơn ngày buổi học
+                    var enrollmentCutoffUtc = EnrollmentDateHelper.GetEnrollmentCutoffUtc(schedule.StudyDate);
                     var isEnrolled = await db.StudentClasses.AnyAsync(sc =>
                         sc.StudentId == studentId &&
                         sc.ClassId == schedule.ClassId &&
-                        sc.Status == "Active");
+                        sc.Status == "Active" &&
+                        sc.RegisteredAt < enrollmentCutoffUtc);
 
                     if (isEnrolled)
                     {
@@ -712,8 +715,11 @@ public class LeaveRequestsController(RoxyDbContext db) : ControllerBase
             else
             {
                 // Không chọn buổi cụ thể: tìm các buổi học trong ngày LeaveDate của lớp học viên đang học Active
+                var enrollmentCutoffUtc = EnrollmentDateHelper.GetEnrollmentCutoffUtc(leave.LeaveDate);
                 var activeClassQuery = db.StudentClasses
-                    .Where(sc => sc.StudentId == studentId && sc.Status == "Active");
+                    .Where(sc => sc.StudentId == studentId
+                        && sc.Status == "Active"
+                        && sc.RegisteredAt < enrollmentCutoffUtc);
 
                 if (leave.ClassId.HasValue)
                 {
