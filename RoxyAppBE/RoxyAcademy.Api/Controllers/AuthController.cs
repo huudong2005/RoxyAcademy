@@ -9,6 +9,7 @@ using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
 using RoxyAcademy.Api.Data;
 using RoxyAcademy.Api.Dtos;
+using RoxyAcademy.Api.Extensions;
 using RoxyAcademy.Api.Services;
 using AppUser = RoxyAcademy.Api.Models.User;   // tránh trùng với ControllerBase.User
 
@@ -242,9 +243,19 @@ public class AuthController(
     [Authorize]
     public async Task<ActionResult<UserInfo>> UpdateMe(UpdateMeRequest req)
     {
-        var id = int.Parse(User.FindFirstValue("sub")!);
+        var id = User.GetUserId();
         var user = await db.Users.Include(u => u.Branch).FirstOrDefaultAsync(u => u.Id == id);
         if (user is null || !user.IsActive) return Unauthorized();
+
+        if (req.FullName is not null)
+        {
+            var fullName = req.FullName.Trim();
+            if (string.IsNullOrEmpty(fullName))
+                return BadRequest(new { message = "Họ và tên không được để trống." });
+            if (fullName.Length > 100)
+                return BadRequest(new { message = "Họ và tên tối đa 100 ký tự." });
+            user.FullName = fullName;
+        }
 
         var phone = req.PhoneNumber.Trim();
         if (await db.Users.AnyAsync(u => u.PhoneNumber == phone && u.Id != id))

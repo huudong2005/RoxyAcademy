@@ -157,30 +157,7 @@ public class StudentsController(RoxyDbContext db, IPasswordHasher<AppUser> hashe
                  .Take(query.PageSize))
             .ToListAsync();
 
-        Dictionary<int, IReadOnlyList<StudentActiveClassDto>> classesByStudent = new();
-        if (items.Count > 0)
-        {
-            var studentIds = items.Select(x => x.Id).ToList();
-            var activeClasses = await (
-                from sc in db.StudentClasses
-                join c in db.Classes on sc.ClassId equals c.Id
-                where studentIds.Contains(sc.StudentId) && sc.Status == "Active"
-                orderby c.ClassName
-                select new
-                {
-                    sc.StudentId,
-                    Class = new StudentActiveClassDto(
-                        c.Id,
-                        c.ClassName,
-                        db.Users.Where(u => u.Id == c.TeacherId).Select(u => u.FullName).FirstOrDefault()
-                    )
-                }
-            ).ToListAsync();
-
-            classesByStudent = activeClasses
-                .GroupBy(x => x.StudentId)
-                .ToDictionary(g => g.Key, g => (IReadOnlyList<StudentActiveClassDto>)g.Select(x => x.Class).ToList());
-        }
+        var classesByStudent = await LoadActiveClassesByStudentAsync(items.Select(x => x.Id).ToList());
 
         var result = items
             .Select(item => Mask(item) with
@@ -192,12 +169,58 @@ public class StudentsController(RoxyDbContext db, IPasswordHasher<AppUser> hashe
         return Ok(new PagedResult<StudentDto>(result, total, query.Page, query.PageSize));
     }
 
+    private async Task<Dictionary<int, IReadOnlyList<StudentActiveClassDto>>> LoadActiveClassesByStudentAsync(
+        IReadOnlyCollection<int> studentIds)
+    {
+        if (studentIds.Count == 0)
+            return new();
+
+        var isParent = Role == "Parent";
+        var activeClasses = await (
+            from sc in db.StudentClasses
+            join c in db.Classes on sc.ClassId equals c.Id
+            join course in db.Courses on c.CourseId equals course.Id
+            join branch in db.Branches on c.BranchId equals branch.Id
+            where studentIds.Contains(sc.StudentId)
+                  && sc.Status == "Active"
+                  && c.Status != "Completed"
+                  && c.Status != "Cancelled"
+            orderby c.ClassName
+            select new
+            {
+                sc.StudentId,
+                c.Id,
+                c.ClassName,
+                course.CourseName,
+                TeacherName = db.Users.Where(u => u.Id == c.TeacherId).Select(u => u.FullName).FirstOrDefault(),
+                branch.BranchName
+            }
+        ).ToListAsync();
+
+        return activeClasses
+            .GroupBy(x => x.StudentId)
+            .ToDictionary(
+                g => g.Key,
+                g => (IReadOnlyList<StudentActiveClassDto>)g.Select(x => new StudentActiveClassDto(
+                    x.Id,
+                    x.ClassName,
+                    x.CourseName,
+                    x.TeacherName ?? (isParent ? "Đang sắp xếp" : null),
+                    x.BranchName
+                )).ToList()
+            );
+    }
+
     [HttpGet("{id}")]
     public async Task<ActionResult<StudentDto>> GetStudent(int id)
     {
         var dto = await ProjectToDto(VisibleStudents().Where(s => s.Id == id)).FirstOrDefaultAsync();
         if (dto == null) return NotFound(new { message = "Không tìm thấy học viên này." });
-        return Ok(Mask(dto));
+        var classesByStudent = await LoadActiveClassesByStudentAsync([id]);
+        return Ok(Mask(dto) with
+        {
+            ActiveClasses = classesByStudent.GetValueOrDefault(id) ?? []
+        });
     }
 
     [HttpGet("{id:int}/classes")]

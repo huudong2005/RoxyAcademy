@@ -14,7 +14,7 @@ const TOP_NAV_ITEMS: Array<{
   Icon: React.ComponentType<{ className?: string }>;
 }> = [
   { path: '/today', label: 'Trang chủ', Icon: HomeOutlineIcon },
-  { path: '/newsfeed', label: 'Bản tin', Icon: NewspaperOutlineIcon },
+  { path: '/newsfeed', label: 'Bảng tin', Icon: NewspaperOutlineIcon },
   { path: '/courses', label: 'Khóa học', Icon: GraduationCapOutlineIcon },
   { path: '/notifications', label: 'Thông báo', Icon: BellOutlineIcon },
 ];
@@ -48,7 +48,7 @@ export default function TodayTopBar() {
             onClick={() => navigate(path)}
             aria-label={label}
             aria-current={isActive ? 'page' : undefined}
-            className={`flex min-h-[44px] items-center justify-center rounded-xl transition-[color,background-color,transform] duration-150 ease-out active:scale-[0.96] cursor-pointer ${
+            className={`flex min-h-[44px] flex-col items-center justify-center gap-0.5 rounded-xl px-1 py-1.5 transition-[color,background-color,transform] duration-150 ease-out active:scale-[0.96] cursor-pointer ${
               isActive
                 ? 'bg-teal text-white shadow-xs'
                 : 'text-ink-secondary hover:bg-mint-canvas hover:text-teal'
@@ -59,13 +59,16 @@ export default function TodayTopBar() {
               {path === '/notifications' && unreadNotificationsCount > 0 && (
                 <span
                   aria-label={`${unreadNotificationsCount} thông báo chưa đọc`}
-                  className="absolute -right-2.5 -top-2 inline-flex min-w-[18px] items-center justify-center rounded-pill bg-rose-500 px-1 py-0.5 text-[10px] font-bold leading-none text-white shadow-xs tabular-nums"
+                  className="absolute -right-2.5 -top-1.5 inline-flex min-w-[18px] items-center justify-center rounded-pill bg-rose-500 px-1 py-0.5 text-[10px] font-bold leading-none text-white shadow-xs tabular-nums"
                 >
                   {unreadNotificationsCount > 99
                     ? '99+'
                     : unreadNotificationsCount}
                 </span>
               )}
+            </span>
+            <span className="max-w-full truncate text-[11px] font-semibold leading-tight">
+              {label}
             </span>
           </button>
         );

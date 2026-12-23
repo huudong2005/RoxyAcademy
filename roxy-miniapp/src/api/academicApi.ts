@@ -555,6 +555,7 @@ export async function fetchBranches(): Promise<BranchDto[]> {
  */
 export async function updateMe(payload: UpdateMePayload): Promise<UserInfo> {
   const res = await axiosClient.put<UserInfo>('/Auth/me', {
+    fullName: payload.fullName.trim(),
     phoneNumber: payload.phoneNumber.trim(),
     email: payload.email?.trim() ? payload.email.trim() : null,
     avatarUrl: payload.avatarUrl?.trim() ? payload.avatarUrl.trim() : null,

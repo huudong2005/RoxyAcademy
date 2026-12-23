@@ -914,7 +914,10 @@ export interface CreateTeacherLeaveRequestPayload {
   reason: string;
 }
 
+export type { StudentActiveClassDto, StudentDto } from '@/types/auth';
+
 export interface UpdateMePayload {
+  fullName: string;
   phoneNumber: string;
   email?: string | null;
   avatarUrl?: string | null;

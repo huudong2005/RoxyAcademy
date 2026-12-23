@@ -27,6 +27,14 @@ export interface LoginResponse {
   user: UserInfo;
 }
 
+export interface StudentActiveClassDto {
+  classId: number;
+  className: string;
+  courseName: string;
+  teacherName: string | null;
+  branchName: string;
+}
+
 export interface StudentSummary {
   id: number;
   fullName: string;
@@ -41,4 +49,7 @@ export interface StudentSummary {
   grade?: string | null;
   avatarUrl?: string | null;
   status?: string;
+  activeClasses?: StudentActiveClassDto[];
 }
+
+export type StudentDto = StudentSummary;

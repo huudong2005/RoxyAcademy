@@ -40,25 +40,38 @@ export default function AppHeader() {
       }}
     >
       <div className="flex items-center justify-between gap-2">
-        {/* Cụm Logo + Tên phụ huynh / giáo viên */}
+        {/* Cụm Logo + Vai trò / Tên giáo viên */}
         <div className="flex flex-1 items-center gap-2 min-w-0">
           <img
             src={logo}
             alt="Roxy Academy"
             className="h-9 w-auto shrink-0"
           />
-          <div className="min-w-0">
-            <p className="text-[11px] font-medium text-ink-muted truncate">
-              {isTeacher
-                ? 'Giáo viên'
-                : user?.role === 'Student'
-                ? 'Học viên'
-                : 'Phụ huynh'}
-            </p>
-            <h1 className="text-sm font-bold text-ink truncate">
-              {user?.fullName || 'Đang đồng bộ...'}
-            </h1>
-          </div>
+          {isTeacher ? (
+            <div className="min-w-0">
+              <p className="text-[11px] font-medium text-ink-muted truncate">
+                Giáo viên
+              </p>
+              <h1 className="text-sm font-bold text-ink truncate">
+                {user?.fullName || 'Đang đồng bộ...'}
+              </h1>
+            </div>
+          ) : user?.role === 'Student' ? (
+            <div className="min-w-0">
+              <p className="text-[11px] font-medium text-ink-muted truncate">
+                Học viên
+              </p>
+              <h1 className="text-sm font-bold text-ink truncate">
+                {user?.fullName || 'Đang đồng bộ...'}
+              </h1>
+            </div>
+          ) : (
+            <div className="min-w-0">
+              <h1 className="text-[13px] font-bold leading-tight text-ink">
+                Phụ huynh học sinh
+              </h1>
+            </div>
+          )}
         </div>
 
         {/* Cụm bên phải: Giáo viên hiện cơ sở; Phụ huynh giữ nguyên dropdown chọn con */}

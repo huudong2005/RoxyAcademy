@@ -80,6 +80,7 @@ export default function AccountPage() {
   const [profileError, setProfileError] = useState<string | null>(null);
 
   // ==================== FORM CẬP NHẬT LIÊN HỆ ====================
+  const [fullNameInput, setFullNameInput] = useState('');
   const [phoneInput, setPhoneInput] = useState('');
   const [emailInput, setEmailInput] = useState('');
   const [avatarUrlInput, setAvatarUrlInput] = useState<string | null>(null);
@@ -108,6 +109,7 @@ export default function AccountPage() {
   // Đồng bộ form liên hệ khi user từ context cập nhật
   useEffect(() => {
     if (user) {
+      setFullNameInput(user.fullName || '');
       setPhoneInput(user.phoneNumber || '');
       setEmailInput(user.email || '');
       setAvatarUrlInput(user.avatarUrl || null);
@@ -172,6 +174,16 @@ export default function AccountPage() {
     setContactError(null);
     setContactSuccess(null);
 
+    const trimmedFullName = fullNameInput.trim();
+    if (!trimmedFullName) {
+      setContactError('Họ và tên không được để trống.');
+      return;
+    }
+    if (trimmedFullName.length > 100) {
+      setContactError('Họ và tên tối đa 100 ký tự.');
+      return;
+    }
+
     const trimmedPhone = phoneInput.trim();
     if (!PHONE_REGEX.test(trimmedPhone)) {
       setContactError(
@@ -189,6 +201,7 @@ export default function AccountPage() {
     setContactSaving(true);
     try {
       const updated = await updateMe({
+        fullName: trimmedFullName,
         phoneNumber: trimmedPhone,
         email: trimmedEmail || null,
         avatarUrl: avatarUrlInput || null,
@@ -349,30 +362,58 @@ export default function AccountPage() {
           </p>
         ) : (
           <ul className="space-y-2">
-            {students.map((stu) => (
-              <li
-                key={stu.id}
-                className="flex items-center justify-between gap-3 rounded-xl border border-line/70 bg-mint-canvas/60 px-3 py-2.5"
-              >
-                <div className="flex min-w-0 items-center gap-2.5">
-                  <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-teal/10 text-xs font-bold text-teal">
-                    {getInitials(stu.fullName)}
+            {students.map((stu) => {
+              const activeClasses = stu.activeClasses ?? [];
+              return (
+                <li
+                  key={stu.id}
+                  className="rounded-xl border border-line/70 bg-mint-canvas/60 px-3 py-2.5"
+                >
+                  <div className="flex items-center justify-between gap-3">
+                    <div className="flex min-w-0 items-center gap-2.5">
+                      <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-teal/10 text-xs font-bold text-teal">
+                        {getInitials(stu.fullName)}
+                      </div>
+                      <div className="min-w-0">
+                        <p className="truncate text-sm font-semibold text-ink">
+                          {stu.fullName}
+                        </p>
+                        <p className="truncate text-xs text-ink-secondary">
+                          {stu.branchName || 'Chưa gán cơ sở'}
+                        </p>
+                      </div>
+                    </div>
+                    {stu.status === 'Active' && (
+                      <Badge variant="emerald">Đang học</Badge>
+                    )}
                   </div>
-                  <div className="min-w-0">
-                    <p className="truncate text-sm font-semibold text-ink">
-                      {stu.fullName}
-                    </p>
-                    <p className="truncate text-xs text-ink-secondary">
-                      {stu.branchName || 'Chưa gán cơ sở'}
-                      {stu.grade ? ` • ${stu.grade}` : ''}
-                    </p>
+
+                  <div className="mt-2 border-t border-line/60 pl-11 pt-2">
+                    {activeClasses.length === 0 ? (
+                      <p className="text-xs italic text-ink-muted">
+                        Chưa xếp lớp
+                      </p>
+                    ) : (
+                      <ul className="space-y-1">
+                        {activeClasses.map((cls) => (
+                          <li
+                            key={cls.classId}
+                            className="flex items-baseline justify-between gap-2 text-xs"
+                          >
+                            <span className="min-w-0 truncate font-medium text-ink">
+                              {cls.className}
+                            </span>
+                            <span className="shrink-0 text-ink-secondary">
+                              GV: {cls.teacherName?.trim() || 'Đang sắp xếp'}
+                            </span>
+                          </li>
+                        ))}
+                      </ul>
+                    )}
                   </div>
-                </div>
-                {stu.status === 'Active' && (
-                  <Badge variant="emerald">Đang học</Badge>
-                )}
-              </li>
-            ))}
+                </li>
+              );
+            })}
           </ul>
         )}
       </Card>
@@ -467,6 +508,30 @@ export default function AccountPage() {
               {avatarError}
             </p>
           )}
+
+          {/* Họ và tên */}
+          <div>
+            <label
+              htmlFor="account-fullname"
+              className="mb-1 block text-xs font-semibold text-ink-secondary"
+            >
+              Họ và tên <span className="text-rose-600">*</span>
+            </label>
+            <input
+              id="account-fullname"
+              type="text"
+              maxLength={100}
+              value={fullNameInput}
+              onChange={(e) => {
+                setFullNameInput(e.target.value);
+                setContactError(null);
+                setContactSuccess(null);
+              }}
+              placeholder="Nhập họ và tên"
+              disabled={profileLoading || contactSaving}
+              className="w-full rounded-xl border border-line bg-surface px-3.5 py-2.5 text-sm text-ink outline-none focus:border-teal focus:ring-2 focus:ring-teal/15 disabled:bg-surface-subtle"
+            />
+          </div>
 
           {/* Số điện thoại */}
           <div>
