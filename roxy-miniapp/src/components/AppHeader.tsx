@@ -34,18 +34,26 @@ export default function AppHeader() {
 
   return (
     <header
-      className="sticky top-0 z-30 border-b border-line bg-surface/95 backdrop-blur pl-4 pb-3"
+      className={`sticky top-0 z-30 border-b border-line bg-surface/95 backdrop-blur pb-3 ${
+        isParent ? 'px-4' : 'pl-4'
+      }`}
       style={{
         paddingTop: 'var(--roxy-safe-top)',
-        paddingRight: 'var(--roxy-capsule-safe-right)',
+        paddingRight: isParent ? undefined : 'var(--roxy-capsule-safe-right)',
       }}
     >
-      <div className="flex items-center justify-between gap-2">
+      <div
+        className={
+          isParent
+            ? 'grid grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)] items-center gap-2'
+            : 'flex items-center justify-between gap-2'
+        }
+      >
         {/* Cụm bên trái: Logo (+ Vai trò / Tên nếu là Giáo viên hoặc Học viên) */}
         <div
           className={
             isParent
-              ? 'flex items-center shrink-0'
+              ? 'flex items-center justify-start min-w-0'
               : 'flex flex-1 items-center gap-2 min-w-0'
           }
         >
@@ -75,7 +83,7 @@ export default function AppHeader() {
           ) : null}
         </div>
 
-        {/* Cụm phải / giữa: Giáo viên hiện cơ sở; Phụ huynh giữ dropdown chọn con căn giữa vùng khả dụng */}
+        {/* Cụm phải / giữa: Giáo viên hiện cơ sở; Phụ huynh căn giữa màn hình, chừa khoảng an toàn cho nút Zalo */}
         {isTeacher ? (
           <div className="shrink-0">
             <div className="inline-flex items-center gap-1.5 rounded-pill border border-gold/40 bg-gold-soft px-2.5 py-1.5 text-xs font-semibold text-teal shadow-xs">
@@ -89,11 +97,11 @@ export default function AppHeader() {
         <div
           className={
             isParent
-              ? 'flex flex-1 items-center justify-center min-w-0'
-              : 'flex items-center shrink-0'
+              ? 'relative flex justify-center min-w-0 max-w-[calc(100vw-2*var(--roxy-capsule-safe-right))]'
+              : 'relative flex items-center shrink-0'
           }
+          ref={dropdownRef}
         >
-        <div className="relative max-w-full" ref={dropdownRef}>
           {studentsLoading ? (
             <div className="inline-flex max-w-full items-center gap-1.5 rounded-pill border border-line bg-surface-subtle px-3 py-1.5 text-xs font-medium text-ink-muted">
               <span className="min-w-0 truncate">Đang tải hồ sơ...</span>
@@ -115,7 +123,7 @@ export default function AppHeader() {
               }`}
             >
               <UserOutlineIcon className="h-3.5 w-3.5 text-teal shrink-0" />
-              <span className="min-w-0 max-w-[160px] truncate">
+              <span className="min-w-0 max-w-[180px] truncate">
                 {activeStudent.fullName}
               </span>
               {hasMultipleStudents && (
@@ -137,7 +145,7 @@ export default function AppHeader() {
             <div
               role="listbox"
               aria-label="Chọn học viên đang xem"
-              className={`popover-panel absolute mt-2 w-56 max-w-[calc(100vw-2rem)] rounded-card border border-line bg-surface py-1.5 shadow-modal z-50 ${
+              className={`popover-panel absolute top-full mt-2 w-56 max-w-[calc(100vw-2rem)] rounded-card border border-line bg-surface py-1.5 shadow-modal z-50 ${
                 isParent ? 'left-1/2 -translate-x-1/2' : 'right-0'
               }`}
             >
@@ -179,8 +187,9 @@ export default function AppHeader() {
             </div>
           )}
         </div>
-        </div>
         )}
+
+        {isParent && <div aria-hidden="true" />}
       </div>
     </header>
   );
