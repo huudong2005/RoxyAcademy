@@ -18,7 +18,7 @@ import {
 
 export default function Payments() {
   const navigate = useNavigate();
-  const [searchParams] = useSearchParams();
+  const [searchParams, setSearchParams] = useSearchParams();
 
   // Thông tin user đăng nhập từ storage
   const [currentUser] = useState(() => getStoredUser());
@@ -37,10 +37,22 @@ export default function Payments() {
   const [reloadKey, setReloadKey] = useState(0);
 
   // Bộ lọc
+  const urlTuitionId = searchParams.get('tuitionId') || '';
   const [searchTerm, setSearchTerm] = useState('');
-  const [tuitionFilter, setTuitionFilter] = useState(() => searchParams.get('tuitionId') || '');
+  const [tuitionFilter, setTuitionFilter] = useState(() => urlTuitionId);
   const [methodFilter, setMethodFilter] = useState(''); // 'BankTransfer', 'Cash', 'ZaloPay', 'Other'
   const [statusFilter, setStatusFilter] = useState(''); // 'PendingConfirm', 'Confirmed', 'Rejected'
+
+  useEffect(() => {
+    setTuitionFilter(urlTuitionId);
+  }, [urlTuitionId]);
+
+  const handleClearTuitionFilter = () => {
+    setTuitionFilter('');
+    const nextParams = new URLSearchParams(searchParams);
+    nextParams.delete('tuitionId');
+    setSearchParams(nextParams, { replace: true });
+  };
 
   // Danh sách các khoản thu (phục vụ bộ lọc và ghi nhận mới)
   const [tuitions, setTuitions] = useState([]);
@@ -126,6 +138,11 @@ export default function Payments() {
       ignore = true;
     };
   }, [isTeacher, reloadKey, tuitionFilter, methodFilter, statusFilter]);
+
+  const activeTuition = useMemo(() => {
+    if (!tuitionFilter) return null;
+    return tuitions.find((t) => String(t.id) === String(tuitionFilter)) || null;
+  }, [tuitions, tuitionFilter]);
 
   // Lọc thêm theo từ khóa tìm kiếm (mã GD, tên học viên, tên khoản thu)
   const filteredPayments = useMemo(() => {
@@ -332,7 +349,35 @@ export default function Payments() {
 
       {/* THANH CÔNG CỤ & BỘ LỌC ĐA CHIỀU */}
       <Card className="p-4 space-y-3">
-        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-[1.4fr_0.9fr_0.95fr_1.25fr] gap-3">
+        {tuitionFilter && (
+          <div className="flex flex-wrap items-center justify-between gap-2 px-3 py-2 rounded-xl bg-mint-canvas/70 border border-teal/20 text-xs">
+            <div className="flex items-center gap-2 min-w-0">
+              <span className="inline-flex items-center px-2 py-0.5 rounded-full bg-teal text-gold font-semibold text-[11px] shrink-0">
+                Khoản thu #{tuitionFilter}
+              </span>
+              <span className="text-ink font-medium truncate">
+                Đang xem giao dịch của:{' '}
+                <span className="font-semibold text-teal">
+                  {activeTuition
+                    ? `${activeTuition.title}${activeTuition.studentName ? ` — ${activeTuition.studentName}` : ''}`
+                    : `#${tuitionFilter}`}
+                </span>
+              </span>
+            </div>
+            <button
+              type="button"
+              onClick={handleClearTuitionFilter}
+              className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full bg-surface border border-line text-ink-secondary hover:text-rose-700 hover:border-rose-200 hover:bg-rose-50 font-semibold text-[11px] transition-colors duration-150 cursor-pointer shrink-0"
+            >
+              <svg className="h-3.5 w-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={2}>
+                <path strokeLinecap="round" strokeLinejoin="round" d="M6 18L18 6M6 6l12 12" />
+              </svg>
+              <span>Bỏ lọc</span>
+            </button>
+          </div>
+        )}
+
+        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-[1.4fr_1fr_1.15fr] gap-3">
           {/* Ô Tìm kiếm */}
           <div className="relative">
             <span className="absolute inset-y-0 left-0 pl-3.5 flex items-center pointer-events-none text-ink-muted">
@@ -346,23 +391,6 @@ export default function Payments() {
               value={searchTerm}
               onChange={(e) => setSearchTerm(e.target.value)}
               className="!h-10 !pl-9 !pr-4 !py-0 text-xs md:text-sm"
-            />
-          </div>
-
-          {/* Lọc theo Khoản thu */}
-          <div>
-            <CustomSelect
-              value={tuitionFilter}
-              onChange={(v) => setTuitionFilter(v)}
-              className="text-xs md:text-sm"
-              aria-label="Lọc theo khoản thu"
-              options={[
-                { value: '', label: 'Tất cả khoản thu' },
-                ...tuitions.map((t) => ({
-                  value: String(t.id),
-                  label: `${t.studentName} — ${t.title}`,
-                })),
-              ]}
             />
           </div>
 

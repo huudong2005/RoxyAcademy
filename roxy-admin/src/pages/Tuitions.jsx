@@ -41,7 +41,7 @@ export default function Tuitions() {
   const initialStatus = searchParams.get('status');
   const validStatuses = ['Unpaid', 'PartiallyPaid', 'Paid', 'Overdue', 'Cancelled'];
   const [searchTerm, setSearchTerm] = useState('');
-  const [studentFilter, setStudentFilter] = useState('');
+  const [debouncedSearchTerm, setDebouncedSearchTerm] = useState('');
   const [classFilter, setClassFilter] = useState('');
   const [branchFilter, setBranchFilter] = useState(() => {
     if (isBranchManager && currentUser.branchId) {
@@ -126,6 +126,14 @@ export default function Tuitions() {
     };
   }, [isTeacher]);
 
+  // Debounce từ khóa tìm kiếm 300ms để không gọi API theo từng phím
+  useEffect(() => {
+    const timer = setTimeout(() => {
+      setDebouncedSearchTerm(searchTerm);
+    }, 300);
+    return () => clearTimeout(timer);
+  }, [searchTerm]);
+
   // 2. Tải danh sách khoản thu học phí
   useEffect(() => {
     if (isTeacher) return; // Không gọi API nếu là Teacher
@@ -136,8 +144,7 @@ export default function Tuitions() {
       setError('');
       try {
         const params = {};
-        if (searchTerm.trim()) params.search = searchTerm.trim();
-        if (studentFilter) params.studentId = studentFilter;
+        if (debouncedSearchTerm.trim()) params.search = debouncedSearchTerm.trim();
         if (classFilter) params.classId = classFilter;
         if (branchFilter) params.branchId = branchFilter;
         if (statusFilter) params.status = statusFilter;
@@ -160,7 +167,7 @@ export default function Tuitions() {
     return () => {
       ignore = true;
     };
-  }, [isTeacher, reloadKey, searchTerm, studentFilter, classFilter, branchFilter, statusFilter]);
+  }, [isTeacher, reloadKey, debouncedSearchTerm, classFilter, branchFilter, statusFilter]);
 
   // 3. Tải lịch sử thanh toán của 1 khoản thu khi mở detail modal
   const fetchTuitionPayments = useCallback(async (tuitionId) => {
@@ -494,7 +501,7 @@ export default function Tuitions() {
 
       {/* THANH CÔNG CỤ & BỘ LỌC ĐA CHIỀU */}
       <Card className="p-4 space-y-3">
-        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
+        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3">
           {/* Tìm kiếm */}
           <div className="relative">
             <span className="absolute inset-y-0 left-0 pl-3.5 flex items-center pointer-events-none text-ink-muted">
@@ -508,23 +515,6 @@ export default function Tuitions() {
               value={searchTerm}
               onChange={(e) => setSearchTerm(e.target.value)}
               className="!h-10 !pl-9 !pr-8 !py-0 text-xs md:text-sm"
-            />
-          </div>
-
-          {/* Lọc theo Học viên */}
-          <div>
-            <CustomSelect
-              value={studentFilter}
-              onChange={(v) => setStudentFilter(v)}
-              className="text-xs md:text-sm"
-              aria-label="Lọc theo học viên"
-              options={[
-                { value: '', label: 'Tất cả học viên' },
-                ...students.map((st) => ({
-                  value: String(st.id),
-                  label: `${st.fullName} (#${st.id})`,
-                })),
-              ]}
             />
           </div>
 
