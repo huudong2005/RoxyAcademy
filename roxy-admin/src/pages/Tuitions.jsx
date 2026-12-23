@@ -1,8 +1,7 @@
-import { useState, useEffect, useMemo, useCallback } from 'react';
+import { useState, useEffect, useMemo, useCallback, useRef } from 'react';
 import { useNavigate, useSearchParams } from 'react-router-dom';
 import axiosClient from '../api/axiosClient';
 import { formatCurrency, formatDate, formatDateTime, numberToVietnameseWords } from '../utils/formatters';
-import { fetchAllStudents } from '../utils/fetchAllStudents';
 import ImageUpload from '../components/ImageUpload';
 import qrImage from '../assets/QR.jpg';
 import { getStoredUser } from '../utils/authStorage';
@@ -56,8 +55,6 @@ export default function Tuitions() {
   // Danh mục bổ trợ
   const [branches, setBranches] = useState([]);
   const [classes, setClasses] = useState([]);
-  const [students, setStudents] = useState([]);
-  const [studentsLoadError, setStudentsLoadError] = useState('');
 
   // Toast thông báo
   const [toastMessage, setToastMessage] = useState(null);
@@ -86,37 +83,24 @@ export default function Tuitions() {
 
   const [lightboxImageUrl, setLightboxImageUrl] = useState(null);
 
-  // 1. Tải danh mục bổ trợ (Chi nhánh, Lớp học, Học viên)
+  // 1. Tải danh mục bổ trợ (Chi nhánh, Lớp học)
   useEffect(() => {
     if (isTeacher) return; // Nếu là giáo viên thì không gọi API
 
     let ignore = false;
     const fetchMetadata = async () => {
-      setStudentsLoadError('');
       try {
-        const [branchRes, classRes, studentRes] = await Promise.allSettled([
+        const [branchRes, classRes] = await Promise.allSettled([
           axiosClient.get('/Branches'),
           axiosClient.get('/Classes'),
-          fetchAllStudents(),
         ]);
 
         if (!ignore) {
           if (branchRes.status === 'fulfilled') setBranches(branchRes.value.data || []);
           if (classRes.status === 'fulfilled') setClasses(classRes.value.data || []);
-          if (studentRes.status === 'fulfilled') {
-            setStudents(studentRes.value || []);
-          } else {
-            const msg =
-              studentRes.reason?.response?.data?.message ||
-              'Không thể tải danh sách học viên cho bộ lọc và form tạo khoản thu.';
-            setStudentsLoadError(msg);
-          }
         }
       } catch (err) {
         console.warn('Lỗi tải danh mục cho Tuitions:', err);
-        if (!ignore) {
-          setStudentsLoadError('Không thể tải danh sách học viên.');
-        }
       }
     };
 
@@ -999,8 +983,6 @@ export default function Tuitions() {
       {createModalOpen && (
         <CreateTuitionModal
           branches={branches}
-          students={students}
-          studentsLoadError={studentsLoadError}
           classes={classes}
           currentUser={currentUser}
           isBranchManager={isBranchManager}
@@ -1598,8 +1580,6 @@ function TuitionDetailModal({
 // ==================== 2. MODAL TẠO KHOẢN THU MỚI ====================
 function CreateTuitionModal({
   branches,
-  students,
-  studentsLoadError,
   currentUser,
   isBranchManager,
   onClose,
@@ -1611,6 +1591,15 @@ function CreateTuitionModal({
   });
 
   const [studentId, setStudentId] = useState('');
+  const [studentQuery, setStudentQuery] = useState('');
+  const [studentSuggestions, setStudentSuggestions] = useState([]);
+  const [showSuggestions, setShowSuggestions] = useState(false);
+  const [searchingStudents, setSearchingStudents] = useState(false);
+  const [studentSearchError, setStudentSearchError] = useState('');
+  const autocompleteRef = useRef(null);
+  const searchSeqRef = useRef(0);
+  const abortControllerRef = useRef(null);
+
   const [classId, setClassId] = useState('');
   const [studentEnrolledClasses, setStudentEnrolledClasses] = useState([]);
   const [loadingStudentClasses, setLoadingStudentClasses] = useState(false);
@@ -1633,17 +1622,135 @@ function CreateTuitionModal({
   const [submitting, setSubmitting] = useState(false);
   const [formError, setFormError] = useState('');
 
-  // Lọc học viên theo chi nhánh đang chọn
-  const filteredStudents = useMemo(() => {
-    if (!branchId) return students;
-    return students.filter((st) => String(st.branchId) === String(branchId));
-  }, [students, branchId]);
+  // Đóng danh sách gợi ý khi click ra ngoài
+  useEffect(() => {
+    const handleClickOutside = (e) => {
+      if (autocompleteRef.current && !autocompleteRef.current.contains(e.target)) {
+        setShowSuggestions(false);
+      }
+    };
+    document.addEventListener('mousedown', handleClickOutside);
+    return () => document.removeEventListener('mousedown', handleClickOutside);
+  }, []);
 
-  const handleStudentChange = (newId) => {
-    setStudentId(newId);
+  // Tìm học viên theo từ khóa (debounce 300ms, hủy request cũ bằng AbortController + sequence ref)
+  useEffect(() => {
+    if (studentId) {
+      return;
+    }
+
+    const keyword = studentQuery.trim();
+    if (keyword.length < 1) {
+      if (abortControllerRef.current) {
+        abortControllerRef.current.abort();
+      }
+      searchSeqRef.current += 1;
+      setStudentSuggestions([]);
+      setSearchingStudents(false);
+      setStudentSearchError('');
+      return;
+    }
+
+    const seq = ++searchSeqRef.current;
+    const timer = setTimeout(async () => {
+      if (abortControllerRef.current) {
+        abortControllerRef.current.abort();
+      }
+      const controller = new AbortController();
+      abortControllerRef.current = controller;
+
+      setSearchingStudents(true);
+      setStudentSearchError('');
+
+      try {
+        const params = {
+          search: keyword,
+          pageSize: 20,
+        };
+        if (branchId) {
+          params.branchId = branchId;
+        }
+
+        const res = await axiosClient.get('/Students', {
+          params,
+          signal: controller.signal,
+        });
+
+        if (seq !== searchSeqRef.current) return;
+
+        const raw = res.data;
+        const list = Array.isArray(raw) ? raw : Array.isArray(raw?.items) ? raw.items : [];
+        setStudentSuggestions(list);
+        setShowSuggestions(true);
+      } catch (err) {
+        if (err?.name === 'CanceledError' || err?.code === 'ERR_CANCELED') {
+          return;
+        }
+        if (seq !== searchSeqRef.current) return;
+        console.warn('Lỗi tìm kiếm học viên:', err);
+        setStudentSuggestions([]);
+        setStudentSearchError(
+          err.response?.data?.message || 'Không thể tìm kiếm học viên. Vui lòng thử lại.'
+        );
+        setShowSuggestions(true);
+      } finally {
+        if (seq === searchSeqRef.current) {
+          setSearchingStudents(false);
+        }
+      }
+    }, 300);
+
+    return () => {
+      clearTimeout(timer);
+      if (abortControllerRef.current) {
+        abortControllerRef.current.abort();
+      }
+    };
+  }, [studentQuery, branchId, studentId]);
+
+  const handleSelectStudent = (st) => {
+    searchSeqRef.current += 1;
+    if (abortControllerRef.current) {
+      abortControllerRef.current.abort();
+    }
+    setStudentId(String(st.id));
+    setStudentQuery(st.fullName || '');
+    setStudentSuggestions([]);
+    setShowSuggestions(false);
+    setSearchingStudents(false);
+    setStudentSearchError('');
     setClassId('');
-    if (!newId) {
+    setStudentEnrolledClasses([]);
+    setFormError('');
+  };
+
+  const handleClearStudent = () => {
+    searchSeqRef.current += 1;
+    if (abortControllerRef.current) {
+      abortControllerRef.current.abort();
+    }
+    setStudentId('');
+    setStudentQuery('');
+    setStudentSuggestions([]);
+    setShowSuggestions(false);
+    setSearchingStudents(false);
+    setStudentSearchError('');
+    setClassId('');
+    setStudentEnrolledClasses([]);
+  };
+
+  const handleStudentInputChange = (e) => {
+    const val = e.target.value;
+    setStudentQuery(val);
+    if (studentId) {
+      setStudentId('');
+      setClassId('');
       setStudentEnrolledClasses([]);
+    }
+    if (val.trim().length >= 1) {
+      setShowSuggestions(true);
+    } else {
+      setShowSuggestions(false);
     }
   };
 
@@ -1692,7 +1799,11 @@ function CreateTuitionModal({
       return;
     }
     if (!studentId) {
-      setFormError('Vui lòng chọn học viên.');
+      setFormError(
+        studentQuery.trim()
+          ? 'Vui lòng chọn học viên từ danh sách gợi ý.'
+          : 'Vui lòng tìm và chọn học viên.'
+      );
       return;
     }
     if (!title.trim()) {
@@ -1782,9 +1893,7 @@ function CreateTuitionModal({
                 disabled={isBranchManager}
                 onChange={(v) => {
                   setBranchId(v);
-                  setStudentId('');
-                  setClassId('');
-                  setStudentEnrolledClasses([]);
+                  handleClearStudent();
                 }}
                 options={branches.map((b) => ({
                   value: b.id,
@@ -1793,27 +1902,94 @@ function CreateTuitionModal({
               />
             </div>
 
-            {/* Chọn học viên */}
-            <div>
+            {/* Chọn học viên (Autocomplete) */}
+            <div ref={autocompleteRef} className="relative">
               <label className="block font-semibold text-ink-secondary mb-1">
                 Chọn học viên <span className="text-rose-500">*</span>
               </label>
-              {studentsLoadError && (
-                <p className="mb-1.5 rounded-card border border-rose-200 bg-rose-50 px-2.5 py-1.5 text-xs text-rose-700">
-                  {studentsLoadError}
+              <div className="relative">
+                <InputPill
+                  type="text"
+                  placeholder="Gõ tên hoặc mã học viên để tìm..."
+                  value={studentQuery}
+                  onChange={handleStudentInputChange}
+                  onFocus={() => {
+                    if (!studentId && studentQuery.trim().length >= 1) {
+                      setShowSuggestions(true);
+                    }
+                  }}
+                  autoComplete="off"
+                  className="!h-10 !py-0 pr-9 text-xs"
+                />
+                {(studentId || studentQuery) && (
+                  <button
+                    type="button"
+                    onClick={handleClearStudent}
+                    aria-label="Xóa học viên đã chọn"
+                    title="Xóa để chọn lại"
+                    className="absolute right-2.5 top-1/2 -translate-y-1/2 w-5 h-5 rounded-full flex items-center justify-center text-ink-muted hover:bg-mint-canvas hover:text-ink transition-colors duration-150 cursor-pointer"
+                  >
+                    ×
+                  </button>
+                )}
+              </div>
+
+              {!studentId && studentQuery.trim().length >= 1 && !showSuggestions && (
+                <p className="text-[11px] text-amber-700 mt-1">
+                  Vui lòng chọn học viên từ danh sách gợi ý để xác nhận.
                 </p>
               )}
-              <CustomSelect
-                value={studentId}
-                onChange={(v) => handleStudentChange(v)}
-                options={[
-                  { value: '', label: '-- Chọn học viên --' },
-                  ...filteredStudents.map((st) => ({
-                    value: st.id,
-                    label: `${st.fullName} (#${st.id})${st.school ? ` • ${st.school}` : ''}`,
-                  })),
-                ]}
-              />
+
+              {showSuggestions && !studentId && studentQuery.trim().length >= 1 && (
+                <div className="absolute left-0 right-0 z-30 mt-1 max-h-60 overflow-y-auto rounded-card border border-line bg-surface shadow-modal">
+                  {searchingStudents ? (
+                    <div className="px-3 py-2.5 text-xs text-ink-muted">Đang tìm học viên...</div>
+                  ) : studentSearchError ? (
+                    <div className="px-3 py-2.5 text-xs text-rose-700 bg-rose-50">
+                      {studentSearchError}
+                    </div>
+                  ) : studentSuggestions.length === 0 ? (
+                    <div className="px-3 py-2.5 text-xs text-ink-muted">
+                      Không tìm thấy học viên phù hợp.
+                    </div>
+                  ) : (
+                    <ul className="divide-y divide-line/50">
+                      {studentSuggestions.map((st) => {
+                        const codeLabel = st.studentCode
+                          ? `${st.studentCode} • #STU-${st.id}`
+                          : `#STU-${st.id}`;
+                        const metaParts = [
+                          st.school,
+                          st.grade ? `Khối ${st.grade}` : st.gradeLevel ? `Khối ${st.gradeLevel}` : '',
+                        ].filter(Boolean);
+                        return (
+                          <li key={st.id}>
+                            <button
+                              type="button"
+                              onClick={() => handleSelectStudent(st)}
+                              className="w-full text-left px-3 py-2 hover:bg-mint-canvas/70 transition-colors duration-150 cursor-pointer"
+                            >
+                              <div className="flex items-center justify-between gap-2">
+                                <span className="font-semibold text-ink truncate">
+                                  {st.fullName}
+                                </span>
+                                <span className="shrink-0 font-mono text-[11px] text-ink-muted">
+                                  {codeLabel}
+                                </span>
+                              </div>
+                              {metaParts.length > 0 && (
+                                <div className="text-[11px] text-ink-muted mt-0.5 truncate">
+                                  {metaParts.join(' • ')}
+                                </div>
+                              )}
+                            </button>
+                          </li>
+                        );
+                      })}
+                    </ul>
+                  )}
+                </div>
+              )}
             </div>
 
             {/* Chọn lớp học (tự động lọc theo các lớp học viên đã ghi danh) */}
