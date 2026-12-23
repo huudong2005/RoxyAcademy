@@ -1,4 +1,5 @@
 using System;
+using System.ComponentModel.DataAnnotations;
 
 namespace RoxyAcademy.Api.Models;
 
@@ -15,6 +16,9 @@ public partial class CourseRegistrationRequest
     public string StudentName { get; set; } = null!;
 
     public DateOnly? StudentDob { get; set; }
+
+    [StringLength(50)]
+    public string? StudentGrade { get; set; }
 
     public int CourseId { get; set; }
 

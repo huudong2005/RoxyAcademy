@@ -674,6 +674,7 @@ export interface CreateCourseRegistrationPayload {
   parentPhone: string;
   studentName: string;
   studentDob?: string | null;
+  studentGrade?: string | null;
   courseId: number;
   branchId: number;
   note?: string | null;
@@ -686,6 +687,7 @@ export interface CourseRegistrationDto {
   parentPhone: string;
   studentName: string;
   studentDob?: string | null;
+  studentGrade?: string | null;
   courseId: number;
   courseName: string;
   courseImageUrl?: string | null;

@@ -8,6 +8,7 @@ import {
 import CourseCoverImage from '@/components/CourseCoverImage';
 import {
   AlertTriangleOutlineIcon,
+  CalendarOutlineIcon,
   ChevronLeftOutlineIcon,
   ClockOutlineIcon,
   RefreshOutlineIcon,
@@ -22,6 +23,119 @@ import {
   type BranchDto,
   type CourseDto,
 } from '@/types/academic';
+
+const GRADE_OPTIONS = [
+  'Mầm non',
+  'Lớp 1',
+  'Lớp 2',
+  'Lớp 3',
+  'Lớp 4',
+  'Lớp 5',
+] as const;
+
+const OTHER_GRADE_VALUE = '__other__';
+
+function getTodayVnYyyyMmDd(): string {
+  return new Intl.DateTimeFormat('en-CA', {
+    timeZone: 'Asia/Ho_Chi_Minh',
+    year: 'numeric',
+    month: '2-digit',
+    day: '2-digit',
+  }).format(new Date());
+}
+
+function formatDobInput(raw: string, prev: string): string {
+  const prevDigits = prev.replace(/\D/g, '').slice(0, 8);
+  let digits = raw.replace(/\D/g, '').slice(0, 8);
+
+  // Khi người dùng bấm xóa ngay trên dấu '/', xóa luôn chữ số đứng trước dấu '/' đó
+  if (raw.length < prev.length && digits === prevDigits && digits.length > 0) {
+    let diffIdx = 0;
+    while (diffIdx < raw.length && raw[diffIdx] === prev[diffIdx]) {
+      diffIdx++;
+    }
+    if (prev[diffIdx] === '/') {
+      const digitsBefore = prev.slice(0, diffIdx).replace(/\D/g, '').length;
+      if (digitsBefore > 0) {
+        digits =
+          digits.slice(0, digitsBefore - 1) + digits.slice(digitsBefore);
+      }
+    }
+  }
+
+  if (digits.length <= 2) return digits;
+  if (digits.length <= 4) return `${digits.slice(0, 2)}/${digits.slice(2)}`;
+  return `${digits.slice(0, 2)}/${digits.slice(2, 4)}/${digits.slice(4, 8)}`;
+}
+
+function isoToDdMmYyyy(isoDate: string): string {
+  const parts = isoDate.trim().split('-');
+  if (parts.length !== 3) return '';
+  return `${parts[2]}/${parts[1]}/${parts[0]}`;
+}
+
+function validateAndConvertDob(input: string): {
+  isoDate: string | null;
+  error: string | null;
+} {
+  const trimmed = input.trim();
+  if (!trimmed) {
+    return { isoDate: null, error: null };
+  }
+
+  const match = /^(\d{2})\/(\d{2})\/(\d{4})$/.exec(trimmed);
+  if (!match) {
+    return {
+      isoDate: null,
+      error:
+        'Vui lòng nhập đầy đủ ngày sinh dạng dd/mm/yyyy (ví dụ: 05/09/2019).',
+    };
+  }
+
+  const day = Number(match[1]);
+  const month = Number(match[2]);
+  const year = Number(match[3]);
+
+  if (year < 1990) {
+    return {
+      isoDate: null,
+      error: 'Năm sinh phải từ 1990 trở về sau.',
+    };
+  }
+
+  if (month < 1 || month > 12 || day < 1 || day > 31) {
+    return {
+      isoDate: null,
+      error: 'Ngày sinh không hợp lệ (ngày hoặc tháng không tồn tại).',
+    };
+  }
+
+  const utcCheck = new Date(Date.UTC(year, month - 1, day));
+  if (
+    utcCheck.getUTCFullYear() !== year ||
+    utcCheck.getUTCMonth() !== month - 1 ||
+    utcCheck.getUTCDate() !== day
+  ) {
+    return {
+      isoDate: null,
+      error: 'Ngày sinh không có thật trong lịch.',
+    };
+  }
+
+  const isoDate = `${String(year).padStart(4, '0')}-${String(month).padStart(
+    2,
+    '0'
+  )}-${String(day).padStart(2, '0')}`;
+
+  if (isoDate > getTodayVnYyyyMmDd()) {
+    return {
+      isoDate: null,
+      error: 'Ngày sinh không được lớn hơn ngày hôm nay.',
+    };
+  }
+
+  return { isoDate, error: null };
+}
 
 function extractApiErrorMessage(err: any, fallback: string): string {
   const data = err?.response?.data;
@@ -64,7 +178,10 @@ export default function CourseRegisterPage() {
   const [parentName, setParentName] = useState(user?.fullName || '');
   const [parentPhone, setParentPhone] = useState(user?.phoneNumber || '');
   const [studentName, setStudentName] = useState('');
-  const [studentDob, setStudentDob] = useState('');
+  const [studentDobInput, setStudentDobInput] = useState('');
+  const [dobTouched, setDobTouched] = useState(false);
+  const [selectedGrade, setSelectedGrade] = useState('');
+  const [customGrade, setCustomGrade] = useState('');
   const [branchId, setBranchId] = useState<string>('');
   const [note, setNote] = useState('');
 
@@ -125,6 +242,12 @@ export default function CourseRegisterPage() {
     loadBranches();
   }, [loadCourse, loadBranches]);
 
+  const todayVn = getTodayVnYyyyMmDd();
+  const dobCheck = validateAndConvertDob(studentDobInput);
+  const showDobError =
+    Boolean(dobCheck.error) &&
+    (dobTouched || studentDobInput.trim().length === 10);
+
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     setSubmitError(null);
@@ -133,6 +256,10 @@ export default function CourseRegisterPage() {
     const trimmedParentPhone = parentPhone.trim();
     const trimmedStudentName = studentName.trim();
     const parsedBranchId = Number(branchId);
+    const resolvedGrade =
+      selectedGrade === OTHER_GRADE_VALUE
+        ? customGrade.trim()
+        : selectedGrade.trim();
 
     if (!trimmedParentName) {
       setSubmitError('Vui lòng nhập họ tên phụ huynh.');
@@ -158,6 +285,15 @@ export default function CourseRegisterPage() {
       setSubmitError('Họ tên học viên không được vượt quá 150 ký tự.');
       return;
     }
+    if (dobCheck.error) {
+      setDobTouched(true);
+      setSubmitError(dobCheck.error);
+      return;
+    }
+    if (resolvedGrade.length > 50) {
+      setSubmitError('Khối lớp không được vượt quá 50 ký tự.');
+      return;
+    }
     if (!Number.isInteger(courseId) || courseId <= 0) {
       setSubmitError('Khóa học không hợp lệ.');
       return;
@@ -177,7 +313,8 @@ export default function CourseRegisterPage() {
         parentName: trimmedParentName,
         parentPhone: trimmedParentPhone,
         studentName: trimmedStudentName,
-        studentDob: studentDob.trim() ? studentDob.trim() : null,
+        studentDob: dobCheck.isoDate,
+        studentGrade: resolvedGrade ? resolvedGrade : null,
         courseId,
         branchId: parsedBranchId,
         note: note.trim() ? note.trim() : null,
@@ -382,17 +519,114 @@ export default function CourseRegisterPage() {
               Ngày sinh học viên{' '}
               <span className="font-normal text-ink-muted">(tùy chọn)</span>
             </label>
-            <input
-              id="reg-student-dob"
-              type="date"
-              value={studentDob}
+            <div className="relative flex items-center gap-2">
+              <input
+                id="reg-student-dob"
+                type="text"
+                inputMode="numeric"
+                autoComplete="bday"
+                maxLength={10}
+                value={studentDobInput}
+                onChange={(e) => {
+                  const formatted = formatDobInput(
+                    e.target.value,
+                    studentDobInput
+                  );
+                  setStudentDobInput(formatted);
+                  setSubmitError(null);
+                }}
+                onBlur={() => {
+                  if (studentDobInput.trim()) {
+                    setDobTouched(true);
+                  }
+                }}
+                placeholder="dd/mm/yyyy (VD: 05/09/2019)"
+                disabled={submitting}
+                aria-invalid={showDobError}
+                aria-describedby={
+                  showDobError ? 'reg-student-dob-error' : undefined
+                }
+                className={`w-full rounded-xl border bg-surface px-3.5 py-2.5 text-sm text-ink outline-none focus:ring-2 disabled:bg-surface-subtle ${
+                  showDobError
+                    ? 'border-rose-400 focus:border-rose-500 focus:ring-rose-200'
+                    : 'border-line focus:border-teal focus:ring-teal/15'
+                }`}
+              />
+              <div
+                className="relative flex h-[42px] w-[42px] shrink-0 items-center justify-center rounded-xl border border-line bg-surface-subtle text-ink-secondary transition-colors hover:border-teal hover:text-teal"
+                title="Chọn từ lịch"
+              >
+                <CalendarOutlineIcon className="h-5 w-5 pointer-events-none" />
+                <input
+                  type="date"
+                  aria-label="Chọn ngày sinh từ lịch"
+                  min="1990-01-01"
+                  max={todayVn}
+                  value={dobCheck.isoDate ?? ''}
+                  disabled={submitting}
+                  onChange={(e) => {
+                    const picked = e.target.value;
+                    setStudentDobInput(picked ? isoToDdMmYyyy(picked) : '');
+                    setDobTouched(true);
+                    setSubmitError(null);
+                  }}
+                  className="absolute inset-0 h-full w-full cursor-pointer opacity-0 disabled:cursor-not-allowed"
+                />
+              </div>
+            </div>
+            {showDobError && (
+              <p
+                id="reg-student-dob-error"
+                role="alert"
+                className="mt-1 text-xs font-medium text-rose-600"
+              >
+                {dobCheck.error}
+              </p>
+            )}
+          </div>
+
+          {/* Khối lớp */}
+          <div>
+            <label
+              htmlFor="reg-student-grade"
+              className="mb-1 block text-xs font-semibold text-ink-secondary"
+            >
+              Khối lớp{' '}
+              <span className="font-normal text-ink-muted">(tùy chọn)</span>
+            </label>
+            <select
+              id="reg-student-grade"
+              value={selectedGrade}
               onChange={(e) => {
-                setStudentDob(e.target.value);
+                setSelectedGrade(e.target.value);
                 setSubmitError(null);
               }}
               disabled={submitting}
               className="w-full rounded-xl border border-line bg-surface px-3.5 py-2.5 text-sm text-ink outline-none focus:border-teal focus:ring-2 focus:ring-teal/15 disabled:bg-surface-subtle"
-            />
+            >
+              <option value="">-- Chọn khối lớp --</option>
+              {GRADE_OPTIONS.map((grade) => (
+                <option key={grade} value={grade}>
+                  {grade}
+                </option>
+              ))}
+              <option value={OTHER_GRADE_VALUE}>Khác</option>
+            </select>
+            {selectedGrade === OTHER_GRADE_VALUE && (
+              <input
+                id="reg-student-grade-custom"
+                type="text"
+                maxLength={50}
+                value={customGrade}
+                onChange={(e) => {
+                  setCustomGrade(e.target.value);
+                  setSubmitError(null);
+                }}
+                placeholder="Nhập khối lớp (ví dụ: Lớp 6, Tiền tiểu học...)"
+                disabled={submitting}
+                className="mt-2 w-full rounded-xl border border-line bg-surface px-3.5 py-2.5 text-sm text-ink outline-none focus:border-teal focus:ring-2 focus:ring-teal/15 disabled:bg-surface-subtle"
+              />
+            )}
           </div>
 
           {/* Chi nhánh muốn học */}

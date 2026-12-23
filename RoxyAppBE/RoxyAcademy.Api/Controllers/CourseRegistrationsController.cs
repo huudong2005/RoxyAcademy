@@ -36,6 +36,10 @@ public class CourseRegistrationsController(RoxyDbContext db) : ControllerBase
         if (string.IsNullOrWhiteSpace(req.StudentName))
             return BadRequest(new { message = "Họ tên học viên không được để trống." });
 
+        var dobError = ValidateStudentDob(req.StudentDob);
+        if (dobError != null)
+            return BadRequest(new { message = dobError });
+
         var course = await db.Courses
             .AsNoTracking()
             .FirstOrDefaultAsync(c => c.Id == req.CourseId && c.IsActive);
@@ -56,6 +60,7 @@ public class CourseRegistrationsController(RoxyDbContext db) : ControllerBase
             ParentPhone = req.ParentPhone.Trim(),
             StudentName = req.StudentName.Trim(),
             StudentDob = req.StudentDob,
+            StudentGrade = string.IsNullOrWhiteSpace(req.StudentGrade) ? null : req.StudentGrade.Trim(),
             CourseId = course.Id,
             BranchId = branch.Id,
             Note = string.IsNullOrWhiteSpace(req.Note) ? null : req.Note.Trim(),
@@ -120,7 +125,8 @@ public class CourseRegistrationsController(RoxyDbContext db) : ControllerBase
             DateTime.SpecifyKind(entity.CreatedAt, DateTimeKind.Utc),
             course.ImageUrl,
             course.Introduction,
-            course.Content
+            course.Content,
+            entity.StudentGrade
         );
 
         return CreatedAtAction(nameof(GetCourseRegistration), new { id = entity.Id }, dto);
@@ -211,6 +217,15 @@ public class CourseRegistrationsController(RoxyDbContext db) : ControllerBase
         return Ok(ToDto(item));
     }
 
+    private static string? ValidateStudentDob(DateOnly? dob)
+    {
+        if (dob == null) return null;
+        var today = DateOnly.FromDateTime(DateTime.UtcNow.AddHours(7));
+        if (dob > today) return "Ngày sinh không được ở tương lai.";
+        if (dob.Value.Year < 1990) return "Ngày sinh không hợp lệ.";
+        return null;
+    }
+
     private static CourseRegistrationDto ToDto(CourseRegistrationRequest x) => new(
         x.Id,
         x.ParentUserId,
@@ -227,6 +242,7 @@ public class CourseRegistrationsController(RoxyDbContext db) : ControllerBase
         DateTime.SpecifyKind(x.CreatedAt, DateTimeKind.Utc),
         x.Course.ImageUrl,
         x.Course.Introduction,
-        x.Course.Content
+        x.Course.Content,
+        x.StudentGrade
     );
 }

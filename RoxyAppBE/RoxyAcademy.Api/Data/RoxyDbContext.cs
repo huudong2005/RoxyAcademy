@@ -816,6 +816,7 @@ public partial class RoxyDbContext : DbContext
             entity.Property(e => e.ParentName).HasMaxLength(150);
             entity.Property(e => e.ParentPhone).HasMaxLength(20);
             entity.Property(e => e.StudentName).HasMaxLength(150);
+            entity.Property(e => e.StudentGrade).HasMaxLength(50);
             entity.Property(e => e.Note).HasMaxLength(1000);
             entity.Property(e => e.Status)
                 .HasMaxLength(20)

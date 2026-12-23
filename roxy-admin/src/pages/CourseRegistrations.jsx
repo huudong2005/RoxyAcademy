@@ -271,6 +271,7 @@ export default function CourseRegistrations() {
         (item.parentName && item.parentName.toLowerCase().includes(term)) ||
         (item.parentPhone && item.parentPhone.toLowerCase().includes(term)) ||
         (item.studentName && item.studentName.toLowerCase().includes(term)) ||
+        (item.studentGrade && item.studentGrade.toLowerCase().includes(term)) ||
         (item.courseName && item.courseName.toLowerCase().includes(term)) ||
         (item.branchName && item.branchName.toLowerCase().includes(term)) ||
         (item.note && item.note.toLowerCase().includes(term)) ||
@@ -557,6 +558,7 @@ export default function CourseRegistrations() {
                     <th className="px-4 py-3 whitespace-nowrap">Thời gian</th>
                     <th className="px-4 py-3">Phụ huynh &amp; SĐT</th>
                     <th className="px-4 py-3">Học viên &amp; Ngày sinh</th>
+                    <th className="px-4 py-3 whitespace-nowrap">Khối lớp</th>
                     <th className="px-4 py-3">Khóa học</th>
                     <th className="px-4 py-3">Chi nhánh</th>
                     <th className="px-4 py-3 text-center whitespace-nowrap">Trạng thái</th>
@@ -596,6 +598,9 @@ export default function CourseRegistrations() {
                           <div className="text-xs text-ink-muted tabular-nums mt-0.5">
                             {item.studentDob ? `SN: ${formatDate(item.studentDob)}` : 'Chưa có ngày sinh'}
                           </div>
+                        </td>
+                        <td className="px-4 py-3 text-ink-secondary whitespace-nowrap">
+                          {item.studentGrade?.trim() || '—'}
                         </td>
                         <td className="px-4 py-3 font-medium text-teal">
                           {item.courseName || '—'}
@@ -651,6 +656,12 @@ export default function CourseRegistrations() {
                         <span className="font-medium text-ink text-right">
                           {item.studentName || '—'}
                           {item.studentDob ? ` (${formatDate(item.studentDob)})` : ''}
+                        </span>
+                      </div>
+                      <div className="flex items-center justify-between gap-2">
+                        <span className="text-ink-muted">Khối lớp:</span>
+                        <span className="font-medium text-ink text-right">
+                          {item.studentGrade?.trim() || '—'}
                         </span>
                       </div>
                       <div className="flex items-center justify-between gap-2">
@@ -818,6 +829,12 @@ function CourseRegistrationDetailModal({ registration, onClose, onStatusUpdated 
                   Ngày sinh:{' '}
                   <span className="font-medium text-ink">
                     {registration.studentDob ? formatDate(registration.studentDob) : 'Chưa cung cấp'}
+                  </span>
+                </p>
+                <p className="text-xs text-ink-secondary mt-1">
+                  Khối lớp:{' '}
+                  <span className="font-medium text-ink">
+                    {registration.studentGrade?.trim() || '—'}
                   </span>
                 </p>
               </div>
