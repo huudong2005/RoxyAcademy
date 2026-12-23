@@ -1,4 +1,6 @@
-﻿using Microsoft.AspNetCore.Authorization;
+﻿using System.Globalization;
+using System.Text;
+using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.Mvc.ModelBinding;
 using Microsoft.EntityFrameworkCore;
@@ -6,13 +8,14 @@ using RoxyAcademy.Api.Data;
 using RoxyAcademy.Api.Dtos;
 using RoxyAcademy.Api.Extensions;
 using RoxyAcademy.Api.Models;
+using RoxyAcademy.Api.Services;
 
 namespace RoxyAcademy.Api.Controllers;
 
 [Route("api/[controller]")]
 [ApiController]
 [Authorize]
-public class PaymentsController(RoxyDbContext db) : ControllerBase
+public class PaymentsController(RoxyDbContext db, IPaymentPdfService paymentPdfService) : ControllerBase
 {
     private string Role => User.GetRole();
     private int UserId => User.GetUserId();
@@ -460,5 +463,232 @@ public class PaymentsController(RoxyDbContext db) : ControllerBase
             id = payment.Id,
             status = payment.Status
         });
+    }
+
+    /// <summary>
+    /// Xuất PDF danh sách giao dịch thanh toán theo tháng/năm phát sinh (giờ VN UTC+7) và cơ sở.
+    /// </summary>
+    [HttpGet("export-pdf")]
+    [Authorize(Roles = "SuperAdmin,BranchManager")]
+    public async Task<IActionResult> ExportPdf(
+        [FromQuery] int? month = null,
+        [FromQuery] int? year = null,
+        [FromQuery] int? branchId = null)
+    {
+        if (month.HasValue && month.Value is < 1 or > 12)
+            return BadRequest(new { message = "Tháng phải nằm trong khoảng từ 1 đến 12." });
+
+        if (year.HasValue && year.Value is < 2000 or > 2100)
+            return BadRequest(new { message = "Năm phải nằm trong khoảng từ 2000 đến 2100." });
+
+        int? effectiveBranchId = branchId;
+        if (IsBranchManager)
+        {
+            var userBranchId = User.GetBranchId() ?? -1;
+            if (userBranchId <= 0 || (branchId.HasValue && branchId.Value != userBranchId))
+            {
+                return StatusCode(StatusCodes.Status403Forbidden, new
+                {
+                    message = "Bạn chỉ có quyền xuất danh sách thanh toán thuộc cơ sở của mình."
+                });
+            }
+            effectiveBranchId = userBranchId;
+        }
+
+        var vnNow = DateTime.UtcNow.AddHours(7);
+
+        var q = db.Payments
+            .AsNoTracking()
+            .AsQueryable();
+
+        if (effectiveBranchId.HasValue)
+            q = q.Where(p => p.Tuition.BranchId == effectiveBranchId.Value);
+
+        if (month.HasValue || year.HasValue)
+        {
+            var targetYear = year ?? vnNow.Year;
+            DateTime startVn;
+            DateTime endVn;
+
+            if (month.HasValue)
+            {
+                startVn = new DateTime(targetYear, month.Value, 1, 0, 0, 0, DateTimeKind.Unspecified);
+                endVn = startVn.AddMonths(1);
+            }
+            else
+            {
+                startVn = new DateTime(targetYear, 1, 1, 0, 0, 0, DateTimeKind.Unspecified);
+                endVn = startVn.AddYears(1);
+            }
+
+            var startUtc = startVn.AddHours(-7);
+            var endUtc = endVn.AddHours(-7);
+            q = q.Where(p => (p.PaidAt ?? p.CreatedAt) >= startUtc && (p.PaidAt ?? p.CreatedAt) < endUtc);
+        }
+
+        var rawItems = await q
+            .OrderBy(p => p.Tuition.Branch.BranchName)
+            .ThenBy(p => p.Tuition.BranchId)
+            .ThenByDescending(p => p.PaidAt ?? p.CreatedAt)
+            .ThenByDescending(p => p.Id)
+            .Select(p => new
+            {
+                p.Id,
+                BranchId = p.Tuition.BranchId,
+                BranchName = p.Tuition.Branch.BranchName,
+                p.TransactionCode,
+                TransactionAtUtc = p.PaidAt ?? p.CreatedAt,
+                StudentName = p.Tuition.Student.FullName,
+                TuitionTitle = p.Tuition.Title,
+                p.Amount,
+                p.PaymentMethod,
+                p.Status,
+                ConfirmedByName = p.ConfirmedByNavigation != null ? p.ConfirmedByNavigation.FullName : null
+            })
+            .ToListAsync();
+
+        var mappedByBranch = rawItems
+            .GroupBy(p => p.BranchId)
+            .ToDictionary(
+                g => g.Key,
+                g => (
+                    BranchName: g.First().BranchName,
+                    Items: (IReadOnlyList<PaymentPdfItem>)g.Select(p => new PaymentPdfItem(
+                        p.Id,
+                        string.IsNullOrWhiteSpace(p.TransactionCode) ? $"#PAY-{p.Id}" : p.TransactionCode,
+                        p.TransactionAtUtc.AddHours(7),
+                        p.StudentName,
+                        p.TuitionTitle,
+                        p.Amount,
+                        p.PaymentMethod,
+                        p.Status,
+                        p.ConfirmedByName
+                    )).ToList()
+                ));
+
+        List<PaymentPdfBranchGroup> branchGroups;
+        string branchScopeLabel;
+        string branchSlug;
+        var groupByBranch = !effectiveBranchId.HasValue;
+
+        if (effectiveBranchId.HasValue)
+        {
+            var targetBranchId = effectiveBranchId.Value;
+            string branchName;
+            IReadOnlyList<PaymentPdfItem> items;
+
+            if (mappedByBranch.TryGetValue(targetBranchId, out var found))
+            {
+                branchName = found.BranchName;
+                items = found.Items;
+            }
+            else
+            {
+                branchName = await db.Branches
+                    .AsNoTracking()
+                    .Where(b => b.Id == targetBranchId)
+                    .Select(b => b.BranchName)
+                    .FirstOrDefaultAsync() ?? $"Cơ sở {targetBranchId}";
+                items = Array.Empty<PaymentPdfItem>();
+            }
+
+            branchGroups = [new PaymentPdfBranchGroup(targetBranchId, branchName, items)];
+            branchScopeLabel = branchName;
+            branchSlug = ToCompactAsciiSlug(branchName, $"CoSo{targetBranchId}");
+        }
+        else
+        {
+            branchScopeLabel = "Tất cả cơ sở";
+            branchSlug = "TatCaCoSo";
+
+            if (rawItems.Count == 0)
+            {
+                branchGroups = [];
+            }
+            else
+            {
+                var branches = await db.Branches
+                    .AsNoTracking()
+                    .Where(b => b.IsActive || mappedByBranch.Keys.Contains(b.Id))
+                    .OrderBy(b => b.BranchName)
+                    .ThenBy(b => b.Id)
+                    .Select(b => new { b.Id, b.BranchName })
+                    .ToListAsync();
+
+                branchGroups = branches
+                    .Select(b => new PaymentPdfBranchGroup(
+                        b.Id,
+                        b.BranchName,
+                        mappedByBranch.TryGetValue(b.Id, out var found)
+                            ? found.Items
+                            : Array.Empty<PaymentPdfItem>()))
+                    .ToList();
+            }
+        }
+
+        var (periodLabel, periodSlug) = FormatPeriodLabels(month, year, vnNow.Year);
+
+        var reportModel = new PaymentPdfReportModel(
+            periodLabel,
+            branchScopeLabel,
+            groupByBranch,
+            vnNow,
+            branchGroups);
+
+        var pdfBytes = paymentPdfService.GeneratePaymentsPdf(reportModel);
+        var fileName = $"ThanhToan-{periodSlug}-{branchSlug}.pdf";
+
+        return File(pdfBytes, "application/pdf", fileName);
+    }
+
+    private static (string Label, string Slug) FormatPeriodLabels(int? month, int? year, int defaultYear)
+    {
+        if (month.HasValue)
+        {
+            var effectiveYear = year ?? defaultYear;
+            return ($"Tháng {month.Value:D2}/{effectiveYear}", $"{effectiveYear}-{month.Value:D2}");
+        }
+
+        if (year.HasValue)
+            return ($"Năm {year.Value} (Tất cả các tháng)", $"{year.Value}-TatCaThang");
+
+        return ("Tất cả các tháng", "TatCa");
+    }
+
+    private static string ToCompactAsciiSlug(string? input, string fallback)
+    {
+        if (string.IsNullOrWhiteSpace(input)) return fallback;
+
+        var normalized = input.Trim().Normalize(NormalizationForm.FormD);
+        var sb = new StringBuilder(normalized.Length);
+        var capitalizeNext = true;
+
+        foreach (var ch in normalized)
+        {
+            if (CharUnicodeInfo.GetUnicodeCategory(ch) == UnicodeCategory.NonSpacingMark)
+                continue;
+
+            var mapped = ch switch
+            {
+                'đ' => 'd',
+                'Đ' => 'D',
+                _ => ch
+            };
+
+            if (char.IsAsciiLetterOrDigit(mapped))
+            {
+                sb.Append(capitalizeNext && char.IsAsciiLetter(mapped)
+                    ? char.ToUpperInvariant(mapped)
+                    : mapped);
+                capitalizeNext = false;
+            }
+            else
+            {
+                capitalizeNext = true;
+            }
+        }
+
+        var result = sb.ToString();
+        return string.IsNullOrEmpty(result) ? fallback : result;
     }
 }

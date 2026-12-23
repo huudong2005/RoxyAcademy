@@ -81,6 +81,7 @@ builder.Services.AddScoped<ITuitionService, TuitionService>();
 builder.Services.AddScoped<IMonthlyBillingService, MonthlyBillingService>();
 builder.Services.AddSingleton<IAttendancePdfService, AttendancePdfService>();
 builder.Services.AddSingleton<ITuitionPdfService, TuitionPdfService>();
+builder.Services.AddSingleton<IPaymentPdfService, PaymentPdfService>();
 builder.Services.AddHostedService<MonthlyBillingBackgroundService>();
 builder.Services.AddSingleton<IPasswordHasher<User>, PasswordHasher<User>>();
 

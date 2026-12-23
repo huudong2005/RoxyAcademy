@@ -543,6 +543,32 @@ Dành cho Quản lý chi nhánh hoặc SuperAdmin hủy một giao dịch đang 
 
 ---
 
+### 5.6. Xuất PDF danh sách thanh toán — `GET /api/Payments/export-pdf`
+Xuất file PDF bảng danh sách giao dịch thanh toán theo tháng/năm phát sinh (`PaidAt ?? CreatedAt` theo giờ Việt Nam UTC+7) và theo cơ sở (dùng QuestPDF, khổ A4 ngang, font Arial hỗ trợ tiếng Việt có dấu).
+
+- **Quyền truy cập:** `SuperAdmin`, `BranchManager`.
+  - `Teacher`, `Parent`, `Student`: Bị chặn (`403 Forbidden`).
+  - `BranchManager`: Chỉ xuất được cơ sở của mình (`User.GetBranchId()`); nếu truyền `branchId` khác cơ sở mình trả về `403 Forbidden`.
+  - `SuperAdmin`: Xuất được cơ sở đang chọn (`branchId`); nếu không truyền `branchId` thì xuất toàn bộ các cơ sở và **tách riêng từng cơ sở** trong file (mỗi cơ sở một nhóm/bảng kèm khối tổng hợp cơ sở, cuối file có khối **Tổng cộng toàn bộ**).
+- **Query Params (tùy chọn):**
+  - `month` (`int?`): Tháng giao dịch (`1..12`). Nếu truyền `month` mà không truyền `year` sẽ mặc định lấy năm hiện tại theo giờ VN (UTC+7), khớp với `GET /api/Payments`.
+  - `year` (`int?`): Năm giao dịch (`2000..2100`).
+  - `branchId` (`int?`): ID cơ sở cần lọc.
+  - Nếu không truyền `month` và `year`: xuất toàn bộ các tháng (tiêu đề ghi `"Tất cả các tháng"`).
+- **Quy tắc tính toán & nội dung PDF:**
+  - **Các cột bảng:** `Mã giao dịch` (`TransactionCode` hoặc `#PAY-{Id}`), `Ngày giờ` (giờ VN `dd/MM/yyyy HH:mm`), `Học viên`, `Khoản thu`, `Số tiền`, `Phương thức` (`Tiền mặt`, `Chuyển khoản`, `ZaloPay`, `Khác`), `Trạng thái` (`Đã xác nhận`, `Chờ xác nhận`, `Đã từ chối`, `Đã hủy`), `Người xác nhận`.
+  - **Khối tổng hợp cuối bảng** (và cuối mỗi cơ sở nếu tách theo cơ sở; thêm tổng toàn bộ nếu `SuperAdmin` xuất tất cả cơ sở):
+    - **Tổng thu theo từng phương thức** (`Tiền mặt`, `Chuyển khoản`, `Khác`, `Tổng thu đã xác nhận`): **CHỈ tính giao dịch có `Status == "Confirmed"`**.
+    - **Ghi riêng thống kê chờ xác nhận & đã từ chối:** Số lượng giao dịch và tổng tiền tham khảo của `PendingConfirm` và `Rejected`.
+  - Nếu không có giao dịch phù hợp: vẫn trả về file PDF hợp lệ với bảng trống (`Không có giao dịch thanh toán nào phù hợp.`) và tổng bằng `0 đ`.
+- **Response:**
+  - `200 OK`: `application/pdf` với tên file dạng `ThanhToan-{periodSlug}-{branchSlug}.pdf` (ví dụ: `ThanhToan-2026-12-CoSo1.pdf`, `ThanhToan-TatCa-TatCaCoSo.pdf`).
+  - `400 Bad Request`: `month` ngoài `1..12` hoặc `year` ngoài `2000..2100`.
+  - `401 Unauthorized`: Chưa đăng nhập.
+  - `403 Forbidden`: Không đúng vai trò hoặc `BranchManager` truyền `branchId` khác cơ sở mình.
+
+---
+
 ## 6. QUẢN LÝ BÀI TẬP VỀ NHÀ & CHẤM BÀI (HOMEWORKS & SUBMISSIONS)
 
 ### 6.1. Danh sách bài tập — `GET /api/Homeworks`

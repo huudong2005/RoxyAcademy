@@ -5,6 +5,7 @@ import { formatCurrency, formatDateTime, numberToVietnameseWords } from '../util
 import ConfirmModal from '../components/ConfirmModal';
 import ImageUpload from '../components/ImageUpload';
 import { getStoredUser } from '../utils/authStorage';
+import { parseFilenameFromContentDisposition } from '../utils/pdfExport';
 import {
   PageHeader,
   Card,
@@ -27,6 +28,21 @@ function getVnCurrentYearMonth() {
     year: Number(map.year),
     month: Number(map.month),
   };
+}
+
+async function extractBlobErrorMessage(blob, fallback) {
+  if (!(blob instanceof Blob)) return fallback;
+  try {
+    const text = await blob.text();
+    if (!text) return fallback;
+    const parsed = JSON.parse(text);
+    if (parsed?.message && typeof parsed.message === 'string') return parsed.message;
+    if (parsed?.title && typeof parsed.title === 'string') return parsed.title;
+    if (typeof parsed === 'string' && parsed.trim()) return parsed;
+  } catch {
+    // Không phải JSON hợp lệ -> dùng thông báo mặc định
+  }
+  return fallback;
 }
 
 export default function Payments() {
@@ -54,6 +70,12 @@ export default function Payments() {
   const urlTuitionId = searchParams.get('tuitionId') || '';
   const [searchTerm, setSearchTerm] = useState('');
   const [tuitionFilter, setTuitionFilter] = useState(() => urlTuitionId);
+  const [branchFilter, setBranchFilter] = useState(() => {
+    if (isBranchManager && currentUser.branchId) {
+      return String(currentUser.branchId);
+    }
+    return '';
+  });
   const [methodFilter, setMethodFilter] = useState(''); // 'BankTransfer', 'Cash', 'ZaloPay', 'Other'
   const [statusFilter, setStatusFilter] = useState(''); // 'PendingConfirm', 'Confirmed', 'Rejected'
   const vnNow = useMemo(() => getVnCurrentYearMonth(), []);
@@ -94,8 +116,9 @@ export default function Payments() {
     setSearchParams(nextParams, { replace: true });
   };
 
-  // Danh sách các khoản thu (phục vụ bộ lọc và ghi nhận mới)
+  // Danh sách các khoản thu và cơ sở (phục vụ bộ lọc và ghi nhận mới)
   const [tuitions, setTuitions] = useState([]);
+  const [branches, setBranches] = useState([]);
 
   // Toast thông báo
   const [toastMessage, setToastMessage] = useState(null);
@@ -103,6 +126,7 @@ export default function Payments() {
     setToastMessage({ message, type });
     setTimeout(() => setToastMessage(null), 4000);
   };
+  const [exportingPdf, setExportingPdf] = useState(false);
 
   // State Modals
   const [recordModalOpen, setRecordModalOpen] = useState(false);
@@ -123,7 +147,7 @@ export default function Payments() {
 
   const [lightboxImageUrl, setLightboxImageUrl] = useState(null);
 
-  // 1. Tải danh sách khoản thu (để lọc và dùng cho Modal Ghi nhận mới)
+  // 1. Tải danh sách khoản thu và cơ sở (để lọc và dùng cho Modal Ghi nhận mới)
   useEffect(() => {
     if (isTeacher) return;
 
@@ -144,6 +168,27 @@ export default function Payments() {
       ignore = true;
     };
   }, [isTeacher, reloadKey]);
+
+  useEffect(() => {
+    if (!isSuperAdmin && !isBranchManager) return;
+
+    let ignore = false;
+    const fetchBranches = async () => {
+      try {
+        const res = await axiosClient.get('/Branches');
+        if (!ignore) {
+          setBranches(res.data || []);
+        }
+      } catch (err) {
+        console.warn('Lỗi tải danh sách cơ sở cho Payments:', err);
+      }
+    };
+
+    fetchBranches();
+    return () => {
+      ignore = true;
+    };
+  }, [isSuperAdmin, isBranchManager]);
 
   // 2. Tải danh sách thanh toán
   useEffect(() => {
@@ -188,18 +233,32 @@ export default function Payments() {
     return tuitions.find((t) => String(t.id) === String(tuitionFilter)) || null;
   }, [tuitions, tuitionFilter]);
 
-  // Lọc thêm theo từ khóa tìm kiếm (mã GD, tên học viên, tên khoản thu)
+  const tuitionBranchMap = useMemo(() => {
+    const map = new Map();
+    for (const t of tuitions) {
+      map.set(t.id, t.branchId);
+    }
+    return map;
+  }, [tuitions]);
+
+  // Lọc thêm theo cơ sở (cho SuperAdmin) và từ khóa tìm kiếm (mã GD, tên học viên, tên khoản thu)
   const filteredPayments = useMemo(() => {
-    if (!searchTerm.trim()) return payments;
     const term = searchTerm.trim().toLowerCase();
     return payments.filter((p) => {
+      if (isSuperAdmin && branchFilter && tuitions.length > 0) {
+        const paymentBranchId = tuitionBranchMap.get(p.tuitionId);
+        if (String(paymentBranchId ?? '') !== String(branchFilter)) {
+          return false;
+        }
+      }
+      if (!term) return true;
       const matchCode = (p.transactionCode || '').toLowerCase().includes(term);
       const matchId = String(p.id).includes(term);
       const matchStudent = (p.studentName || '').toLowerCase().includes(term);
       const matchTuition = (p.tuitionTitle || '').toLowerCase().includes(term);
       return matchCode || matchId || matchStudent || matchTuition;
     });
-  }, [payments, searchTerm]);
+  }, [payments, searchTerm, isSuperAdmin, branchFilter, tuitions.length, tuitionBranchMap]);
 
   // Thống kê nhanh theo danh sách đã lọc (tháng đang chọn + tìm kiếm + bộ lọc)
   const stats = useMemo(() => {
@@ -235,6 +294,73 @@ export default function Payments() {
       rejectedCount,
     };
   }, [filteredPayments]);
+
+  const handleExportPdf = async () => {
+    if (exportingPdf) return;
+    setExportingPdf(true);
+    try {
+      const params = {};
+      if (monthFilter) {
+        params.month = Number(monthFilter);
+        params.year = Number(yearFilter);
+      }
+      if (branchFilter) {
+        params.branchId = Number(branchFilter);
+      }
+
+      const res = await axiosClient.get('/Payments/export-pdf', {
+        params,
+        responseType: 'blob',
+      });
+
+      const blob = res.data;
+      const contentType = String(res.headers?.['content-type'] || blob?.type || '').toLowerCase();
+
+      if (!blob || blob.size === 0) {
+        showToast('File PDF trả về bị rỗng. Vui lòng thử lại.', 'error');
+        return;
+      }
+
+      if (contentType.includes('application/json') || contentType.includes('text/json')) {
+        const msg = await extractBlobErrorMessage(blob, 'Không thể xuất danh sách thanh toán ra PDF.');
+        showToast(msg, 'error');
+        return;
+      }
+
+      const disposition = res.headers?.['content-disposition'];
+      const fallbackFilename = monthFilter
+        ? `ThanhToan-${yearFilter}-${String(monthFilter).padStart(2, '0')}.pdf`
+        : 'ThanhToan-TatCa.pdf';
+      const filename = parseFilenameFromContentDisposition(disposition, fallbackFilename);
+
+      const pdfBlob = blob.type === 'application/pdf' ? blob : new Blob([blob], { type: 'application/pdf' });
+      const objectUrl = window.URL.createObjectURL(pdfBlob);
+      const link = document.createElement('a');
+      link.href = objectUrl;
+      link.download = filename;
+      document.body.appendChild(link);
+      link.click();
+      link.remove();
+      setTimeout(() => window.URL.revokeObjectURL(objectUrl), 1000);
+
+      showToast('Đã xuất danh sách thanh toán ra PDF.');
+    } catch (err) {
+      console.error('Lỗi khi xuất PDF thanh toán:', err);
+      let msg = 'Không thể xuất danh sách thanh toán ra PDF. Vui lòng thử lại.';
+      if (err.response?.data instanceof Blob) {
+        msg = await extractBlobErrorMessage(err.response.data, msg);
+      } else if (err.response?.data?.message) {
+        msg = err.response.data.message;
+      } else if (typeof err.response?.data === 'string' && err.response.data.trim()) {
+        msg = err.response.data;
+      } else if (err.message === 'Network Error') {
+        msg = 'Không thể kết nối đến máy chủ để xuất PDF.';
+      }
+      showToast(msg, 'error');
+    } finally {
+      setExportingPdf(false);
+    }
+  };
 
   const [confirmModal, setConfirmModal] = useState(null);
 
@@ -415,13 +541,35 @@ export default function Payments() {
             : 'Lịch sử giao dịch đóng học phí, đối soát biên nhận ngân hàng và duyệt thanh toán trực tuyến.'
         }
         actions={
-          canManage && (
-            <PrimaryButton onClick={() => setRecordModalOpen(true)}>
-              <svg className="h-4 w-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={2.2}>
-                <path strokeLinecap="round" strokeLinejoin="round" d="M12 4v16m8-8H4" />
-              </svg>
-              <span>Ghi nhận thanh toán</span>
-            </PrimaryButton>
+          (isSuperAdmin || isBranchManager) && (
+            <>
+              <SecondaryButton
+                onClick={handleExportPdf}
+                disabled={exportingPdf}
+              >
+                {exportingPdf ? (
+                  <>
+                    <span className="h-4 w-4 border-2 border-teal border-t-transparent rounded-full animate-spin" />
+                    <span>Đang xuất...</span>
+                  </>
+                ) : (
+                  <>
+                    <svg className="h-4 w-4 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={2}>
+                      <path strokeLinecap="round" strokeLinejoin="round" d="M3 16.5v2.25A2.25 2.25 0 005.25 21h13.5A2.25 2.25 0 0021 18.75V16.5M16.5 12L12 16.5m0 0L7.5 12m4.5 4.5V3" />
+                    </svg>
+                    <span>Xuất PDF</span>
+                  </>
+                )}
+              </SecondaryButton>
+              {canManage && (
+                <PrimaryButton onClick={() => setRecordModalOpen(true)}>
+                  <svg className="h-4 w-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={2.2}>
+                    <path strokeLinecap="round" strokeLinejoin="round" d="M12 4v16m8-8H4" />
+                  </svg>
+                  <span>Ghi nhận thanh toán</span>
+                </PrimaryButton>
+              )}
+            </>
           )
         }
       />
@@ -527,7 +675,7 @@ export default function Payments() {
 
         <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-12 gap-3">
           {/* Ô Tìm kiếm */}
-          <div className="relative sm:col-span-2 lg:col-span-4">
+          <div className={`relative sm:col-span-2 ${(isSuperAdmin || isBranchManager) ? 'lg:col-span-3' : 'lg:col-span-4'}`}>
             <span className="absolute inset-y-0 left-0 pl-3.5 flex items-center pointer-events-none text-ink-muted">
               <svg className="h-4 w-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={2}>
                 <path strokeLinecap="round" strokeLinejoin="round" d="M21 21l-5.197-5.197m0 0A7.5 7.5 0 105.196 5.196a7.5 7.5 0 0010.607 10.607z" />
@@ -541,6 +689,23 @@ export default function Payments() {
               className="!h-10 !pl-9 !pr-4 !py-0 text-xs md:text-sm"
             />
           </div>
+
+          {/* Lọc theo Cơ sở (SuperAdmin chọn, BranchManager khóa) */}
+          {(isSuperAdmin || isBranchManager) && (
+            <div className="lg:col-span-2">
+              <CustomSelect
+                value={branchFilter}
+                disabled={isBranchManager}
+                onChange={(v) => setBranchFilter(v)}
+                className="text-xs md:text-sm"
+                aria-label="Lọc theo cơ sở"
+                options={[
+                  ...(!isBranchManager ? [{ value: '', label: 'Tất cả cơ sở' }] : []),
+                  ...branches.map((b) => ({ value: String(b.id), label: b.branchName })),
+                ]}
+              />
+            </div>
+          )}
 
           {/* Lọc theo Phương thức */}
           <div className="lg:col-span-2">
@@ -575,8 +740,8 @@ export default function Payments() {
             />
           </div>
 
-          {/* Lọc theo Tháng phát sinh */}
-          <div className="lg:col-span-2">
+          {/* Lọc theo Tháng phát sinh & Năm */}
+          <div className={`sm:col-span-2 grid grid-cols-2 gap-2 ${(isSuperAdmin || isBranchManager) ? 'lg:col-span-3' : 'lg:col-span-4'}`}>
             <CustomSelect
               value={monthFilter}
               onChange={(v) => setMonthFilter(v)}
@@ -584,10 +749,6 @@ export default function Payments() {
               aria-label="Lọc theo tháng giao dịch"
               options={monthOptions}
             />
-          </div>
-
-          {/* Lọc theo Năm */}
-          <div className="lg:col-span-2">
             <CustomSelect
               value={yearFilter}
               disabled={!monthFilter}
