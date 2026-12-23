@@ -591,7 +591,7 @@ export default function CourseRegisterPage() {
               htmlFor="reg-student-grade"
               className="mb-1 block text-xs font-semibold text-ink-secondary"
             >
-              Khối lớp{' '}
+              Bé đang học lớp{' '}
               <span className="font-normal text-ink-muted">(tùy chọn)</span>
             </label>
             <select
@@ -604,7 +604,7 @@ export default function CourseRegisterPage() {
               disabled={submitting}
               className="w-full rounded-xl border border-line bg-surface px-3.5 py-2.5 text-sm text-ink outline-none focus:border-teal focus:ring-2 focus:ring-teal/15 disabled:bg-surface-subtle"
             >
-              <option value="">-- Chọn khối lớp --</option>
+              <option value="">-- Chọn lớp của bé --</option>
               {GRADE_OPTIONS.map((grade) => (
                 <option key={grade} value={grade}>
                   {grade}
