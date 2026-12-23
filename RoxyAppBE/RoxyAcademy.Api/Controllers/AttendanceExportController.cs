@@ -229,7 +229,7 @@ public class AttendanceExportController(RoxyDbContext db, IAttendancePdfService 
                     s.StudyDate >= startDate &&
                     s.StudyDate <= endDate &&
                     s.Status != "Cancelled" &&
-                    (teacherIds.Contains(s.Class.TeacherId) ||
+                    ((s.Class.TeacherId.HasValue && teacherIds.Contains(s.Class.TeacherId.Value)) ||
                      (s.Class.AssistantTeacherId.HasValue && teacherIds.Contains(s.Class.AssistantTeacherId.Value)) ||
                      s.TeacherAttendances.Any(ta => teacherIds.Contains(ta.TeacherId))))
                 .OrderBy(s => s.StudyDate)

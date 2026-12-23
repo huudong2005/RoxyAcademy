@@ -11,7 +11,7 @@ public partial class Class
 
     public int CourseId { get; set; }
 
-    public int TeacherId { get; set; }
+    public int? TeacherId { get; set; }
 
     public int? AssistantTeacherId { get; set; }
 

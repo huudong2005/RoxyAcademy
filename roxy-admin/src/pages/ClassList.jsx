@@ -579,10 +579,6 @@ export default function ClassList() {
       setSubmitError('Vui lòng chọn khóa học.');
       return;
     }
-    if (!formData.teacherId) {
-      setSubmitError('Vui lòng chọn giáo viên phụ trách.');
-      return;
-    }
     const effectiveBranchId =
       isBranchManager && currentUser?.branchId ? Number(currentUser.branchId) : formData.branchId;
 
@@ -591,18 +587,20 @@ export default function ClassList() {
       return;
     }
 
-    const selectedTeacherObj = teachers.find((t) => String(t.id) === String(formData.teacherId));
-    if (selectedTeacherObj && selectedTeacherObj.isActive === false) {
-      setSubmitError('Không thể phân công giáo viên đã bị khóa tài khoản. Vui lòng chọn giáo viên đang hoạt động.');
-      return;
-    }
-    if (selectedTeacherObj && Number(selectedTeacherObj.branchId) !== Number(effectiveBranchId)) {
-      setSubmitError('Giáo viên phụ trách phải thuộc cùng cơ sở với lớp học.');
-      return;
+    if (formData.teacherId) {
+      const selectedTeacherObj = teachers.find((t) => String(t.id) === String(formData.teacherId));
+      if (selectedTeacherObj && selectedTeacherObj.isActive === false) {
+        setSubmitError('Không thể phân công giáo viên đã bị khóa tài khoản. Vui lòng chọn giáo viên đang hoạt động.');
+        return;
+      }
+      if (selectedTeacherObj && Number(selectedTeacherObj.branchId) !== Number(effectiveBranchId)) {
+        setSubmitError('Giáo viên phụ trách phải thuộc cùng cơ sở với lớp học.');
+        return;
+      }
     }
 
     if (formData.assistantTeacherId) {
-      if (String(formData.assistantTeacherId) === String(formData.teacherId)) {
+      if (formData.teacherId && String(formData.assistantTeacherId) === String(formData.teacherId)) {
         setSubmitError('Phụ giảng không được trùng với giáo viên phụ trách.');
         return;
       }
@@ -629,7 +627,7 @@ export default function ClassList() {
       }
     }
 
-    if (formData.startDate && formData.endDate && formData.endDate < formData.startDate) {
+    if (editingClass && formData.startDate && formData.endDate && formData.endDate < formData.startDate) {
       setSubmitError('Ngày kết thúc không được trước ngày khai giảng.');
       return;
     }
@@ -656,7 +654,7 @@ export default function ClassList() {
       const payload = {
         className: formData.className.trim(),
         courseId: Number(formData.courseId),
-        teacherId: Number(formData.teacherId),
+        teacherId: formData.teacherId ? Number(formData.teacherId) : null,
         assistantTeacherId: formData.assistantTeacherId
           ? Number(formData.assistantTeacherId)
           : null,
@@ -664,7 +662,7 @@ export default function ClassList() {
         classType: formData.classType,
         maxStudents: formData.maxStudents ? Number(formData.maxStudents) : null,
         startDate: formData.startDate?.trim() || null,
-        endDate: formData.endDate?.trim() || null,
+        endDate: editingClass ? (formData.endDate?.trim() || null) : null,
         scheduleDays: sortedScheduleDays.length ? sortedScheduleDays.join(',') : null,
         scheduleShift:
           hasWeekdaySelected && formData.scheduleShift ? formData.scheduleShift : null,
@@ -1275,10 +1273,17 @@ export default function ClassList() {
 
                     {/* Cột 3: Giáo viên phụ trách */}
                     <td className="px-2 py-2.5 max-w-[150px]">
-                      <div className="flex items-center gap-1.5 text-ink">
-                        <span className="shrink-0">👩‍🏫</span>
-                        <span className="font-medium">{cls.teacherName || 'Chưa phân công'}</span>
-                      </div>
+                      {!cls.teacherName || !cls.teacherId ? (
+                        <Badge variant="amber" className="normal-case tracking-normal text-[11px] px-2 py-0.5">
+                          <span>⚠️</span>
+                          <span>Chưa có giáo viên</span>
+                        </Badge>
+                      ) : (
+                        <div className="flex items-center gap-1.5 text-ink">
+                          <span className="shrink-0">👩‍🏫</span>
+                          <span className="font-medium">{cls.teacherName}</span>
+                        </div>
+                      )}
                       {cls.assistantTeacherName && (
                         <div className="mt-0.5 text-[11px] text-ink-secondary">
                           Phụ giảng: <span className="font-medium text-ink">{cls.assistantTeacherName}</span>
@@ -1528,10 +1533,10 @@ export default function ClassList() {
                   )}
                 </div>
 
-                {/* Giáo viên phụ trách (BẮT BUỘC — lọc theo cơ sở của lớp) */}
+                {/* Giáo viên phụ trách (KHÔNG BẮT BUỘC — lọc cùng cơ sở của lớp) */}
                 <div>
                   <label className="block text-xs font-semibold text-ink-secondary mb-1">
-                    Giáo viên phụ trách <span className="text-rose-500">*</span>
+                    Giáo viên phụ trách
                   </label>
                   <CustomSelect
                     value={formData.teacherId}
@@ -1542,9 +1547,7 @@ export default function ClassList() {
                         value: '',
                         label: !formData.branchId
                           ? '-- Chọn cơ sở trước --'
-                          : branchFilteredTeachers.length === 0
-                            ? '-- Không có giáo viên thuộc cơ sở này --'
-                            : '-- Chọn giáo viên phụ trách --',
+                          : 'Chưa sắp xếp giáo viên',
                       },
                       ...branchFilteredTeachers.map((t) => ({
                         value: t.id,
@@ -1688,22 +1691,24 @@ export default function ClassList() {
                   />
                 </div>
 
-                {/* Ngày kết thúc */}
-                <div>
-                  <label className="block text-xs font-semibold text-ink-secondary mb-1">
-                    Ngày kết thúc
-                  </label>
-                  <input
-                    type="date"
-                    name="endDate"
-                    value={formData.endDate}
-                    onChange={handleChange}
-                    className="w-full rounded-full border border-line bg-surface px-4 py-2.5 text-sm text-ink focus:border-gold focus:ring-2 focus:ring-gold/25 focus:outline-none"
-                  />
-                  <p className="mt-1.5 text-[11px] text-ink-muted leading-relaxed">
-                    Để trống nếu chưa xác định ngày kết thúc, hệ thống tự xếp lịch trước 3 tháng
-                  </p>
-                </div>
+                {/* Ngày kết thúc (chỉ hiện khi sửa lớp) */}
+                {editingClass && (
+                  <div>
+                    <label className="block text-xs font-semibold text-ink-secondary mb-1">
+                      Ngày kết thúc (nếu đã xác định)
+                    </label>
+                    <input
+                      type="date"
+                      name="endDate"
+                      value={formData.endDate}
+                      onChange={handleChange}
+                      className="w-full rounded-full border border-line bg-surface px-4 py-2.5 text-sm text-ink focus:border-gold focus:ring-2 focus:ring-gold/25 focus:outline-none"
+                    />
+                    <p className="mt-1.5 text-[11px] text-ink-muted leading-relaxed">
+                      Để trống nếu chưa xác định ngày kết thúc, hệ thống tự xếp lịch trước 3 tháng
+                    </p>
+                  </div>
+                )}
               </div>
 
               {/* Lịch học tự động */}
@@ -1894,7 +1899,11 @@ export default function ClassList() {
                   disabled={
                     submitting ||
                     Boolean(editingClass && Number(formData.maxStudents) < (editingClass.activeStudentsCount ?? 0)) ||
-                    Boolean(editingClass && teachers.find((t) => String(t.id) === String(formData.teacherId))?.isActive === false) ||
+                    Boolean(
+                      editingClass &&
+                        formData.teacherId &&
+                        teachers.find((t) => String(t.id) === String(formData.teacherId))?.isActive === false
+                    ) ||
                     Boolean(
                       editingClass &&
                         formData.assistantTeacherId &&
@@ -1950,7 +1959,14 @@ export default function ClassList() {
                   <span>•</span>
                   <span>{selectedDetailClass.branchName || `Cơ sở #${selectedDetailClass.branchId}`}</span>
                   <span>•</span>
-                  <span>👩‍🏫 {selectedDetailClass.teacherName || 'Chưa phân công'}</span>
+                  {!selectedDetailClass.teacherName || !selectedDetailClass.teacherId ? (
+                    <Badge variant="amber" className="normal-case tracking-normal text-[11px] px-2 py-0.5">
+                      <span>⚠️</span>
+                      <span>Chưa có giáo viên</span>
+                    </Badge>
+                  ) : (
+                    <span>👩‍🏫 {selectedDetailClass.teacherName}</span>
+                  )}
                   {selectedDetailClass.assistantTeacherName && (
                     <>
                       <span>•</span>
@@ -2484,7 +2500,14 @@ export default function ClassList() {
 
                       <div>
                         <span className="text-ink-muted block text-xs">Giáo viên phụ trách:</span>
-                        <span className="font-semibold text-ink">👩‍🏫 {selectedDetailClass.teacherName || 'Chưa phân công'}</span>
+                        {!selectedDetailClass.teacherName || !selectedDetailClass.teacherId ? (
+                          <Badge variant="amber" className="mt-1 normal-case tracking-normal text-[11px] px-2 py-0.5">
+                            <span>⚠️</span>
+                            <span>Chưa có giáo viên</span>
+                          </Badge>
+                        ) : (
+                          <span className="font-semibold text-ink">👩‍🏫 {selectedDetailClass.teacherName}</span>
+                        )}
                       </div>
 
                       {selectedDetailClass.assistantTeacherName && (

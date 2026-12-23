@@ -322,10 +322,10 @@ export default function TodayPage() {
                 sched.hasAttendance
               );
               const schedStatus = getScheduleStatusMeta(sched.status);
+              const substituteTeacher = sched.substituteTeacherName?.trim();
+              const mainTeacher = sched.mainTeacherName?.trim();
               const teacherDisplay =
-                sched.substituteTeacherName ||
-                sched.mainTeacherName ||
-                'Chưa phân công';
+                substituteTeacher || mainTeacher || 'Đang sắp xếp';
 
               return (
                 <div
@@ -360,7 +360,7 @@ export default function TodayPage() {
                       <UserOutlineIcon className="h-3.5 w-3.5 text-ink-muted shrink-0" />
                       <span>
                         GV: <strong className="text-ink">{teacherDisplay}</strong>
-                        {sched.substituteTeacherName ? ' (Dạy thay)' : ''}
+                        {substituteTeacher ? ' (Dạy thay)' : ''}
                       </span>
                     </span>
                     <Badge variant={schedStatus.variant}>

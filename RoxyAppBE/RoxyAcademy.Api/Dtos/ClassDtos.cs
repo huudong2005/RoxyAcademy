@@ -8,7 +8,7 @@ public record ClassDto(
     string ClassName,
     int CourseId,
     string? CourseName,
-    int TeacherId,
+    int? TeacherId,
     string? TeacherName,
     int BranchId,
     string? BranchName,
@@ -38,8 +38,7 @@ public class CreateClassRequest
     [Required]
     public int CourseId { get; set; }
 
-    [Required]
-    public int TeacherId { get; set; }
+    public int? TeacherId { get; set; }
 
     public int? AssistantTeacherId { get; set; }
 

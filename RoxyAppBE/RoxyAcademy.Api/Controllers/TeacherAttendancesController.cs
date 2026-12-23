@@ -306,6 +306,13 @@ public class TeacherAttendancesController(RoxyDbContext db) : ControllerBase
             return BadRequest(new { message = "Chỉ chấm công buổi học đã diễn ra hoặc trong hôm nay." });
         }
 
+        if (!schedule.Class.TeacherId.HasValue)
+        {
+            return BadRequest(new { message = "Lớp học chưa có giáo viên chính. Vui lòng chấm công phụ giảng hoặc giáo viên dạy thay theo buổi." });
+        }
+
+        var mainTeacherId = schedule.Class.TeacherId.Value;
+
         if (req.Status == "AbsentSubstitute")
         {
             if (!req.SubstituteTeacherId.HasValue)
@@ -315,7 +322,7 @@ public class TeacherAttendancesController(RoxyDbContext db) : ControllerBase
 
             var subTeacherId = req.SubstituteTeacherId.Value;
 
-            if (subTeacherId == schedule.Class.TeacherId)
+            if (subTeacherId == mainTeacherId)
             {
                 return BadRequest(new { message = "Giáo viên dạy thay phải khác giáo viên chính của lớp." });
             }
@@ -343,14 +350,14 @@ public class TeacherAttendancesController(RoxyDbContext db) : ControllerBase
         var mainStatus = req.Status == "AbsentSubstitute" ? "Absent" : req.Status;
 
         var mainAttendance = await db.TeacherAttendances
-            .FirstOrDefaultAsync(ta => ta.ScheduleId == schedule.Id && ta.TeacherId == schedule.Class.TeacherId);
+            .FirstOrDefaultAsync(ta => ta.ScheduleId == schedule.Id && ta.TeacherId == mainTeacherId);
 
         if (mainAttendance == null)
         {
             mainAttendance = new TeacherAttendance
             {
                 ScheduleId = schedule.Id,
-                TeacherId = schedule.Class.TeacherId,
+                TeacherId = mainTeacherId,
                 RoleInSession = "Main",
                 SubstituteTeacherId = finalSubstituteId,
                 Status = mainStatus,
@@ -561,9 +568,9 @@ public class TeacherAttendancesController(RoxyDbContext db) : ControllerBase
                 }
             }
 
-            if (!recordedIds.Contains(s.MainTeacherId))
+            if (s.MainTeacherId.HasValue && !recordedIds.Contains(s.MainTeacherId.Value))
             {
-                GetOrCreate(s.MainTeacherId).Unmarked++;
+                GetOrCreate(s.MainTeacherId.Value).Unmarked++;
             }
 
             if (s.AssistantTeacherId.HasValue && !recordedIds.Contains(s.AssistantTeacherId.Value))
@@ -800,8 +807,11 @@ public class TeacherAttendancesController(RoxyDbContext db) : ControllerBase
             }
         }
 
-        // 1. Giáo viên chính của lớp
-        AddExpected(s.Class.TeacherId, s.Class.User?.FullName ?? "", "Main");
+        // 1. Giáo viên chính của lớp (nếu đã phân công)
+        if (s.Class.TeacherId.HasValue)
+        {
+            AddExpected(s.Class.TeacherId.Value, s.Class.User?.FullName ?? "", "Main");
+        }
 
         // 2. Phụ giảng của lớp (nếu có)
         if (s.Class.AssistantTeacherId.HasValue)

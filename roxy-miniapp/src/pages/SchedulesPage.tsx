@@ -427,10 +427,11 @@ export default function SchedulesPage() {
                           const statusMeta = getScheduleStatusMeta(
                             sched.status
                           );
+                          const substituteTeacher =
+                            sched.substituteTeacherName?.trim();
+                          const mainTeacher = sched.mainTeacherName?.trim();
                           const teacherName =
-                            sched.substituteTeacherName ||
-                            sched.mainTeacherName ||
-                            'Chưa phân công';
+                            substituteTeacher || mainTeacher || 'Đang sắp xếp';
 
                           return (
                             <button
@@ -470,9 +471,7 @@ export default function SchedulesPage() {
                               <div className="flex items-center justify-between gap-2 border-t border-line/60 pt-2 text-[11px] text-ink-secondary">
                                 <span className="truncate">
                                   GV: <strong className="text-ink">{teacherName}</strong>
-                                  {sched.substituteTeacherName
-                                    ? ' (Dạy thay)'
-                                    : ''}
+                                  {substituteTeacher ? ' (Dạy thay)' : ''}
                                 </span>
                                 <span className="font-semibold text-teal shrink-0">
                                   Chi tiết →
@@ -653,15 +652,15 @@ export default function SchedulesPage() {
               <div className="flex items-center justify-between gap-2">
                 <span className="text-ink-secondary">Giáo viên chính</span>
                 <span className="font-semibold text-ink">
-                  {selectedSchedule.mainTeacherName || '—'}
+                  {selectedSchedule.mainTeacherName?.trim() || 'Đang sắp xếp'}
                 </span>
               </div>
 
-              {selectedSchedule.substituteTeacherName && (
+              {selectedSchedule.substituteTeacherName?.trim() && (
                 <div className="flex items-center justify-between gap-2">
                   <span className="text-ink-secondary">Giáo viên dạy thay</span>
                   <span className="font-semibold text-teal">
-                    {selectedSchedule.substituteTeacherName}
+                    {selectedSchedule.substituteTeacherName.trim()}
                   </span>
                 </div>
               )}

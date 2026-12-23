@@ -54,7 +54,7 @@ public record MonthlyClassEvaluationOverviewItemDto(
     string ClassName,
     int BranchId,
     string BranchName,
-    int TeacherId,
+    int? TeacherId,
     string? TeacherName,
     int StudentCount,
     int TotalStars,

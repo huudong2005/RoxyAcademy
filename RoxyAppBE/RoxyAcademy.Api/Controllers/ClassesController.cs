@@ -150,19 +150,22 @@ public class ClassesController(RoxyDbContext db) : ControllerBase
         if (!branch.IsActive)
             return BadRequest(new { message = "Cơ sở đã ngừng hoạt động, không thể tạo lớp mới." });
 
-        // Kiểm tra đúng Role là Teacher, đang hoạt động và thuộc cùng cơ sở với lớp
-        var teacher = await db.Users.FirstOrDefaultAsync(u => u.Id == req.TeacherId && u.Role == "Teacher");
-        if (teacher == null)
-            return BadRequest(new { message = "Giáo viên không tồn tại hoặc tài khoản không có quyền Giáo viên." });
-        if (!teacher.IsActive)
-            return BadRequest(new { message = "Không thể phân công giáo viên đang bị khóa tài khoản (IsActive = false)." });
-        if (teacher.BranchId != req.BranchId)
-            return BadRequest(new { message = "Giáo viên được phân công phải thuộc cùng cơ sở với lớp học." });
+        // Kiểm tra đúng Role là Teacher, đang hoạt động và thuộc cùng cơ sở với lớp (nếu có chọn giáo viên chính)
+        if (req.TeacherId.HasValue)
+        {
+            var teacher = await db.Users.FirstOrDefaultAsync(u => u.Id == req.TeacherId.Value && u.Role == "Teacher");
+            if (teacher == null)
+                return BadRequest(new { message = "Giáo viên không tồn tại hoặc tài khoản không có quyền Giáo viên." });
+            if (!teacher.IsActive)
+                return BadRequest(new { message = "Không thể phân công giáo viên đang bị khóa tài khoản (IsActive = false)." });
+            if (teacher.BranchId != req.BranchId)
+                return BadRequest(new { message = "Giáo viên được phân công phải thuộc cùng cơ sở với lớp học." });
+        }
 
         // Validate phụ giảng (nếu có)
         if (req.AssistantTeacherId.HasValue)
         {
-            if (req.AssistantTeacherId.Value == req.TeacherId)
+            if (req.TeacherId.HasValue && req.AssistantTeacherId.Value == req.TeacherId.Value)
                 return BadRequest(new { message = "Phụ giảng không được trùng với giáo viên chính." });
 
             var assistantTeacher = await db.Users.FirstOrDefaultAsync(u => u.Id == req.AssistantTeacherId.Value && u.Role == "Teacher");
@@ -306,19 +309,22 @@ public class ClassesController(RoxyDbContext db) : ControllerBase
         if (req.BranchId != cls.BranchId && !branch.IsActive)
             return BadRequest(new { message = "Cơ sở đã ngừng hoạt động, không thể chuyển lớp sang cơ sở này." });
 
-        // Không gán giáo viên đã khóa (IsActive == false) hoặc khác cơ sở với lớp
-        var teacher = await db.Users.FirstOrDefaultAsync(u => u.Id == req.TeacherId && u.Role == "Teacher");
-        if (teacher == null)
-            return BadRequest(new { message = "Giáo viên không tồn tại hoặc tài khoản không có quyền Giáo viên." });
-        if (!teacher.IsActive)
-            return BadRequest(new { message = "Không thể gán giáo viên đã bị khóa tài khoản (IsActive = false)." });
-        if (teacher.BranchId != req.BranchId)
-            return BadRequest(new { message = "Giáo viên được phân công phải thuộc cùng cơ sở với lớp học." });
+        // Không gán giáo viên đã khóa (IsActive == false) hoặc khác cơ sở với lớp (nếu có chọn giáo viên chính)
+        if (req.TeacherId.HasValue)
+        {
+            var teacher = await db.Users.FirstOrDefaultAsync(u => u.Id == req.TeacherId.Value && u.Role == "Teacher");
+            if (teacher == null)
+                return BadRequest(new { message = "Giáo viên không tồn tại hoặc tài khoản không có quyền Giáo viên." });
+            if (!teacher.IsActive)
+                return BadRequest(new { message = "Không thể gán giáo viên đã bị khóa tài khoản (IsActive = false)." });
+            if (teacher.BranchId != req.BranchId)
+                return BadRequest(new { message = "Giáo viên được phân công phải thuộc cùng cơ sở với lớp học." });
+        }
 
         // Validate phụ giảng (nếu có)
         if (req.AssistantTeacherId.HasValue)
         {
-            if (req.AssistantTeacherId.Value == req.TeacherId)
+            if (req.TeacherId.HasValue && req.AssistantTeacherId.Value == req.TeacherId.Value)
                 return BadRequest(new { message = "Phụ giảng không được trùng với giáo viên chính." });
 
             var assistantTeacher = await db.Users.FirstOrDefaultAsync(u => u.Id == req.AssistantTeacherId.Value && u.Role == "Teacher");
