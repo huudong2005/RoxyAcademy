@@ -1578,36 +1578,41 @@ Cung cấp endpoint tải tệp lên máy chủ và trả về URL công khai (p
 ## 17. ĐĂNG NHẬP ZALO MINI APP & CẤU HÌNH CORS (ZALO AUTH API)
 
 ### 17.1. Đăng nhập qua Zalo Mini App — `POST /api/Auth/zalo-login`
-Cho phép Phụ huynh (`Parent`) và Học viên (`Student`) đăng nhập trực tiếp từ Zalo Mini App bằng `accessToken` và `phoneCode` nhận từ Zalo SDK. Hệ thống xác thực số điện thoại với Zalo Open API, đối chiếu số điện thoại đã đăng ký tại trung tâm, tự động liên kết `ZaloId` ở lần đăng nhập đầu tiên và cấp JWT access token dùng chung với các API khác.
+Cho phép Phụ huynh (`Parent`) và Giáo viên (`Teacher`) đăng nhập trực tiếp từ Zalo Mini App bằng `accessToken` nhận từ Zalo SDK. Hệ thống xác thực `accessToken` với Zalo Open API để lấy `zaloUserId`, đối chiếu với cột `Users.ZaloId`:
+- Nếu đã liên kết: cấp JWT access token dùng chung với các API khác (`needsLink = false`).
+- Nếu chưa liên kết: **không tự tạo tài khoản mới**, trả về `200 OK` với `needsLink = true` để Mini App chuyển sang bước liên kết số điện thoại (`POST /api/Auth/zalo-link`).
 
-- **Quyền truy cập:** `[AllowAnonymous]` (Chỉ chấp nhận tài khoản có vai trò `Parent` hoặc `Student`).
-- **Request Body:**
+- **Quyền truy cập:** `[AllowAnonymous]` (Chỉ chấp nhận tài khoản có vai trò `Parent` hoặc `Teacher`).
+- **Request Body (`ZaloLoginRequest`):**
   ```json
   {
-    "accessToken": "<zalo_user_access_token>",
-    "phoneCode": "<zalo_phone_token_code>"
+    "accessToken": "<zalo_user_access_token>"
   }
   ```
   - `accessToken` (`string`, bắt buộc, không rỗng): Access token của người dùng Zalo lấy từ `getAccessToken()`.
-  - `phoneCode` (`string`, bắt buộc, không rỗng): Token đổi số điện thoại lấy từ `getPhoneNumber()`.
 - **Luồng xử lý tại Backend:**
   1. Kiểm tra cấu hình `Zalo:AppSecret` trên máy chủ. Nếu chưa cấu hình (rỗng), ghi log lỗi và trả về `500 Internal Server Error`: `{ "message": "Máy chủ chưa cấu hình Zalo" }`.
-  2. Gọi Zalo Open API để xác thực và lấy số điện thoại + Zalo User ID:
-     - Gọi `GET https://graph.zalo.me/v2.0/me/info` với headers `access_token`, `code`, `secret_key` để giải mã `phoneCode` lấy số điện thoại (`data.number`).
-     - Nếu response chưa có Zalo User ID, gọi tiếp `GET https://graph.zalo.me/v2.0/me?fields=id,name` với headers `access_token` và `appsecret_proof` (HMAC-SHA256 hex lowercase của `accessToken` với khóa `AppSecret`) để lấy `id`.
-     - Nếu Zalo trả về lỗi, mã hết hạn hoặc không hợp lệ -> trả về `400 Bad Request` (không làm lộ `secret_key` hay lỗi thô ra client).
-  3. Chuẩn hóa số điện thoại từ định dạng quốc tế của Zalo (`84xxxxxxxxx` hoặc `+84xxxxxxxxx`) về dạng 10 chữ số bắt đầu bằng `0` (`^0\d{9}$`).
-  4. Tra cứu bảng `Users` theo `PhoneNumber` đã chuẩn hóa:
-     - Không tìm thấy -> `404 Not Found` (**không tự tạo tài khoản mới**).
-     - Tài khoản bị khóa (`!user.IsActive`) -> `401 Unauthorized`.
-     - Vai trò khác `Parent` và `Student` (`SuperAdmin`, `BranchManager`, `Teacher`) -> `403 Forbidden`.
-     - Nếu `user.ZaloId` đã có và khác Zalo User ID vừa lấy (hoặc Zalo User ID đó đã gắn với một tài khoản khác trong DB) -> `400 Bad Request`.
-     - Nếu `user.ZaloId` đang `null` -> gán `user.ZaloId = zaloUserId` và lưu DB.
-  5. Cập nhật `LastLoginAt = DateTime.UtcNow` và cấp JWT token qua `TokenService.CreateAccessToken(user)`.
+  2. Gọi `GET https://graph.zalo.me/v2.0/me?fields=id,name` với headers `access_token` và `appsecret_proof` (HMAC-SHA256 hex lowercase của `accessToken` với khóa `AppSecret`) để xác thực token và lấy `zaloUserId`.
+     - Nếu Zalo trả về lỗi, token hết hạn hoặc thiếu `id` -> trả về `400 Bad Request` (không làm lộ `AppSecret` hay token ra log/client).
+  3. Tra cứu bảng `Users` theo `ZaloId == zaloUserId`:
+     - Không tìm thấy -> **không tạo tài khoản mới**, trả về `200 OK`:
+       ```json
+       {
+         "needsLink": true,
+         "accessToken": null,
+         "expiresAt": null,
+         "user": null
+       }
+       ```
+     - Tìm thấy:
+       - Tài khoản bị khóa (`!user.IsActive`) -> `401 Unauthorized`: `{ "message": "Tài khoản đang bị khóa." }`
+       - Vai trò khác `Parent` và `Teacher` (`SuperAdmin`, `BranchManager`, `Student`, `Staff`) -> `403 Forbidden`: `{ "message": "Zalo Mini App chỉ dành cho Phụ huynh và Giáo viên." }`
+       - Hợp lệ: cập nhật `LastLoginAt = DateTime.UtcNow`, lưu DB, cấp JWT token qua `TokenService.CreateAccessToken(user)` và trả về `200 OK` (`ZaloAuthResponse` với `needsLink = false`).
 - **Response:**
-  - `200 OK` (`LoginResponse` — giống hệt `POST /api/Auth/login`):
+  - `200 OK` (`ZaloAuthResponse` — đã liên kết):
     ```json
     {
+      "needsLink": false,
       "accessToken": "eyJhbGciOiJIUzI1NiIs...",
       "expiresAt": "2026-11-23T12:00:00Z",
       "user": {
@@ -1618,23 +1623,71 @@ Cho phép Phụ huynh (`Parent`) và Học viên (`Student`) đăng nhập trự
         "preferredLanguage": "vi",
         "phoneNumber": "0912345678",
         "email": "an.tran@example.com",
-        "avatarUrl": null
+        "avatarUrl": null,
+        "branchName": "Cơ sở 1"
       }
     }
     ```
+  - `200 OK` (`ZaloAuthResponse` — chưa liên kết):
+    ```json
+    {
+      "needsLink": true,
+      "accessToken": null,
+      "expiresAt": null,
+      "user": null
+    }
+    ```
   - `400 Bad Request`:
-    - Thiếu `accessToken` hoặc `phoneCode`: `{ "message": "Vui lòng cung cấp đầy đủ accessToken và phoneCode từ Zalo." }`
-    - Mã Zalo không hợp lệ hoặc hết hạn: `{ "message": "Mã xác thực Zalo không hợp lệ hoặc đã hết hạn, vui lòng thử lại." }`
-    - Số điện thoại từ Zalo không đúng chuẩn 10 số VN: `{ "message": "Số điện thoại từ Zalo không hợp lệ." }`
-    - Xung đột liên kết Zalo: `{ "message": "Tài khoản Zalo này đã liên kết với một số điện thoại khác." }`
-  - `401 Unauthorized`: Tài khoản bị khóa (`IsActive == false`): `{ "message": "Sai số điện thoại hoặc mật khẩu." }`
-  - `403 Forbidden`: Tài khoản là `SuperAdmin`, `BranchManager`, hoặc `Teacher`: `{ "message": "Chỉ tài khoản Phụ huynh và Học viên mới được đăng nhập qua Zalo Mini App." }`
-  - `404 Not Found`: Số điện thoại chưa có trong hệ thống: `{ "message": "Số điện thoại chưa được đăng ký tại trung tâm, vui lòng liên hệ trung tâm." }`
+    - Thiếu `accessToken`: `{ "message": "Vui lòng cung cấp accessToken từ Zalo." }`
+    - Token Zalo không hợp lệ hoặc hết hạn: `{ "message": "Mã xác thực Zalo không hợp lệ hoặc đã hết hạn, vui lòng thử lại." }`
+  - `401 Unauthorized`: Tài khoản bị khóa (`IsActive == false`): `{ "message": "Tài khoản đang bị khóa." }`
+  - `403 Forbidden`: Tài khoản không phải `Parent` hoặc `Teacher`: `{ "message": "Zalo Mini App chỉ dành cho Phụ huynh và Giáo viên." }`
   - `500 Internal Server Error`: Máy chủ chưa cấu hình `Zalo:AppSecret`: `{ "message": "Máy chủ chưa cấu hình Zalo" }`
 
 ---
 
-### 17.2. Cấu hình Zalo (`Zalo:AppId` & `Zalo:AppSecret`) — Không commit secret
+### 17.2. Liên kết tài khoản Zalo với số điện thoại — `POST /api/Auth/zalo-link`
+Dùng khi `POST /api/Auth/zalo-login` trả về `needsLink: true`. Mini App xin quyền số điện thoại để lấy `phoneToken` và gửi cùng `accessToken` lên Backend để giải mã SĐT, kiểm tra tài khoản đã đăng ký tại trung tâm, gắn `ZaloId` (ràng buộc 1-1) và cấp JWT access token.
+
+- **Quyền truy cập:** `[AllowAnonymous]` (Chỉ chấp nhận tài khoản có vai trò `Parent` hoặc `Teacher`).
+- **Request Body (`ZaloLinkRequest`):**
+  ```json
+  {
+    "accessToken": "<zalo_user_access_token>",
+    "phoneToken": "<zalo_phone_token>"
+  }
+  ```
+  - `accessToken` (`string`, bắt buộc, không rỗng): Access token của người dùng Zalo lấy từ `getAccessToken()`.
+  - `phoneToken` (`string`, bắt buộc, không rỗng): Token đổi số điện thoại lấy từ `getPhoneNumber()`.
+- **Luồng xử lý tại Backend:**
+  1. Kiểm tra cấu hình `Zalo:AppSecret` trên máy chủ (`500` nếu thiếu).
+  2. Gọi `GET https://graph.zalo.me/v2.0/me/info` với headers `access_token`, `code: phoneToken`, `secret_key: AppSecret` để giải mã số điện thoại (`data.number`), đồng thời xác thực `zaloUserId` qua `GET https://graph.zalo.me/v2.0/me?fields=id,name` với `access_token` và `appsecret_proof`.
+  3. Chuẩn hóa số điện thoại VN (`84xxxxxxxxx` / `+84xxxxxxxxx` -> `0xxxxxxxxx`) và kiểm tra định dạng `^0\d{9}$`.
+  4. Tra cứu bảng `Users` theo `PhoneNumber`:
+     - Không tìm thấy -> `404 Not Found`.
+     - `!user.IsActive` -> `401 Unauthorized`.
+     - `user.Role != "Parent" && user.Role != "Teacher"` -> `403 Forbidden`.
+  5. Kiểm tra ràng buộc 1-1:
+     - Có user khác (`Id != user.Id`) đang gắn `ZaloId == zaloUserId` -> `409 Conflict`.
+     - `user.ZaloId` đã có giá trị và khác `zaloUserId` -> `409 Conflict`.
+  6. Gắn `user.ZaloId = zaloUserId`, cập nhật `UpdatedAt` và `LastLoginAt`, lưu DB (bắt `DbUpdateException` nếu race condition trùng `UX_Users_ZaloId` -> `409 Conflict`), trả về `200 OK` (`ZaloAuthResponse` với `needsLink = false`).
+- **Response:**
+  - `200 OK` (`ZaloAuthResponse` với `needsLink = false`, `accessToken`, `expiresAt`, `user`).
+  - `400 Bad Request`:
+    - Thiếu `accessToken` hoặc `phoneToken`: `{ "message": "Vui lòng cung cấp đầy đủ accessToken và phoneToken từ Zalo." }`
+    - Mã Zalo không hợp lệ hoặc hết hạn: `{ "message": "Mã xác thực Zalo không hợp lệ hoặc đã hết hạn, vui lòng thử lại." }`
+    - Số điện thoại từ Zalo không đúng chuẩn 10 số VN: `{ "message": "Số điện thoại từ Zalo không hợp lệ." }`
+  - `401 Unauthorized`: Tài khoản bị khóa (`IsActive == false`): `{ "message": "Tài khoản đang bị khóa." }`
+  - `403 Forbidden`: Tài khoản không phải `Parent` hoặc `Teacher`: `{ "message": "Zalo Mini App chỉ dành cho Phụ huynh và Giáo viên." }`
+  - `404 Not Found`: `{ "message": "Số điện thoại chưa được đăng ký tại trung tâm, vui lòng liên hệ trung tâm." }`
+  - `409 Conflict`:
+    - Tài khoản Zalo đã liên kết SĐT khác: `{ "message": "Tài khoản Zalo này đã liên kết với một số điện thoại khác." }`
+    - SĐT đã liên kết tài khoản Zalo khác: `{ "message": "Số điện thoại này đã được liên kết với một tài khoản Zalo khác." }`
+  - `500 Internal Server Error`: `{ "message": "Máy chủ chưa cấu hình Zalo" }`
+
+---
+
+### 17.3. Cấu hình Zalo (`Zalo:AppId` & `Zalo:AppSecret`) — Không commit secret
 Trong `RoxyAppBE/RoxyAcademy.Api/appsettings.json`, mục `Zalo` chỉ chứa chuỗi rỗng làm placeholder (tuyệt đối không điền giá trị thật vào file commit lên Git):
 ```json
 "Zalo": {
@@ -1660,7 +1713,7 @@ Trong `RoxyAppBE/RoxyAcademy.Api/appsettings.json`, mục `Zalo` chỉ chứa ch
 
 ---
 
-### 17.3. Cấu hình CORS cho Zalo Mini App
+### 17.4. Cấu hình CORS cho Zalo Mini App
 Trong `Program.cs`, danh sách origin mặc định của policy `"RoxyCors"` đã bao gồm cả 2 origin của Zalo Mini App và origin dev local:
 ```csharp
 var allowedOrigins = builder.Configuration.GetSection("Cors:AllowedOrigins").Get<string[]>()

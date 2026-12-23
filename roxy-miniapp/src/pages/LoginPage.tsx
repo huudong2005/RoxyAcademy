@@ -1,25 +1,19 @@
 import React, { useState } from 'react';
-import {
-  authorize,
-  getAccessToken,
-  getPhoneNumber,
-  openPermissionSetting,
-} from 'zmp-sdk/apis';
-import axiosClient from '@/api/axiosClient';
+import { authorize, getAccessToken, getPhoneNumber } from 'zmp-sdk/apis';
+import { loginWithPassword, zaloLink, zaloLogin } from '@/api/authApi';
 import logo from '@/assets/logo-roxy-v2.svg';
 import {
   AlertTriangleOutlineIcon,
   ChevronLeftOutlineIcon,
   PhoneOutlineIcon,
-  SettingsOutlineIcon,
   ShieldCheckOutlineIcon,
+  UserOutlineIcon,
 } from '@/components/icons';
 import { Card, PrimaryButton, SecondaryButton } from '@/components/ui';
 import { useAuth } from '@/context/authContext';
 import {
   isMiniAppAllowedRole,
   MINIAPP_ROLE_FORBIDDEN_MESSAGE,
-  type LoginResponse,
   type UserInfo,
 } from '@/types/auth';
 import { clearAuthSession } from '@/utils/storage';
@@ -30,16 +24,83 @@ interface LoginPageProps {
   loginReason?: string;
 }
 
+type AuthStep = 'login' | 'link';
+
+function extractAccessToken(tokenRes: unknown): string {
+  if (typeof tokenRes === 'string') {
+    return tokenRes.trim();
+  }
+  if (
+    tokenRes &&
+    typeof tokenRes === 'object' &&
+    'accessToken' in tokenRes &&
+    typeof (tokenRes as { accessToken?: unknown }).accessToken === 'string'
+  ) {
+    return ((tokenRes as { accessToken: string }).accessToken || '').trim();
+  }
+  return '';
+}
+
+function isZaloPermissionRejected(err: unknown): boolean {
+  if (!err || typeof err !== 'object') return false;
+  const e = err as { code?: unknown; message?: unknown };
+  const code = e.code;
+  const msg = String(e.message || '').toLowerCase();
+  return (
+    code === -201 ||
+    code === -202 ||
+    code === -1401 ||
+    msg.includes('deny') ||
+    msg.includes('denied') ||
+    msg.includes('reject') ||
+    msg.includes('cancel') ||
+    msg.includes('permission') ||
+    msg.includes('từ chối')
+  );
+}
+
+function extractApiErrorMessage(err: any, fallbackMessage: string): string {
+  if (err?.message === MINIAPP_ROLE_FORBIDDEN_MESSAGE) {
+    return MINIAPP_ROLE_FORBIDDEN_MESSAGE;
+  }
+  const resData = err?.response?.data;
+  const apiMsg = resData?.message;
+  const validationErrors =
+    resData?.errors && typeof resData.errors === 'object'
+      ? ([] as unknown[])
+          .concat(...Object.values(resData.errors))
+          .filter(Boolean)
+          .join(' ')
+      : '';
+
+  if (typeof apiMsg === 'string' && apiMsg.trim()) {
+    return apiMsg.trim();
+  }
+  if (validationErrors) {
+    return validationErrors;
+  }
+  if (typeof resData?.title === 'string' && resData.title.trim()) {
+    return resData.title.trim();
+  }
+  if (typeof resData === 'string' && resData.trim()) {
+    return resData.trim();
+  }
+  if (err?.response) {
+    return `${fallbackMessage} (Mã lỗi ${err.response.status}).`;
+  }
+  return 'Không thể kết nối đến máy chủ Roxy Academy. Vui lòng kiểm tra kết nối mạng và thử lại.';
+}
+
 export default function LoginPage({
   onLoginSuccess,
   onBackToGuest,
   loginReason,
 }: LoginPageProps) {
   const { completeLogin } = useAuth();
+  const [step, setStep] = useState<AuthStep>('login');
+  const [pendingAccessToken, setPendingAccessToken] = useState<string>('');
   const [loading, setLoading] = useState(false);
   const [serverError, setServerError] = useState<string>('');
-  const [permissionDenied, setPermissionDenied] = useState<boolean>(false);
-  const [permissionMessage, setPermissionMessage] = useState<string>('');
 
   const [devPhone, setDevPhone] = useState<string>('');
   const [devPassword, setDevPassword] = useState<string>('');
@@ -52,13 +113,26 @@ export default function LoginPage({
       window.location.hostname === '127.0.0.1');
   const canShowDevLogin = import.meta.env.DEV && isLocalhost;
 
+  const finalizeAuthenticatedSession = async (payload: {
+    accessToken: string;
+    expiresAt: string;
+    user: UserInfo;
+  }) => {
+    if (!isMiniAppAllowedRole(payload.user?.role)) {
+      await clearAuthSession();
+      setServerError(MINIAPP_ROLE_FORBIDDEN_MESSAGE);
+      return;
+    }
+
+    const verifiedUser = await completeLogin(payload);
+    onLoginSuccess(verifiedUser);
+  };
+
   const handleDevLogin = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!import.meta.env.DEV || !canShowDevLogin) return;
 
     setServerError('');
-    setPermissionDenied(false);
-    setPermissionMessage('');
 
     const cleanPhone = devPhone.trim();
     if (!cleanPhone || !devPassword) {
@@ -68,56 +142,18 @@ export default function LoginPage({
 
     setDevLoading(true);
     try {
-      const response = await axiosClient.post<LoginResponse>('/Auth/login', {
-        phoneNumber: cleanPhone,
-        password: devPassword,
+      const data = await loginWithPassword(cleanPhone, devPassword);
+      await finalizeAuthenticatedSession({
+        accessToken: data.accessToken,
+        expiresAt: data.expiresAt,
+        user: data.user,
       });
-
-      const { accessToken, expiresAt, user } = response.data;
-      if (!isMiniAppAllowedRole(user?.role)) {
-        await clearAuthSession();
-        setServerError(MINIAPP_ROLE_FORBIDDEN_MESSAGE);
-        return;
-      }
-
-      const verifiedUser = await completeLogin({
-        accessToken,
-        expiresAt,
-        user,
-      });
-      onLoginSuccess(verifiedUser);
     } catch (err: any) {
-      if (err?.message === MINIAPP_ROLE_FORBIDDEN_MESSAGE) {
-        setServerError(MINIAPP_ROLE_FORBIDDEN_MESSAGE);
-        return;
-      }
-      const resData = err?.response?.data;
-      const apiMsg = resData?.message;
-      const validationErrors =
-        resData?.errors && typeof resData.errors === 'object'
-          ? ([] as unknown[])
-              .concat(...Object.values(resData.errors))
-              .filter(Boolean)
-              .join(' ')
-          : '';
-
-      if (typeof apiMsg === 'string' && apiMsg.trim()) {
-        setServerError(apiMsg.trim());
-      } else if (validationErrors) {
-        setServerError(validationErrors);
-      } else if (err?.response?.status === 401) {
+      if (err?.response?.status === 401 && !err?.response?.data?.message) {
         setServerError('Số điện thoại hoặc mật khẩu không chính xác.');
-      } else if (typeof resData?.title === 'string' && resData.title.trim()) {
-        setServerError(resData.title.trim());
-      } else if (typeof resData === 'string' && resData.trim()) {
-        setServerError(resData.trim());
-      } else if (err?.response) {
-        setServerError(
-          `Yêu cầu đăng nhập không hợp lệ (Mã lỗi ${err.response.status}).`
-        );
       } else {
         setServerError(
-          'Không thể kết nối đến máy chủ Roxy Academy. Vui lòng kiểm tra kết nối mạng và thử lại.'
+          extractApiErrorMessage(err, 'Yêu cầu đăng nhập không hợp lệ')
         );
       }
     } finally {
@@ -125,180 +161,147 @@ export default function LoginPage({
     }
   };
 
-  const handleZaloLogin = async () => {
+  const handleLogin = async () => {
     setLoading(true);
     setServerError('');
-    setPermissionDenied(false);
-    setPermissionMessage('');
 
     let resolvedAccessToken = '';
-    let resolvedPhoneCode = '';
-    let userRejectedPermission = false;
-
-    try {
-      const authData = await authorize({
-        scopes: ['scope.userInfo', 'scope.userPhonenumber'],
-      });
-      if (
-        !authData ||
-        authData['scope.userInfo'] !== true ||
-        authData['scope.userPhonenumber'] !== true
-      ) {
-        setPermissionDenied(true);
-        setPermissionMessage(
-          'Bạn cần cấp quyền thông tin cá nhân và số điện thoại Zalo để hệ thống nhận diện tài khoản phụ huynh.'
-        );
-        setLoading(false);
-        return;
-      }
-    } catch {
-      setPermissionDenied(true);
-      setPermissionMessage(
-        'Bạn đã từ chối cấp quyền hoặc chưa thể xác thực quyền trên Zalo. Vui lòng bật lại quyền số điện thoại để hệ thống nhận diện tài khoản phụ huynh.'
-      );
-      setLoading(false);
-      return;
-    }
-
     try {
       const tokenRes: unknown = await getAccessToken({});
-      if (typeof tokenRes === 'string') {
-        resolvedAccessToken = tokenRes.trim();
-      } else if (
-        tokenRes &&
-        typeof tokenRes === 'object' &&
-        'accessToken' in tokenRes &&
-        typeof (tokenRes as { accessToken?: unknown }).accessToken === 'string'
-      ) {
-        resolvedAccessToken = (
-          (tokenRes as { accessToken: string }).accessToken || ''
-        ).trim();
+      resolvedAccessToken = extractAccessToken(tokenRes);
+    } catch (err: unknown) {
+      if (isZaloPermissionRejected(err)) {
+        setLoading(false);
+        onBackToGuest();
+        return;
       }
-    } catch (err: any) {
-      const code = err?.code;
-      if (code === -201 || code === -202 || code === -1401) {
-        userRejectedPermission = true;
-      }
-    }
-
-    if (!userRejectedPermission) {
-      try {
-        const phoneRes = await getPhoneNumber({});
-        if (phoneRes && typeof phoneRes === 'object') {
-          if (typeof phoneRes.token === 'string' && phoneRes.token.trim()) {
-            resolvedPhoneCode = phoneRes.token.trim();
-          } else if (
-            typeof phoneRes.number === 'string' &&
-            phoneRes.number.trim()
-          ) {
-            resolvedPhoneCode = phoneRes.number.trim();
-          }
-        }
-      } catch (err: any) {
-        const code = err?.code;
-        const msg = String(err?.message || '').toLowerCase();
-        if (
-          code === -201 ||
-          code === -202 ||
-          code === -1401 ||
-          msg.includes('deny') ||
-          msg.includes('denied') ||
-          msg.includes('reject') ||
-          msg.includes('permission') ||
-          msg.includes('từ chối')
-        ) {
-          userRejectedPermission = true;
-        }
-      }
-    }
-
-    if (userRejectedPermission) {
-      setPermissionDenied(true);
-      setPermissionMessage(
-        'Bạn đã từ chối cấp quyền truy cập số điện thoại Zalo. Vui lòng bật lại quyền số điện thoại để hệ thống nhận diện tài khoản phụ huynh.'
-      );
       setLoading(false);
+      setServerError(
+        'Không thể lấy mã xác thực từ Zalo. Vui lòng mở ứng dụng trong Zalo và thử lại.'
+      );
+      return;
+    }
+
+    if (!resolvedAccessToken) {
+      setLoading(false);
+      setServerError(
+        'Không lấy được mã xác thực từ Zalo (hoặc bạn đang mở trên trình duyệt ngoài ứng dụng Zalo).'
+      );
       return;
     }
 
     try {
-      const payloadAccessToken =
-        resolvedAccessToken || 'browser-check-empty-access-token';
-      const payloadPhoneCode =
-        resolvedPhoneCode || 'browser-check-empty-phone-code';
-
-      const response = await axiosClient.post<LoginResponse>(
-        '/Auth/zalo-login',
-        {
-          accessToken: payloadAccessToken,
-          phoneCode: payloadPhoneCode,
-        }
-      );
-
-      const { accessToken, expiresAt, user } = response.data;
-      if (!isMiniAppAllowedRole(user?.role)) {
-        await clearAuthSession();
-        setServerError(MINIAPP_ROLE_FORBIDDEN_MESSAGE);
+      const res = await zaloLogin({ accessToken: resolvedAccessToken });
+      if (res.needsLink) {
+        setPendingAccessToken(resolvedAccessToken);
+        setServerError('');
+        setStep('link');
         return;
       }
 
-      const verifiedUser = await completeLogin({
-        accessToken,
-        expiresAt,
-        user,
+      if (!res.accessToken || !res.user) {
+        setServerError('Phản hồi đăng nhập từ máy chủ chưa hợp lệ.');
+        return;
+      }
+
+      await finalizeAuthenticatedSession({
+        accessToken: res.accessToken,
+        expiresAt: res.expiresAt || '',
+        user: res.user,
       });
-      onLoginSuccess(verifiedUser);
     } catch (err: any) {
-      if (err?.message === MINIAPP_ROLE_FORBIDDEN_MESSAGE) {
-        setServerError(MINIAPP_ROLE_FORBIDDEN_MESSAGE);
-        return;
-      }
-      const resData = err?.response?.data;
-      const apiMsg = resData?.message;
-      const validationErrors =
-        resData?.errors && typeof resData.errors === 'object'
-          ? ([] as unknown[])
-              .concat(...Object.values(resData.errors))
-              .filter(Boolean)
-              .join(' ')
-          : '';
-
-      if (typeof apiMsg === 'string' && apiMsg.trim()) {
-        setServerError(apiMsg.trim());
-      } else if (validationErrors) {
-        setServerError(validationErrors);
-      } else if (typeof resData?.title === 'string' && resData.title.trim()) {
-        setServerError(resData.title.trim());
-      } else if (typeof resData === 'string' && resData.trim()) {
-        setServerError(resData.trim());
-      } else if (err?.response) {
-        setServerError(
-          `Yêu cầu đăng nhập Zalo không hợp lệ (Mã lỗi ${err.response.status}).`
-        );
-      } else {
-        setServerError(
-          'Không thể kết nối đến máy chủ Roxy Academy. Vui lòng kiểm tra kết nối mạng và thử lại.'
-        );
-      }
-
-      if (!resolvedAccessToken || !resolvedPhoneCode) {
-        setPermissionDenied(true);
-        setPermissionMessage(
-          'Thiết bị chưa cấp mã số điện thoại Zalo (hoặc bạn đang mở trên trình duyệt ngoài ứng dụng Zalo).'
-        );
-      }
+      setServerError(
+        extractApiErrorMessage(err, 'Yêu cầu đăng nhập không hợp lệ')
+      );
     } finally {
       setLoading(false);
     }
   };
 
-  const handleOpenZaloPermissionSetting = async () => {
+  const handleLinkAccount = async () => {
+    setLoading(true);
+    setServerError('');
+
     try {
-      await openPermissionSetting({});
+      const authData = await authorize({
+        scopes: ['scope.userPhonenumber'],
+      });
+      if (!authData || authData['scope.userPhonenumber'] !== true) {
+        setLoading(false);
+        onBackToGuest();
+        return;
+      }
     } catch {
-      // Ignore if running in browser outside Zalo mobile app
+      setLoading(false);
+      onBackToGuest();
+      return;
+    }
+
+    let resolvedAccessToken = pendingAccessToken;
+    try {
+      const tokenRes: unknown = await getAccessToken({});
+      const freshToken = extractAccessToken(tokenRes);
+      if (freshToken) {
+        resolvedAccessToken = freshToken;
+      }
+    } catch (err: unknown) {
+      if (isZaloPermissionRejected(err)) {
+        setLoading(false);
+        onBackToGuest();
+        return;
+      }
+    }
+
+    let resolvedPhoneToken = '';
+    try {
+      const phoneRes = await getPhoneNumber({});
+      if (phoneRes && typeof phoneRes === 'object') {
+        if (typeof phoneRes.token === 'string' && phoneRes.token.trim()) {
+          resolvedPhoneToken = phoneRes.token.trim();
+        } else if (
+          typeof phoneRes.number === 'string' &&
+          phoneRes.number.trim()
+        ) {
+          resolvedPhoneToken = phoneRes.number.trim();
+        }
+      }
+    } catch (err: unknown) {
+      if (isZaloPermissionRejected(err)) {
+        setLoading(false);
+        onBackToGuest();
+        return;
+      }
+    }
+
+    if (!resolvedAccessToken || !resolvedPhoneToken) {
+      setLoading(false);
+      setServerError(
+        'Không lấy được mã xác nhận số điện thoại từ Zalo. Vui lòng thử lại trong ứng dụng Zalo.'
+      );
+      return;
+    }
+
+    try {
+      const res = await zaloLink({
+        accessToken: resolvedAccessToken,
+        phoneToken: resolvedPhoneToken,
+      });
+
+      await finalizeAuthenticatedSession({
+        accessToken: res.accessToken,
+        expiresAt: res.expiresAt,
+        user: res.user,
+      });
+    } catch (err: any) {
+      setServerError(
+        extractApiErrorMessage(err, 'Không thể liên kết tài khoản')
+      );
+    } finally {
+      setLoading(false);
     }
   };
+
+  const isLinkStep = step === 'link';
 
   return (
     <div
@@ -326,36 +329,57 @@ export default function LoginPage({
             className="mx-auto mb-3.5 h-16 w-auto"
           />
           <p className="text-[11px] font-semibold uppercase tracking-[0.14em] text-ink-muted">
-            XÁC THỰC TÀI KHOẢN ZALO
+            {isLinkStep
+              ? 'XÁC NHẬN ĐỊNH DANH TÀI KHOẢN'
+              : 'TÀI KHOẢN PHỤ HUYNH & GIÁO VIÊN'}
           </p>
           <h1 className="mt-1 text-xl font-bold tracking-[-0.02em] text-ink">
-            Đăng nhập Roxy Academy
+            {isLinkStep ? 'Liên kết tài khoản' : 'Đăng nhập Roxy Academy'}
           </h1>
         </div>
 
         {/* Lý do chuyển tới đăng nhập (nếu bấm từ tính năng riêng tư / đăng ký khóa học) */}
-        {loginReason && (
+        {!isLinkStep && loginReason && (
           <div className="mt-4 rounded-card border border-teal/20 bg-mint-canvas/70 px-3.5 py-2.5 text-xs text-teal font-medium">
             {loginReason}
           </div>
         )}
 
-        {/* Màn giải thích trước khi xin quyền Zalo */}
-        <div className="mt-4 rounded-card border border-line bg-surface-subtle p-4 text-xs leading-relaxed text-ink-secondary space-y-2">
-          <div className="flex items-start gap-2.5">
-            <ShieldCheckOutlineIcon className="h-5 w-5 shrink-0 text-teal mt-0.5" />
-            <div>
-              <p className="font-bold text-ink">
-                Vì sao cần cấp quyền thông tin Zalo?
-              </p>
-              <p className="mt-1">
-                Mini App cần <strong>số điện thoại (và tên/ảnh) Zalo</strong> để
-                đối chiếu tài khoản phụ huynh/giáo viên do trung tâm tạo sẵn, từ
-                đó xem lịch học, điểm danh, bài tập, sao, học phí của bé.
-              </p>
+        {/* Giải thích theo từng bước */}
+        {isLinkStep ? (
+          <div className="mt-4 rounded-card border border-line bg-surface-subtle p-4 text-xs leading-relaxed text-ink-secondary space-y-2">
+            <div className="flex items-start gap-2.5">
+              <ShieldCheckOutlineIcon className="h-5 w-5 shrink-0 text-teal mt-0.5" />
+              <div>
+                <p className="font-bold text-ink">
+                  Vì sao cần xác nhận số điện thoại?
+                </p>
+                <p className="mt-1">
+                  Tài khoản của bạn chưa được gắn định danh tại Roxy Academy.
+                  Vui lòng xác nhận <strong>số điện thoại</strong> để đối chiếu
+                  với tài khoản Phụ huynh / Giáo viên đã được trung tâm tạo sẵn
+                  và gắn định danh cho các lần đăng nhập sau.
+                </p>
+              </div>
             </div>
           </div>
-        </div>
+        ) : (
+          <div className="mt-4 rounded-card border border-line bg-surface-subtle p-4 text-xs leading-relaxed text-ink-secondary space-y-2">
+            <div className="flex items-start gap-2.5">
+              <ShieldCheckOutlineIcon className="h-5 w-5 shrink-0 text-teal mt-0.5" />
+              <div>
+                <p className="font-bold text-ink">
+                  Truy cập thông tin học tập tại Roxy Academy
+                </p>
+                <p className="mt-1">
+                  Đăng nhập để xem lịch học, điểm danh, bài tập, sao thưởng và
+                  học phí. Nếu đây là lần đầu sử dụng, ứng dụng sẽ mời bạn liên
+                  kết số điện thoại với hồ sơ trung tâm ở bước tiếp theo.
+                </p>
+              </div>
+            </div>
+          </div>
+        )}
 
         {/* Khung thông báo lỗi trả về từ Server */}
         {serverError && (
@@ -367,7 +391,9 @@ export default function LoginPage({
               <AlertTriangleOutlineIcon className="h-4 w-4 shrink-0 mt-0.5 text-rose-600" />
               <div className="min-w-0 flex-1">
                 <p className="font-semibold text-rose-900">
-                  Đăng nhập chưa thành công
+                  {isLinkStep
+                    ? 'Liên kết tài khoản chưa thành công'
+                    : 'Đăng nhập chưa thành công'}
                 </p>
                 <p className="mt-0.5 leading-relaxed">{serverError}</p>
               </div>
@@ -375,84 +401,81 @@ export default function LoginPage({
           </div>
         )}
 
-        {/* Thông báo ngắn gọn khi người dùng từ chối consent — cho quay lại trang khách ngay */}
-        {permissionDenied && (
-          <div
-            role="region"
-            aria-label="Thông báo từ chối cấp quyền Zalo"
-            className="mt-4 rounded-card border border-amber-300 bg-gold-soft/80 p-4 text-xs text-ink space-y-3"
-          >
-            <div className="flex items-start gap-2.5">
-              <AlertTriangleOutlineIcon className="h-5 w-5 shrink-0 text-amber-700 mt-0.5" />
-              <div>
-                <p className="font-bold text-teal">
-                  Chưa cấp quyền đăng nhập Zalo
-                </p>
-                <p className="mt-1 text-ink-secondary leading-relaxed">
-                  {permissionMessage ||
-                    'Bạn đã từ chối cấp quyền. Bạn vẫn có thể quay lại trang khách để xem thông tin khóa học và bản tin bình thường.'}
-                </p>
-              </div>
-            </div>
-
-            <div className="flex flex-col sm:flex-row gap-2 pt-1">
-              <SecondaryButton
-                onClick={onBackToGuest}
-                disabled={loading}
-                className="flex-1 min-h-[40px] py-2 text-xs font-semibold"
-              >
-                <ChevronLeftOutlineIcon className="h-4 w-4" />
-                <span>Quay lại trang khách</span>
-              </SecondaryButton>
-              <SecondaryButton
-                onClick={handleOpenZaloPermissionSetting}
-                disabled={loading}
-                className="flex-1 min-h-[40px] py-2 text-xs"
-              >
-                <SettingsOutlineIcon className="h-4 w-4" />
-                <span>Cài đặt quyền Zalo</span>
-              </SecondaryButton>
-            </div>
-          </div>
-        )}
-
-        {/* 2 nút hành động chính: Tiếp tục đăng nhập bằng Zalo / Để sau */}
+        {/* Các nút hành động chính */}
         <div className="mt-5 space-y-2.5">
-          <PrimaryButton
-            onClick={handleZaloLogin}
-            disabled={loading || devLoading}
-            className="w-full py-3 text-sm"
-          >
-            {loading ? (
-              <>
-                <svg
-                  className="h-4 w-4 animate-spin text-teal"
-                  fill="none"
-                  viewBox="0 0 24 24"
-                >
-                  <circle
-                    className="opacity-25"
-                    cx="12"
-                    cy="12"
-                    r="10"
-                    stroke="currentColor"
-                    strokeWidth="4"
-                  />
-                  <path
-                    className="opacity-75"
-                    fill="currentColor"
-                    d="M4 12a8 8 0 018-8v8H4z"
-                  />
-                </svg>
-                <span>Đang xác thực với Zalo...</span>
-              </>
-            ) : (
-              <>
-                <PhoneOutlineIcon className="h-4 w-4 text-teal" />
-                <span>Tiếp tục đăng nhập bằng Zalo</span>
-              </>
-            )}
-          </PrimaryButton>
+          {isLinkStep ? (
+            <PrimaryButton
+              onClick={handleLinkAccount}
+              disabled={loading || devLoading}
+              className="w-full py-3 text-sm"
+            >
+              {loading ? (
+                <>
+                  <svg
+                    className="h-4 w-4 animate-spin text-teal"
+                    fill="none"
+                    viewBox="0 0 24 24"
+                  >
+                    <circle
+                      className="opacity-25"
+                      cx="12"
+                      cy="12"
+                      r="10"
+                      stroke="currentColor"
+                      strokeWidth="4"
+                    />
+                    <path
+                      className="opacity-75"
+                      fill="currentColor"
+                      d="M4 12a8 8 0 018-8v8H4z"
+                    />
+                  </svg>
+                  <span>Đang liên kết tài khoản...</span>
+                </>
+              ) : (
+                <>
+                  <PhoneOutlineIcon className="h-4 w-4 text-teal" />
+                  <span>Liên kết tài khoản</span>
+                </>
+              )}
+            </PrimaryButton>
+          ) : (
+            <PrimaryButton
+              onClick={handleLogin}
+              disabled={loading || devLoading}
+              className="w-full py-3 text-sm"
+            >
+              {loading ? (
+                <>
+                  <svg
+                    className="h-4 w-4 animate-spin text-teal"
+                    fill="none"
+                    viewBox="0 0 24 24"
+                  >
+                    <circle
+                      className="opacity-25"
+                      cx="12"
+                      cy="12"
+                      r="10"
+                      stroke="currentColor"
+                      strokeWidth="4"
+                    />
+                    <path
+                      className="opacity-75"
+                      fill="currentColor"
+                      d="M4 12a8 8 0 018-8v8H4z"
+                    />
+                  </svg>
+                  <span>Đang đăng nhập...</span>
+                </>
+              ) : (
+                <>
+                  <UserOutlineIcon className="h-4 w-4 text-teal" />
+                  <span>Đăng nhập</span>
+                </>
+              )}
+            </PrimaryButton>
+          )}
 
           <SecondaryButton
             onClick={onBackToGuest}
@@ -463,7 +486,7 @@ export default function LoginPage({
           </SecondaryButton>
         </div>
 
-        {import.meta.env.DEV && canShowDevLogin && (
+        {!isLinkStep && import.meta.env.DEV && canShowDevLogin && (
           <form
             onSubmit={handleDevLogin}
             className="mt-6 rounded-card border border-dashed border-line-strong bg-surface-subtle p-4 space-y-3"

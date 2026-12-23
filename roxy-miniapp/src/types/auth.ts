@@ -27,6 +27,29 @@ export interface LoginResponse {
   user: UserInfo;
 }
 
+export interface ZaloLoginRequest {
+  accessToken: string;
+}
+
+export interface ZaloLoginResponse {
+  needsLink: boolean;
+  accessToken: string | null;
+  expiresAt: string | null;
+  user: UserInfo | null;
+}
+
+export interface ZaloLinkRequest {
+  accessToken: string;
+  phoneToken: string;
+}
+
+export interface ZaloLinkResponse {
+  needsLink: false;
+  accessToken: string;
+  expiresAt: string;
+  user: UserInfo;
+}
+
 export interface StudentActiveClassDto {
   classId: number;
   className: string;

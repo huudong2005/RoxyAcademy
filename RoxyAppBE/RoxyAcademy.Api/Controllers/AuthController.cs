@@ -58,113 +58,23 @@ public class AuthController(
 
     [HttpPost("zalo-login")]
     [AllowAnonymous]
-    public async Task<ActionResult<LoginResponse>> ZaloLogin([FromBody] ZaloLoginRequest? req)
+    public async Task<ActionResult<ZaloAuthResponse>> ZaloLogin([FromBody] ZaloLoginRequest? req)
     {
-        if (req is null || string.IsNullOrWhiteSpace(req.AccessToken) || string.IsNullOrWhiteSpace(req.PhoneCode))
+        if (req is null || string.IsNullOrWhiteSpace(req.AccessToken))
         {
-            return BadRequest(new { message = "Vui lòng cung cấp đầy đủ accessToken và phoneCode từ Zalo." });
+            return BadRequest(new { message = "Vui lòng cung cấp accessToken từ Zalo." });
         }
 
-        var appId = configuration["Zalo:AppId"]?.Trim();
-        var appSecret = configuration["Zalo:AppSecret"]?.Trim();
-        if (string.IsNullOrWhiteSpace(appSecret))
-        {
-            logger.LogError("Chưa cấu hình Zalo:AppSecret trên máy chủ (AppId: {AppId}).", string.IsNullOrWhiteSpace(appId) ? "<empty>" : appId);
-            return StatusCode(StatusCodes.Status500InternalServerError, new { message = "Máy chủ chưa cấu hình Zalo" });
-        }
+        if (!TryGetZaloAppSecret(out var appSecret, out var configError))
+            return configError!;
 
         var accessToken = req.AccessToken.Trim();
-        var phoneCode = req.PhoneCode.Trim();
-        string? rawPhone = null;
-        string? zaloUserId = null;
+        string? zaloUserId;
 
         try
         {
-            var client = httpClientFactory.CreateClient();
-            client.Timeout = TimeSpan.FromSeconds(15);
-
-            // 1. Đổi phoneCode lấy số điện thoại qua Zalo Open API: GET https://graph.zalo.me/v2.0/me/info
-            using var infoRequest = new HttpRequestMessage(HttpMethod.Get, "https://graph.zalo.me/v2.0/me/info");
-            infoRequest.Headers.TryAddWithoutValidation("access_token", accessToken);
-            infoRequest.Headers.TryAddWithoutValidation("code", phoneCode);
-            infoRequest.Headers.TryAddWithoutValidation("secret_key", appSecret);
-
-            using var infoResponse = await client.SendAsync(infoRequest);
-            if (!infoResponse.IsSuccessStatusCode)
-            {
-                logger.LogWarning("Zalo /v2.0/me/info trả về HTTP {StatusCode}.", (int)infoResponse.StatusCode);
-                return BadRequest(new { message = "Mã xác thực Zalo không hợp lệ hoặc đã hết hạn, vui lòng thử lại." });
-            }
-
-            var infoJson = await infoResponse.Content.ReadAsStringAsync();
-            using (var doc = JsonDocument.Parse(infoJson))
-            {
-                var root = doc.RootElement;
-                if (HasZaloApiError(root, out var errCode))
-                {
-                    logger.LogWarning("Zalo /v2.0/me/info trả về mã lỗi Zalo: {ErrorCode}.", errCode);
-                    return BadRequest(new { message = "Mã xác thực Zalo không hợp lệ hoặc đã hết hạn, vui lòng thử lại." });
-                }
-
-                if (root.TryGetProperty("data", out var dataElem) && dataElem.ValueKind == JsonValueKind.Object)
-                {
-                    if (dataElem.TryGetProperty("number", out var numElem) && numElem.ValueKind == JsonValueKind.String)
-                        rawPhone = numElem.GetString();
-
-                    if (dataElem.TryGetProperty("id", out var dataIdElem) && dataIdElem.ValueKind is JsonValueKind.String or JsonValueKind.Number)
-                        zaloUserId = dataIdElem.ValueKind == JsonValueKind.String ? dataIdElem.GetString() : dataIdElem.GetRawText();
-                }
-
-                if (string.IsNullOrWhiteSpace(rawPhone) && root.TryGetProperty("number", out var rootNumElem) && rootNumElem.ValueKind == JsonValueKind.String)
-                {
-                    rawPhone = rootNumElem.GetString();
-                }
-
-                if (string.IsNullOrWhiteSpace(zaloUserId) && root.TryGetProperty("id", out var rootIdElem) && rootIdElem.ValueKind is JsonValueKind.String or JsonValueKind.Number)
-                {
-                    zaloUserId = rootIdElem.ValueKind == JsonValueKind.String ? rootIdElem.GetString() : rootIdElem.GetRawText();
-                }
-            }
-
-            if (string.IsNullOrWhiteSpace(rawPhone))
-            {
-                logger.LogWarning("Zalo /v2.0/me/info không trả về số điện thoại.");
-                return BadRequest(new { message = "Mã xác thực Zalo không hợp lệ hoặc đã hết hạn, vui lòng thử lại." });
-            }
-
-            // 2. Nếu /v2.0/me/info chưa trả về Zalo User ID, gọi tiếp GET https://graph.zalo.me/v2.0/me?fields=id,name
-            if (string.IsNullOrWhiteSpace(zaloUserId))
-            {
-                using var meRequest = new HttpRequestMessage(HttpMethod.Get, "https://graph.zalo.me/v2.0/me?fields=id,name");
-                meRequest.Headers.TryAddWithoutValidation("access_token", accessToken);
-                meRequest.Headers.TryAddWithoutValidation("appsecret_proof", ComputeHmacSha256Hex(accessToken, appSecret));
-
-                using var meResponse = await client.SendAsync(meRequest);
-                if (!meResponse.IsSuccessStatusCode)
-                {
-                    logger.LogWarning("Zalo /v2.0/me trả về HTTP {StatusCode}.", (int)meResponse.StatusCode);
-                    return BadRequest(new { message = "Mã xác thực Zalo không hợp lệ hoặc đã hết hạn, vui lòng thử lại." });
-                }
-
-                var meJson = await meResponse.Content.ReadAsStringAsync();
-                using var meDoc = JsonDocument.Parse(meJson);
-                var meRoot = meDoc.RootElement;
-                if (HasZaloApiError(meRoot, out var meErrCode))
-                {
-                    logger.LogWarning("Zalo /v2.0/me trả về mã lỗi Zalo: {ErrorCode}.", meErrCode);
-                    return BadRequest(new { message = "Mã xác thực Zalo không hợp lệ hoặc đã hết hạn, vui lòng thử lại." });
-                }
-
-                if (meRoot.TryGetProperty("id", out var meIdElem) && meIdElem.ValueKind is JsonValueKind.String or JsonValueKind.Number)
-                {
-                    zaloUserId = meIdElem.ValueKind == JsonValueKind.String ? meIdElem.GetString() : meIdElem.GetRawText();
-                }
-                else if (meRoot.TryGetProperty("data", out var meDataElem) && meDataElem.ValueKind == JsonValueKind.Object &&
-                         meDataElem.TryGetProperty("id", out var meDataIdElem) && meDataIdElem.ValueKind is JsonValueKind.String or JsonValueKind.Number)
-                {
-                    zaloUserId = meDataIdElem.ValueKind == JsonValueKind.String ? meDataIdElem.GetString() : meDataIdElem.GetRawText();
-                }
-            }
+            var client = CreateZaloHttpClient();
+            zaloUserId = await FetchZaloUserIdAsync(client, accessToken, appSecret);
         }
         catch (Exception ex) when (ex is HttpRequestException or TaskCanceledException or JsonException)
         {
@@ -172,10 +82,76 @@ public class AuthController(
             return BadRequest(new { message = "Mã xác thực Zalo không hợp lệ hoặc đã hết hạn, vui lòng thử lại." });
         }
 
-        zaloUserId = zaloUserId?.Trim();
         if (string.IsNullOrWhiteSpace(zaloUserId))
         {
             logger.LogWarning("Không lấy được Zalo User ID từ Zalo Open API.");
+            return BadRequest(new { message = "Mã xác thực Zalo không hợp lệ hoặc đã hết hạn, vui lòng thử lại." });
+        }
+
+        var user = await db.Users.Include(u => u.Branch).FirstOrDefaultAsync(u => u.ZaloId == zaloUserId);
+        if (user is null)
+        {
+            return Ok(new ZaloAuthResponse(true, null, null, null));
+        }
+
+        if (ValidateZaloUserForMiniApp(user) is { } authError)
+            return authError;
+
+        user.LastLoginAt = DateTime.UtcNow;
+        await db.SaveChangesAsync();
+
+        var (token, expiresAt) = tokens.CreateAccessToken(user);
+        return Ok(new ZaloAuthResponse(false, token, expiresAt, ToInfo(user)));
+    }
+
+    [HttpPost("zalo-link")]
+    [AllowAnonymous]
+    public async Task<ActionResult<ZaloAuthResponse>> ZaloLink([FromBody] ZaloLinkRequest? req)
+    {
+        if (req is null || string.IsNullOrWhiteSpace(req.AccessToken) || string.IsNullOrWhiteSpace(req.PhoneToken))
+        {
+            return BadRequest(new { message = "Vui lòng cung cấp đầy đủ accessToken và phoneToken từ Zalo." });
+        }
+
+        if (!TryGetZaloAppSecret(out var appSecret, out var configError))
+            return configError!;
+
+        var accessToken = req.AccessToken.Trim();
+        var phoneToken = req.PhoneToken.Trim();
+        string? rawPhone;
+        string? zaloUserIdFromInfo;
+        string? zaloUserId;
+
+        try
+        {
+            var client = CreateZaloHttpClient();
+
+            // 1. Giải mã phoneToken lấy số điện thoại qua Zalo Open API: GET https://graph.zalo.me/v2.0/me/info
+            (rawPhone, zaloUserIdFromInfo) = await FetchZaloPhoneAndOptionalIdAsync(client, accessToken, phoneToken, appSecret);
+            if (string.IsNullOrWhiteSpace(rawPhone))
+            {
+                logger.LogWarning("Zalo /v2.0/me/info không trả về số điện thoại.");
+                return BadRequest(new { message = "Mã xác thực Zalo không hợp lệ hoặc đã hết hạn, vui lòng thử lại." });
+            }
+
+            // 2. Luôn xác thực zaloUserId qua /v2.0/me + appsecret_proof để đảm bảo an toàn
+            zaloUserId = await FetchZaloUserIdAsync(client, accessToken, appSecret);
+        }
+        catch (Exception ex) when (ex is HttpRequestException or TaskCanceledException or JsonException)
+        {
+            logger.LogWarning("Lỗi khi gọi Zalo Open API ({ExceptionType}): {ErrorMessage}", ex.GetType().Name, ex.Message);
+            return BadRequest(new { message = "Mã xác thực Zalo không hợp lệ hoặc đã hết hạn, vui lòng thử lại." });
+        }
+
+        if (string.IsNullOrWhiteSpace(zaloUserId))
+        {
+            logger.LogWarning("Không lấy được Zalo User ID từ Zalo Open API.");
+            return BadRequest(new { message = "Mã xác thực Zalo không hợp lệ hoặc đã hết hạn, vui lòng thử lại." });
+        }
+
+        if (!string.IsNullOrWhiteSpace(zaloUserIdFromInfo) && zaloUserIdFromInfo.Trim() != zaloUserId)
+        {
+            logger.LogWarning("Zalo User ID từ /v2.0/me/info không khớp với /v2.0/me.");
             return BadRequest(new { message = "Mã xác thực Zalo không hợp lệ hoặc đã hết hạn, vui lòng thử lại." });
         }
 
@@ -193,29 +169,21 @@ public class AuthController(
             return NotFound(new { message = "Số điện thoại chưa được đăng ký tại trung tâm, vui lòng liên hệ trung tâm." });
         }
 
-        // 5. Kiểm tra trạng thái hoạt động
-        if (!user.IsActive)
-        {
-            return Unauthorized(new { message = "Sai số điện thoại hoặc mật khẩu." });
-        }
+        if (ValidateZaloUserForMiniApp(user) is { } authError)
+            return authError;
 
-        // 6. Chỉ cho phép role Parent và Teacher đăng nhập qua Zalo Mini App
-        if (user.Role is not ("Parent" or "Teacher"))
-        {
-            return StatusCode(StatusCodes.Status403Forbidden, new { message = "Zalo Mini App chỉ dành cho Phụ huynh và Giáo viên." });
-        }
-
-        // 7. Kiểm tra và liên kết ZaloId
-        if (!string.IsNullOrWhiteSpace(user.ZaloId) && user.ZaloId != zaloUserId)
-        {
-            return BadRequest(new { message = "Tài khoản Zalo này đã liên kết với một số điện thoại khác." });
-        }
-
+        // 5. Kiểm tra ràng buộc 1-1
         if (await db.Users.AnyAsync(u => u.ZaloId == zaloUserId && u.Id != user.Id))
         {
-            return BadRequest(new { message = "Tài khoản Zalo này đã liên kết với một số điện thoại khác." });
+            return Conflict(new { message = "Tài khoản Zalo này đã liên kết với một số điện thoại khác." });
         }
 
+        if (!string.IsNullOrWhiteSpace(user.ZaloId) && user.ZaloId != zaloUserId)
+        {
+            return Conflict(new { message = "Số điện thoại này đã được liên kết với một tài khoản Zalo khác." });
+        }
+
+        // 6. Gắn ZaloId và lưu DB
         if (string.IsNullOrWhiteSpace(user.ZaloId))
         {
             user.ZaloId = zaloUserId;
@@ -223,10 +191,19 @@ public class AuthController(
         }
 
         user.LastLoginAt = DateTime.UtcNow;
-        await db.SaveChangesAsync();
+
+        try
+        {
+            await db.SaveChangesAsync();
+        }
+        catch (DbUpdateException ex) when (ex.InnerException?.Message.Contains("UX_Users_ZaloId", StringComparison.OrdinalIgnoreCase) == true)
+        {
+            logger.LogWarning("Xung đột ràng buộc UX_Users_ZaloId khi liên kết tài khoản Zalo cho UserId {UserId}.", user.Id);
+            return Conflict(new { message = "Tài khoản Zalo này đã liên kết với một số điện thoại khác." });
+        }
 
         var (token, expiresAt) = tokens.CreateAccessToken(user);
-        return new LoginResponse(token, expiresAt, ToInfo(user));
+        return Ok(new ZaloAuthResponse(false, token, expiresAt, ToInfo(user)));
     }
 
     [HttpGet("me")]
@@ -289,6 +266,120 @@ public class AuthController(
         await db.SaveChangesAsync();
 
         return Ok(new { message = "Đổi mật khẩu thành công." });
+    }
+
+    private bool TryGetZaloAppSecret(out string appSecret, out ActionResult? errorResult)
+    {
+        var appId = configuration["Zalo:AppId"]?.Trim();
+        appSecret = configuration["Zalo:AppSecret"]?.Trim() ?? "";
+        if (string.IsNullOrWhiteSpace(appSecret))
+        {
+            logger.LogError("Chưa cấu hình Zalo:AppSecret trên máy chủ (AppId: {AppId}).", string.IsNullOrWhiteSpace(appId) ? "<empty>" : appId);
+            errorResult = StatusCode(StatusCodes.Status500InternalServerError, new { message = "Máy chủ chưa cấu hình Zalo" });
+            return false;
+        }
+
+        errorResult = null;
+        return true;
+    }
+
+    private HttpClient CreateZaloHttpClient()
+    {
+        var client = httpClientFactory.CreateClient();
+        client.Timeout = TimeSpan.FromSeconds(15);
+        return client;
+    }
+
+    private ActionResult? ValidateZaloUserForMiniApp(AppUser user)
+    {
+        if (!user.IsActive)
+            return Unauthorized(new { message = "Tài khoản đang bị khóa." });
+
+        if (user.Role is not ("Parent" or "Teacher"))
+            return StatusCode(StatusCodes.Status403Forbidden, new { message = "Zalo Mini App chỉ dành cho Phụ huynh và Giáo viên." });
+
+        return null;
+    }
+
+    private async Task<string?> FetchZaloUserIdAsync(HttpClient client, string accessToken, string appSecret)
+    {
+        using var meRequest = new HttpRequestMessage(HttpMethod.Get, "https://graph.zalo.me/v2.0/me?fields=id,name");
+        meRequest.Headers.TryAddWithoutValidation("access_token", accessToken);
+        meRequest.Headers.TryAddWithoutValidation("appsecret_proof", ComputeHmacSha256Hex(accessToken, appSecret));
+
+        using var meResponse = await client.SendAsync(meRequest);
+        if (!meResponse.IsSuccessStatusCode)
+        {
+            logger.LogWarning("Zalo /v2.0/me trả về HTTP {StatusCode}.", (int)meResponse.StatusCode);
+            return null;
+        }
+
+        var meJson = await meResponse.Content.ReadAsStringAsync();
+        using var meDoc = JsonDocument.Parse(meJson);
+        var meRoot = meDoc.RootElement;
+        if (HasZaloApiError(meRoot, out var meErrCode))
+        {
+            logger.LogWarning("Zalo /v2.0/me trả về mã lỗi Zalo: {ErrorCode}.", meErrCode);
+            return null;
+        }
+
+        return ExtractZaloId(meRoot)?.Trim();
+    }
+
+    private async Task<(string? RawPhone, string? ZaloUserId)> FetchZaloPhoneAndOptionalIdAsync(
+        HttpClient client,
+        string accessToken,
+        string phoneToken,
+        string appSecret)
+    {
+        using var infoRequest = new HttpRequestMessage(HttpMethod.Get, "https://graph.zalo.me/v2.0/me/info");
+        infoRequest.Headers.TryAddWithoutValidation("access_token", accessToken);
+        infoRequest.Headers.TryAddWithoutValidation("code", phoneToken);
+        infoRequest.Headers.TryAddWithoutValidation("secret_key", appSecret);
+
+        using var infoResponse = await client.SendAsync(infoRequest);
+        if (!infoResponse.IsSuccessStatusCode)
+        {
+            logger.LogWarning("Zalo /v2.0/me/info trả về HTTP {StatusCode}.", (int)infoResponse.StatusCode);
+            return (null, null);
+        }
+
+        var infoJson = await infoResponse.Content.ReadAsStringAsync();
+        using var doc = JsonDocument.Parse(infoJson);
+        var root = doc.RootElement;
+        if (HasZaloApiError(root, out var errCode))
+        {
+            logger.LogWarning("Zalo /v2.0/me/info trả về mã lỗi Zalo: {ErrorCode}.", errCode);
+            return (null, null);
+        }
+
+        string? rawPhone = null;
+        if (root.TryGetProperty("data", out var dataElem) && dataElem.ValueKind == JsonValueKind.Object &&
+            dataElem.TryGetProperty("number", out var numElem) && numElem.ValueKind == JsonValueKind.String)
+        {
+            rawPhone = numElem.GetString();
+        }
+        else if (root.TryGetProperty("number", out var rootNumElem) && rootNumElem.ValueKind == JsonValueKind.String)
+        {
+            rawPhone = rootNumElem.GetString();
+        }
+
+        var zaloUserId = ExtractZaloId(root)?.Trim();
+        return (rawPhone, zaloUserId);
+    }
+
+    private static string? ExtractZaloId(JsonElement root)
+    {
+        if (root.TryGetProperty("id", out var idElem) && idElem.ValueKind is JsonValueKind.String or JsonValueKind.Number)
+            return idElem.ValueKind == JsonValueKind.String ? idElem.GetString() : idElem.GetRawText();
+
+        if (root.TryGetProperty("data", out var dataElem) && dataElem.ValueKind == JsonValueKind.Object &&
+            dataElem.TryGetProperty("id", out var dataIdElem) && dataIdElem.ValueKind is JsonValueKind.String or JsonValueKind.Number)
+        {
+            return dataIdElem.ValueKind == JsonValueKind.String ? dataIdElem.GetString() : dataIdElem.GetRawText();
+        }
+
+        return null;
     }
 
     private static UserInfo ToInfo(AppUser u) =>

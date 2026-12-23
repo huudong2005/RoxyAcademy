@@ -15,9 +15,15 @@ public class ZaloLoginRequest
 {
     [Required(ErrorMessage = "AccessToken là bắt buộc.")]
     public string AccessToken { get; set; } = "";
+}
 
-    [Required(ErrorMessage = "PhoneCode là bắt buộc.")]
-    public string PhoneCode { get; set; } = "";
+public class ZaloLinkRequest
+{
+    [Required(ErrorMessage = "AccessToken là bắt buộc.")]
+    public string AccessToken { get; set; } = "";
+
+    [Required(ErrorMessage = "PhoneToken là bắt buộc.")]
+    public string PhoneToken { get; set; } = "";
 }
 
 public record UserInfo(
@@ -34,8 +40,12 @@ public record UserInfo(
 
 public record LoginResponse(string AccessToken, DateTime ExpiresAt, UserInfo User);
 
+public record ZaloAuthResponse(bool NeedsLink, string? AccessToken, DateTime? ExpiresAt, UserInfo? User);
+
 public class UpdateMeRequest
 {
+    public string? FullName { get; set; }
+
     [Required(ErrorMessage = "Số điện thoại là bắt buộc"),
      RegularExpression(@"^0\d{9}$", ErrorMessage = "Số điện thoại phải gồm 10 chữ số và bắt đầu bằng 0")]
     public string PhoneNumber { get; set; } = "";
