@@ -1,7 +1,6 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import {
-  changePassword,
   updateMe,
   uploadHomeworkFile,
 } from '@/api/academicApi';
@@ -10,9 +9,6 @@ import {
   CameraOutlineIcon,
   CheckOutlineIcon,
   ChevronRightOutlineIcon,
-  EyeOffOutlineIcon,
-  EyeOutlineIcon,
-  LockOutlineIcon,
   LogoutOutlineIcon,
   MailOutlineIcon,
   PhoneOutlineIcon,
@@ -90,17 +86,6 @@ export default function AccountPage() {
   const [contactError, setContactError] = useState<string | null>(null);
   const [contactSuccess, setContactSuccess] = useState<string | null>(null);
   const avatarInputRef = useRef<HTMLInputElement | null>(null);
-
-  // ==================== FORM ĐỔI MẬT KHẨU ====================
-  const [currentPassword, setCurrentPassword] = useState('');
-  const [newPassword, setNewPassword] = useState('');
-  const [confirmNewPassword, setConfirmNewPassword] = useState('');
-  const [showCurrentPw, setShowCurrentPw] = useState(false);
-  const [showNewPw, setShowNewPw] = useState(false);
-  const [showConfirmPw, setShowConfirmPw] = useState(false);
-  const [pwSaving, setPwSaving] = useState(false);
-  const [pwError, setPwError] = useState<string | null>(null);
-  const [pwSuccess, setPwSuccess] = useState<string | null>(null);
 
   // ==================== ĐĂNG XUẤT 2 BƯỚC ====================
   const [confirmLogoutOpen, setConfirmLogoutOpen] = useState(false);
@@ -214,44 +199,6 @@ export default function AccountPage() {
       );
     } finally {
       setContactSaving(false);
-    }
-  };
-
-  // ==================== HANDLERS: ĐỔI MẬT KHẨU ====================
-  const handleChangePassword = async (e: React.FormEvent) => {
-    e.preventDefault();
-    setPwError(null);
-    setPwSuccess(null);
-
-    if (!currentPassword) {
-      setPwError('Vui lòng nhập mật khẩu hiện tại.');
-      return;
-    }
-    if (newPassword.length < 8) {
-      setPwError('Mật khẩu mới phải có ít nhất 8 ký tự.');
-      return;
-    }
-    if (newPassword !== confirmNewPassword) {
-      setPwError('Nhập lại mật khẩu mới không khớp.');
-      return;
-    }
-
-    setPwSaving(true);
-    try {
-      const res = await changePassword({
-        currentPassword,
-        newPassword,
-      });
-      setPwSuccess(res?.message || 'Đổi mật khẩu thành công.');
-      setCurrentPassword('');
-      setNewPassword('');
-      setConfirmNewPassword('');
-    } catch (err: any) {
-      setPwError(
-        extractApiErrorMessage(err, 'Không thể đổi mật khẩu. Vui lòng thử lại.')
-      );
-    } finally {
-      setPwSaving(false);
     }
   };
 
@@ -604,144 +551,7 @@ export default function AccountPage() {
         </form>
       </Card>
 
-      {/* 4. Form đổi mật khẩu */}
-      <Card className="p-4">
-        <div className="mb-3 flex items-center gap-2">
-          <LockOutlineIcon className="h-4 w-4 text-teal" />
-          <h3 className="text-sm font-bold text-ink">Đổi mật khẩu</h3>
-        </div>
-
-        <form onSubmit={handleChangePassword} className="space-y-3">
-          {/* Mật khẩu hiện tại */}
-          <div>
-            <label
-              htmlFor="current-password"
-              className="mb-1 block text-xs font-semibold text-ink-secondary"
-            >
-              Mật khẩu hiện tại
-            </label>
-            <div className="relative">
-              <input
-                id="current-password"
-                type={showCurrentPw ? 'text' : 'password'}
-                value={currentPassword}
-                onChange={(e) => {
-                  setCurrentPassword(e.target.value);
-                  setPwError(null);
-                  setPwSuccess(null);
-                }}
-                placeholder="Nhập mật khẩu hiện tại"
-                disabled={pwSaving}
-                className="w-full rounded-xl border border-line bg-surface py-2.5 pl-3.5 pr-10 text-sm text-ink outline-none focus:border-teal focus:ring-2 focus:ring-teal/15 disabled:bg-surface-subtle"
-              />
-              <button
-                type="button"
-                onClick={() => setShowCurrentPw((v) => !v)}
-                aria-label={showCurrentPw ? 'Ẩn mật khẩu' : 'Hiện mật khẩu'}
-                className="absolute right-2.5 top-1/2 -translate-y-1/2 p-1 text-ink-muted hover:text-ink cursor-pointer"
-              >
-                {showCurrentPw ? (
-                  <EyeOffOutlineIcon className="h-4 w-4" />
-                ) : (
-                  <EyeOutlineIcon className="h-4 w-4" />
-                )}
-              </button>
-            </div>
-          </div>
-
-          {/* Mật khẩu mới */}
-          <div>
-            <label
-              htmlFor="new-password"
-              className="mb-1 block text-xs font-semibold text-ink-secondary"
-            >
-              Mật khẩu mới (tối thiểu 8 ký tự)
-            </label>
-            <div className="relative">
-              <input
-                id="new-password"
-                type={showNewPw ? 'text' : 'password'}
-                value={newPassword}
-                onChange={(e) => {
-                  setNewPassword(e.target.value);
-                  setPwError(null);
-                  setPwSuccess(null);
-                }}
-                placeholder="Ít nhất 8 ký tự"
-                disabled={pwSaving}
-                className="w-full rounded-xl border border-line bg-surface py-2.5 pl-3.5 pr-10 text-sm text-ink outline-none focus:border-teal focus:ring-2 focus:ring-teal/15 disabled:bg-surface-subtle"
-              />
-              <button
-                type="button"
-                onClick={() => setShowNewPw((v) => !v)}
-                aria-label={showNewPw ? 'Ẩn mật khẩu' : 'Hiện mật khẩu'}
-                className="absolute right-2.5 top-1/2 -translate-y-1/2 p-1 text-ink-muted hover:text-ink cursor-pointer"
-              >
-                {showNewPw ? (
-                  <EyeOffOutlineIcon className="h-4 w-4" />
-                ) : (
-                  <EyeOutlineIcon className="h-4 w-4" />
-                )}
-              </button>
-            </div>
-          </div>
-
-          {/* Nhập lại mật khẩu mới */}
-          <div>
-            <label
-              htmlFor="confirm-new-password"
-              className="mb-1 block text-xs font-semibold text-ink-secondary"
-            >
-              Nhập lại mật khẩu mới
-            </label>
-            <div className="relative">
-              <input
-                id="confirm-new-password"
-                type={showConfirmPw ? 'text' : 'password'}
-                value={confirmNewPassword}
-                onChange={(e) => {
-                  setConfirmNewPassword(e.target.value);
-                  setPwError(null);
-                  setPwSuccess(null);
-                }}
-                placeholder="Nhập lại mật khẩu mới"
-                disabled={pwSaving}
-                className="w-full rounded-xl border border-line bg-surface py-2.5 pl-3.5 pr-10 text-sm text-ink outline-none focus:border-teal focus:ring-2 focus:ring-teal/15 disabled:bg-surface-subtle"
-              />
-              <button
-                type="button"
-                onClick={() => setShowConfirmPw((v) => !v)}
-                aria-label={showConfirmPw ? 'Ẩn mật khẩu' : 'Hiện mật khẩu'}
-                className="absolute right-2.5 top-1/2 -translate-y-1/2 p-1 text-ink-muted hover:text-ink cursor-pointer"
-              >
-                {showConfirmPw ? (
-                  <EyeOffOutlineIcon className="h-4 w-4" />
-                ) : (
-                  <EyeOutlineIcon className="h-4 w-4" />
-                )}
-              </button>
-            </div>
-          </div>
-
-          {pwError && (
-            <p className="rounded-lg border border-rose-200 bg-rose-50 px-3 py-2 text-xs font-medium text-rose-700">
-              {pwError}
-            </p>
-          )}
-          {pwSuccess && (
-            <p className="flex items-center gap-1.5 rounded-lg border border-emerald-200 bg-emerald-50 px-3 py-2 text-xs font-medium text-emerald-700">
-              <CheckOutlineIcon className="h-4 w-4 shrink-0" />
-              {pwSuccess}
-            </p>
-          )}
-
-          <PrimaryButton type="submit" disabled={pwSaving} className="w-full">
-            {pwSaving ? 'Đang xử lý...' : 'Đổi mật khẩu'}
-          </PrimaryButton>
-        </form>
-      </Card>
-
-      {/* 5. Đăng xuất (2 bước inline, không dùng window.confirm) */}
+      {/* 4. Đăng xuất (2 bước inline, không dùng window.confirm) */}
       <Card className="p-4">
         {!confirmLogoutOpen ? (
           <SecondaryButton
