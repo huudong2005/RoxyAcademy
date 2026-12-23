@@ -16,17 +16,25 @@ public class PaymentsController(RoxyDbContext db) : ControllerBase
 {
     private string Role => User.GetRole();
     private int UserId => User.GetUserId();
-    private bool IsStaff => Role is "SuperAdmin" or "BranchManager";
+    private bool IsBranchManager => Role == "BranchManager";
 
     [HttpGet]
     public async Task<ActionResult<IEnumerable<PaymentDto>>> GetPayments(
         [FromQuery] int? tuitionId,
         [FromQuery] string? paymentMethod,
-        [FromQuery] string? status)
+        [FromQuery] string? status,
+        [FromQuery] int? month,
+        [FromQuery] int? year)
     {
         // Giáo viên không được xem thanh toán
         if (Role == "Teacher")
             return Forbid();
+
+        if (month.HasValue && month.Value is < 1 or > 12)
+            return BadRequest(new { message = "Tháng phải nằm trong khoảng từ 1 đến 12." });
+
+        if (year.HasValue && year.Value is < 2000 or > 2100)
+            return BadRequest(new { message = "Năm phải nằm trong khoảng từ 2000 đến 2100." });
 
         var q = db.Payments
             .Include(p => p.Tuition)
@@ -60,6 +68,29 @@ public class PaymentsController(RoxyDbContext db) : ControllerBase
 
         if (!string.IsNullOrWhiteSpace(status))
             q = q.Where(p => p.Status == status.Trim());
+
+        if (month.HasValue || year.HasValue)
+        {
+            var vnNow = DateTime.UtcNow.AddHours(7);
+            var targetYear = year ?? vnNow.Year;
+            DateTime startVn;
+            DateTime endVn;
+
+            if (month.HasValue)
+            {
+                startVn = new DateTime(targetYear, month.Value, 1, 0, 0, 0, DateTimeKind.Unspecified);
+                endVn = startVn.AddMonths(1);
+            }
+            else
+            {
+                startVn = new DateTime(targetYear, 1, 1, 0, 0, 0, DateTimeKind.Unspecified);
+                endVn = startVn.AddYears(1);
+            }
+
+            var startUtc = startVn.AddHours(-7);
+            var endUtc = endVn.AddHours(-7);
+            q = q.Where(p => (p.PaidAt ?? p.CreatedAt) >= startUtc && (p.PaidAt ?? p.CreatedAt) < endUtc);
+        }
 
         var list = await q.OrderByDescending(p => p.CreatedAt)
             .Select(p => new PaymentDto(
@@ -131,7 +162,7 @@ public class PaymentsController(RoxyDbContext db) : ControllerBase
     }
 
     [HttpPost]
-    [Authorize(Roles = "SuperAdmin,BranchManager,Parent,Student")]
+    [Authorize(Roles = "BranchManager,Parent,Student")]
     public async Task<ActionResult> CreatePayment(CreatePaymentRequest req)
     {
         // Học viên CHỈ được xem học phí, KHÔNG được gửi thanh toán
@@ -196,11 +227,11 @@ public class PaymentsController(RoxyDbContext db) : ControllerBase
         }
 
         // Logic trạng thái:
-        // Nhân viên thu trực tiếp (Staff) -> "Confirmed", tự động gán ConfirmedBy
-        // Phụ huynh/Học viên nộp qua App -> "PendingConfirm", chờ nhân viên kiểm tra xác nhận
-        var status = IsStaff ? "Confirmed" : "PendingConfirm";
-        var confirmedBy = IsStaff ? UserId : (int?)null;
-        var confirmedAt = IsStaff ? DateTime.UtcNow : (DateTime?)null;
+        // Quản lý cơ sở thu trực tiếp (BranchManager) -> "Confirmed", tự động gán ConfirmedBy
+        // Phụ huynh nộp qua App -> "PendingConfirm", chờ quản lý cơ sở kiểm tra xác nhận
+        var status = IsBranchManager ? "Confirmed" : "PendingConfirm";
+        var confirmedBy = IsBranchManager ? UserId : (int?)null;
+        var confirmedAt = IsBranchManager ? DateTime.UtcNow : (DateTime?)null;
 
         var payment = new Payment
         {
@@ -220,11 +251,11 @@ public class PaymentsController(RoxyDbContext db) : ControllerBase
         db.Payments.Add(payment);
         await db.SaveChangesAsync();
 
-        // Gửi thông báo đến phụ huynh (nếu có tài khoản) khi staff ghi nhận thanh toán,
-        // hoặc gửi thông báo đến admin/quản lý chi nhánh khi phụ huynh gửi yêu cầu chờ xác nhận
+        // Gửi thông báo đến phụ huynh (nếu có tài khoản) khi quản lý cơ sở ghi nhận thanh toán,
+        // hoặc gửi thông báo đến quản lý cơ sở đang hoạt động khi phụ huynh gửi yêu cầu chờ xác nhận
         try
         {
-            if (IsStaff && tuition.Student.ParentId > 0)
+            if (IsBranchManager && tuition.Student.ParentId > 0)
             {
                 db.Notifications.Add(new Notification
                 {
@@ -240,14 +271,14 @@ public class PaymentsController(RoxyDbContext db) : ControllerBase
             }
             else if (payment.Status == "PendingConfirm")
             {
-                var adminRecipientIds = await db.Users
+                var branchManagerRecipientIds = await db.Users
                     .AsNoTracking()
-                    .Where(u => u.IsActive && (u.Role == "SuperAdmin" || (u.Role == "BranchManager" && u.BranchId == tuition.BranchId)))
+                    .Where(u => u.IsActive && u.Role == "BranchManager" && u.BranchId == tuition.BranchId)
                     .Select(u => u.Id)
                     .Distinct()
                     .ToListAsync();
 
-                if (adminRecipientIds.Count > 0)
+                if (branchManagerRecipientIds.Count > 0)
                 {
                     var txCodePart = string.IsNullOrWhiteSpace(payment.TransactionCode)
                         ? string.Empty
@@ -255,7 +286,7 @@ public class PaymentsController(RoxyDbContext db) : ControllerBase
                     var body = $"Học viên {tuition.Student.FullName} vừa gửi yêu cầu thanh toán {payment.Amount:N0} đ cho '{tuition.Title}'{txCodePart}.";
                     var nowUtc = DateTime.UtcNow;
 
-                    var notifications = adminRecipientIds.Select(userId => new Notification
+                    var notifications = branchManagerRecipientIds.Select(userId => new Notification
                     {
                         UserId = userId,
                         Title = "Có thanh toán mới cần xác nhận",
@@ -278,7 +309,7 @@ public class PaymentsController(RoxyDbContext db) : ControllerBase
 
         return CreatedAtAction(nameof(GetPayment), new { id = payment.Id }, new
         {
-            message = IsStaff ? "Ghi nhận thanh toán thành công!" : "Gửi yêu cầu thanh toán thành công, vui lòng chờ nhân viên xác nhận!",
+            message = IsBranchManager ? "Ghi nhận thanh toán thành công!" : "Gửi yêu cầu thanh toán thành công, vui lòng chờ nhân viên xác nhận!",
             id = payment.Id,
             status = payment.Status,
             amount = payment.Amount
@@ -286,7 +317,7 @@ public class PaymentsController(RoxyDbContext db) : ControllerBase
     }
 
     [HttpPut("{id}/confirm")]
-    [Authorize(Roles = "SuperAdmin,BranchManager")]
+    [Authorize(Roles = "BranchManager")]
     public async Task<IActionResult> ConfirmPayment(int id, ConfirmPaymentRequest req)
     {
         var payment = await db.Payments
@@ -370,7 +401,7 @@ public class PaymentsController(RoxyDbContext db) : ControllerBase
 
     [HttpPut("{id}/cancel")]
     [HttpPut("{id}/void")]
-    [Authorize(Roles = "SuperAdmin,BranchManager")]
+    [Authorize(Roles = "BranchManager")]
     public async Task<IActionResult> CancelPayment(
         int id,
         [FromBody(EmptyBodyBehavior = EmptyBodyBehavior.Allow)] CancelPaymentRequest? req = null)

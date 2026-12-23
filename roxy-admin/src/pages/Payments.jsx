@@ -16,6 +16,19 @@ import {
   Badge,
 } from '../components/ui';
 
+function getVnCurrentYearMonth() {
+  const parts = new Intl.DateTimeFormat('en-CA', {
+    timeZone: 'Asia/Ho_Chi_Minh',
+    year: 'numeric',
+    month: 'numeric',
+  }).formatToParts(new Date());
+  const map = Object.fromEntries(parts.map((p) => [p.type, p.value]));
+  return {
+    year: Number(map.year),
+    month: Number(map.month),
+  };
+}
+
 export default function Payments() {
   const navigate = useNavigate();
   const [searchParams, setSearchParams] = useSearchParams();
@@ -28,7 +41,8 @@ export default function Payments() {
   const isBranchManager = currentUser.role === 'BranchManager';
   const isParent = currentUser.role === 'Parent';
   const isStudent = currentUser.role === 'Student';
-  const canManage = isSuperAdmin || isBranchManager;
+  // SuperAdmin chỉ xem (backend chặn 403 mọi API ghi của Tuitions & Payments); chỉ BranchManager được thao tác ghi
+  const canManage = isBranchManager;
 
   // Dữ liệu danh sách thanh toán
   const [payments, setPayments] = useState([]);
@@ -42,9 +56,35 @@ export default function Payments() {
   const [tuitionFilter, setTuitionFilter] = useState(() => urlTuitionId);
   const [methodFilter, setMethodFilter] = useState(''); // 'BankTransfer', 'Cash', 'ZaloPay', 'Other'
   const [statusFilter, setStatusFilter] = useState(''); // 'PendingConfirm', 'Confirmed', 'Rejected'
+  const vnNow = useMemo(() => getVnCurrentYearMonth(), []);
+  const [monthFilter, setMonthFilter] = useState(() => (urlTuitionId ? '' : String(vnNow.month))); // '' = Tất cả các tháng
+  const [yearFilter, setYearFilter] = useState(() => String(vnNow.year));
+
+  const yearOptions = useMemo(() => {
+    const startYear = Math.min(2024, vnNow.year - 2);
+    const list = [];
+    for (let y = vnNow.year + 1; y >= startYear; y -= 1) {
+      list.push({ value: String(y), label: `Năm ${y}` });
+    }
+    return list;
+  }, [vnNow.year]);
+
+  const monthOptions = useMemo(
+    () => [
+      { value: '', label: 'Tất cả các tháng' },
+      ...Array.from({ length: 12 }, (_, idx) => {
+        const m = idx + 1;
+        return { value: String(m), label: `Tháng ${m}` };
+      }),
+    ],
+    []
+  );
 
   useEffect(() => {
     setTuitionFilter(urlTuitionId);
+    if (urlTuitionId) {
+      setMonthFilter('');
+    }
   }, [urlTuitionId]);
 
   const handleClearTuitionFilter = () => {
@@ -118,6 +158,10 @@ export default function Payments() {
         if (tuitionFilter) params.tuitionId = tuitionFilter;
         if (methodFilter) params.paymentMethod = methodFilter;
         if (statusFilter) params.status = statusFilter;
+        if (monthFilter) {
+          params.month = Number(monthFilter);
+          params.year = Number(yearFilter);
+        }
 
         const res = await axiosClient.get('/Payments', { params });
         if (!ignore) {
@@ -137,7 +181,7 @@ export default function Payments() {
     return () => {
       ignore = true;
     };
-  }, [isTeacher, reloadKey, tuitionFilter, methodFilter, statusFilter]);
+  }, [isTeacher, reloadKey, tuitionFilter, methodFilter, statusFilter, monthFilter, yearFilter]);
 
   const activeTuition = useMemo(() => {
     if (!tuitionFilter) return null;
@@ -156,6 +200,41 @@ export default function Payments() {
       return matchCode || matchId || matchStudent || matchTuition;
     });
   }, [payments, searchTerm]);
+
+  // Thống kê nhanh theo danh sách đã lọc (tháng đang chọn + tìm kiếm + bộ lọc)
+  const stats = useMemo(() => {
+    let confirmedAmount = 0;
+    let confirmedCount = 0;
+    let pendingAmount = 0;
+    let pendingCount = 0;
+    let rejectedAmount = 0;
+    let rejectedCount = 0;
+
+    for (const p of filteredPayments) {
+      const amt = p.amount || 0;
+      if (p.status === 'Confirmed') {
+        confirmedAmount += amt;
+        confirmedCount += 1;
+      } else if (p.status === 'PendingConfirm') {
+        pendingAmount += amt;
+        pendingCount += 1;
+      } else if (p.status === 'Rejected') {
+        rejectedAmount += amt;
+        rejectedCount += 1;
+      }
+    }
+
+    return {
+      totalCount: filteredPayments.length,
+      totalActiveAmount: confirmedAmount + pendingAmount,
+      confirmedAmount,
+      confirmedCount,
+      pendingAmount,
+      pendingCount,
+      rejectedAmount,
+      rejectedCount,
+    };
+  }, [filteredPayments]);
 
   const [confirmModal, setConfirmModal] = useState(null);
 
@@ -347,6 +426,75 @@ export default function Payments() {
         }
       />
 
+      {/* 4 THẺ THỐNG KÊ NHANH THEO THÁNG & BỘ LỌC */}
+      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3 md:gap-4">
+        <Card className="p-4 border-l-4 border-l-teal flex flex-col justify-between">
+          <div className="flex items-center justify-between text-ink-muted mb-1">
+            <span className="text-[11px] font-semibold uppercase tracking-wider">Tổng giá trị hợp lệ</span>
+            <svg className="h-4 w-4 text-teal" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={1.8}>
+              <path strokeLinecap="round" strokeLinejoin="round" d="M2.25 8.25h19.5M2.25 9h19.5m-16.5 5.25h6m-6 2.25h3m-3.75 3h15a2.25 2.25 0 002.25-2.25V6.75A2.25 2.25 0 0019.5 4.5h-15a2.25 2.25 0 00-2.25 2.25v10.5A2.25 2.25 0 004.5 19.5z" />
+            </svg>
+          </div>
+          <div className="font-mono font-bold text-xl md:text-2xl text-teal tracking-tight tabular-nums">
+            {formatCurrency(stats.totalActiveAmount)}
+          </div>
+          <div className="mt-2 text-[11px] text-ink-muted">
+            Tổng cộng: <span className="font-semibold text-ink-secondary tabular-nums">{stats.totalCount}</span> giao dịch
+          </div>
+        </Card>
+
+        <Card className="p-4 border-l-4 border-l-emerald-600 flex flex-col justify-between">
+          <div className="flex items-center justify-between text-emerald-700 mb-1">
+            <span className="text-[11px] font-semibold uppercase tracking-wider">Đã xác nhận</span>
+            <svg className="h-4 w-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={1.8}>
+              <path strokeLinecap="round" strokeLinejoin="round" d="M9 12.75L11.25 15 15 9.75M21 12a9 9 0 11-18 0 9 9 0 0118 0z" />
+            </svg>
+          </div>
+          <div className="font-mono font-bold text-xl md:text-2xl text-emerald-700 tracking-tight tabular-nums">
+            {formatCurrency(stats.confirmedAmount)}
+          </div>
+          <div className="mt-2 text-[11px] text-emerald-800 font-medium">
+            <span className="font-bold tabular-nums">{stats.confirmedCount}</span> giao dịch đã duyệt
+          </div>
+        </Card>
+
+        <Card className="p-4 border-l-4 border-l-gold flex flex-col justify-between">
+          <div className="flex items-center justify-between text-amber-800 mb-1">
+            <span className="text-[11px] font-semibold uppercase tracking-wider">Chờ xác nhận</span>
+            <svg className="h-4 w-4 text-gold-active" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={1.8}>
+              <path strokeLinecap="round" strokeLinejoin="round" d="M12 6v6h4.5m4.5 0a9 9 0 11-18 0 9 9 0 0118 0z" />
+            </svg>
+          </div>
+          <div className="font-mono font-bold text-xl md:text-2xl text-teal tracking-tight tabular-nums">
+            {formatCurrency(stats.pendingAmount)}
+          </div>
+          <div className="mt-2 text-[11px] text-ink-secondary font-medium">
+            <span className="font-bold text-amber-800 tabular-nums">{stats.pendingCount}</span> giao dịch đang chờ
+          </div>
+        </Card>
+
+        <Card className="p-4 border-l-4 border-l-rose-500 flex flex-col justify-between">
+          <div className="flex items-center justify-between text-rose-700 mb-1">
+            <span className="text-[11px] font-semibold uppercase tracking-wider">Đã từ chối</span>
+            <svg className="h-4 w-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={1.8}>
+              <path strokeLinecap="round" strokeLinejoin="round" d="M9.75 9.75l4.5 4.5m0-4.5l-4.5 4.5M21 12a9 9 0 11-18 0 9 9 0 0118 0z" />
+            </svg>
+          </div>
+          <div className="font-mono font-bold text-xl md:text-2xl text-rose-700 tracking-tight tabular-nums">
+            {formatCurrency(stats.rejectedAmount)}
+          </div>
+          <div className="mt-2 text-[11px] text-rose-700 font-medium">
+            {stats.rejectedCount > 0 ? (
+              <span>
+                <span className="font-bold tabular-nums">{stats.rejectedCount}</span> giao dịch bị từ chối
+              </span>
+            ) : (
+              <span className="text-ink-muted font-normal">Không có giao dịch bị từ chối</span>
+            )}
+          </div>
+        </Card>
+      </div>
+
       {/* THANH CÔNG CỤ & BỘ LỌC ĐA CHIỀU */}
       <Card className="p-4 space-y-3">
         {tuitionFilter && (
@@ -377,9 +525,9 @@ export default function Payments() {
           </div>
         )}
 
-        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-[1.4fr_1fr_1.15fr] gap-3">
+        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-12 gap-3">
           {/* Ô Tìm kiếm */}
-          <div className="relative">
+          <div className="relative sm:col-span-2 lg:col-span-4">
             <span className="absolute inset-y-0 left-0 pl-3.5 flex items-center pointer-events-none text-ink-muted">
               <svg className="h-4 w-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={2}>
                 <path strokeLinecap="round" strokeLinejoin="round" d="M21 21l-5.197-5.197m0 0A7.5 7.5 0 105.196 5.196a7.5 7.5 0 0010.607 10.607z" />
@@ -395,7 +543,7 @@ export default function Payments() {
           </div>
 
           {/* Lọc theo Phương thức */}
-          <div>
+          <div className="lg:col-span-2">
             <CustomSelect
               value={methodFilter}
               onChange={(v) => setMethodFilter(v)}
@@ -412,7 +560,7 @@ export default function Payments() {
           </div>
 
           {/* Lọc theo Trạng thái duyệt */}
-          <div>
+          <div className="lg:col-span-2">
             <CustomSelect
               value={statusFilter}
               onChange={(v) => setStatusFilter(v)}
@@ -424,6 +572,29 @@ export default function Payments() {
                 { value: 'Confirmed', label: 'Đã xác nhận (Confirmed)' },
                 { value: 'Rejected', label: 'Đã từ chối (Rejected)' },
               ]}
+            />
+          </div>
+
+          {/* Lọc theo Tháng phát sinh */}
+          <div className="lg:col-span-2">
+            <CustomSelect
+              value={monthFilter}
+              onChange={(v) => setMonthFilter(v)}
+              className="text-xs md:text-sm"
+              aria-label="Lọc theo tháng giao dịch"
+              options={monthOptions}
+            />
+          </div>
+
+          {/* Lọc theo Năm */}
+          <div className="lg:col-span-2">
+            <CustomSelect
+              value={yearFilter}
+              disabled={!monthFilter}
+              onChange={(v) => setYearFilter(v)}
+              className="text-xs md:text-sm"
+              aria-label="Lọc theo năm"
+              options={yearOptions}
             />
           </div>
         </div>

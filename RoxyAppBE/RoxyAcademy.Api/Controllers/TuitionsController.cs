@@ -26,11 +26,19 @@ public class TuitionsController(
         [FromQuery] int? studentId,
         [FromQuery] int? classId,
         [FromQuery] int? branchId,
-        [FromQuery] string? status)
+        [FromQuery] string? status,
+        [FromQuery] int? month,
+        [FromQuery] int? year)
     {
         // Giáo viên không được xem học phí
         if (Role == "Teacher")
             return Forbid();
+
+        if (month.HasValue && month.Value is < 1 or > 12)
+            return BadRequest(new { message = "Tháng phải nằm trong khoảng từ 1 đến 12." });
+
+        if (year.HasValue && year.Value is < 2000 or > 2100)
+            return BadRequest(new { message = "Năm phải nằm trong khoảng từ 2000 đến 2100." });
 
         var q = db.Tuitions
             .Include(t => t.Student)
@@ -62,6 +70,8 @@ public class TuitionsController(
 
         if (studentId.HasValue) q = q.Where(t => t.StudentId == studentId.Value);
         if (classId.HasValue) q = q.Where(t => t.ClassId == classId.Value);
+        if (year.HasValue) q = q.Where(t => t.DueDate.Year == year.Value);
+        if (month.HasValue) q = q.Where(t => t.DueDate.Month == month.Value);
 
         if (!string.IsNullOrWhiteSpace(search))
         {
@@ -251,7 +261,7 @@ public class TuitionsController(
     }
 
     [HttpPost]
-    [Authorize(Roles = "SuperAdmin,BranchManager")]
+    [Authorize(Roles = "BranchManager")]
     public async Task<ActionResult> CreateTuition(CreateTuitionRequest req)
     {
         var result = await tuitionService.CreateTuitionAsync(req, Role, User.GetBranchId());
@@ -300,7 +310,7 @@ public class TuitionsController(
     }
 
     [HttpPut("{id}")]
-    [Authorize(Roles = "SuperAdmin,BranchManager")]
+    [Authorize(Roles = "BranchManager")]
     public async Task<IActionResult> UpdateTuition(int id, UpdateTuitionRequest req)
     {
         var tuition = await db.Tuitions.FindAsync(id);
@@ -370,7 +380,7 @@ public class TuitionsController(
     }
 
     [HttpDelete("{id}")]
-    [Authorize(Roles = "SuperAdmin,BranchManager")]
+    [Authorize(Roles = "BranchManager")]
     public async Task<IActionResult> DeleteTuition(int id)
     {
         var tuition = await db.Tuitions.FindAsync(id);

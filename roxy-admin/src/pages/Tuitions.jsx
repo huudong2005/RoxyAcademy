@@ -16,6 +16,19 @@ import {
   Badge,
 } from '../components/ui';
 
+function getVnCurrentYearMonth() {
+  const parts = new Intl.DateTimeFormat('en-CA', {
+    timeZone: 'Asia/Ho_Chi_Minh',
+    year: 'numeric',
+    month: 'numeric',
+  }).formatToParts(new Date());
+  const map = Object.fromEntries(parts.map((p) => [p.type, p.value]));
+  return {
+    year: Number(map.year),
+    month: Number(map.month),
+  };
+}
+
 export default function Tuitions() {
   const navigate = useNavigate();
 
@@ -27,7 +40,8 @@ export default function Tuitions() {
   const isBranchManager = currentUser.role === 'BranchManager';
   const isParent = currentUser.role === 'Parent';
   const isStudent = currentUser.role === 'Student';
-  const canManage = isSuperAdmin || isBranchManager;
+  // SuperAdmin chỉ xem (backend chặn 403 mọi API ghi của Tuitions & Payments); chỉ BranchManager được thao tác ghi
+  const canManage = isBranchManager;
 
   // Dữ liệu danh sách khoản thu
   const [tuitions, setTuitions] = useState([]);
@@ -51,6 +65,29 @@ export default function Tuitions() {
   const [statusFilter, setStatusFilter] = useState(
     initialStatus && validStatuses.includes(initialStatus) ? initialStatus : ''
   ); // '', 'Unpaid', 'PartiallyPaid', 'Paid', 'Overdue', 'Cancelled'
+  const vnNow = useMemo(() => getVnCurrentYearMonth(), []);
+  const [monthFilter, setMonthFilter] = useState(() => String(vnNow.month)); // '' = Tất cả các tháng, '1'..'12'
+  const [yearFilter, setYearFilter] = useState(() => String(vnNow.year));
+
+  const yearOptions = useMemo(() => {
+    const startYear = Math.min(2024, vnNow.year - 2);
+    const list = [];
+    for (let y = vnNow.year + 1; y >= startYear; y -= 1) {
+      list.push({ value: String(y), label: `Năm ${y}` });
+    }
+    return list;
+  }, [vnNow.year]);
+
+  const monthOptions = useMemo(
+    () => [
+      { value: '', label: 'Tất cả các tháng' },
+      ...Array.from({ length: 12 }, (_, idx) => {
+        const m = idx + 1;
+        return { value: String(m), label: `Tháng ${m}` };
+      }),
+    ],
+    []
+  );
 
   // Danh mục bổ trợ
   const [branches, setBranches] = useState([]);
@@ -132,6 +169,10 @@ export default function Tuitions() {
         if (classFilter) params.classId = classFilter;
         if (branchFilter) params.branchId = branchFilter;
         if (statusFilter) params.status = statusFilter;
+        if (monthFilter) {
+          params.month = Number(monthFilter);
+          params.year = Number(yearFilter);
+        }
 
         const res = await axiosClient.get('/Tuitions', { params });
         if (!ignore) {
@@ -151,7 +192,7 @@ export default function Tuitions() {
     return () => {
       ignore = true;
     };
-  }, [isTeacher, reloadKey, debouncedSearchTerm, classFilter, branchFilter, statusFilter]);
+  }, [isTeacher, reloadKey, debouncedSearchTerm, classFilter, branchFilter, statusFilter, monthFilter, yearFilter]);
 
   // 3. Tải lịch sử thanh toán của 1 khoản thu khi mở detail modal
   const fetchTuitionPayments = useCallback(async (tuitionId) => {
@@ -485,9 +526,9 @@ export default function Tuitions() {
 
       {/* THANH CÔNG CỤ & BỘ LỌC ĐA CHIỀU */}
       <Card className="p-4 space-y-3">
-        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3">
+        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-12 gap-3">
           {/* Tìm kiếm */}
-          <div className="relative">
+          <div className="relative sm:col-span-2 lg:col-span-4">
             <span className="absolute inset-y-0 left-0 pl-3.5 flex items-center pointer-events-none text-ink-muted">
               <svg className="h-4 w-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={2}>
                 <path strokeLinecap="round" strokeLinejoin="round" d="M21 21l-5.197-5.197m0 0A7.5 7.5 0 105.196 5.196a7.5 7.5 0 0010.607 10.607z" />
@@ -503,7 +544,7 @@ export default function Tuitions() {
           </div>
 
           {/* Lọc theo Lớp học */}
-          <div>
+          <div className="lg:col-span-2">
             <CustomSelect
               value={classFilter}
               onChange={(v) => setClassFilter(v)}
@@ -517,7 +558,7 @@ export default function Tuitions() {
           </div>
 
           {/* Lọc theo Cơ sở (SuperAdmin chọn, BranchManager khóa) */}
-          <div>
+          <div className="lg:col-span-2">
             <CustomSelect
               value={branchFilter}
               disabled={isBranchManager}
@@ -528,6 +569,29 @@ export default function Tuitions() {
                 ...(!isBranchManager ? [{ value: '', label: 'Tất cả cơ sở' }] : []),
                 ...branches.map((b) => ({ value: String(b.id), label: b.branchName })),
               ]}
+            />
+          </div>
+
+          {/* Lọc theo Tháng (Hạn nộp) */}
+          <div className="lg:col-span-2">
+            <CustomSelect
+              value={monthFilter}
+              onChange={(v) => setMonthFilter(v)}
+              className="text-xs md:text-sm"
+              aria-label="Lọc theo tháng hạn nộp"
+              options={monthOptions}
+            />
+          </div>
+
+          {/* Lọc theo Năm */}
+          <div className="lg:col-span-2">
+            <CustomSelect
+              value={yearFilter}
+              disabled={!monthFilter}
+              onChange={(v) => setYearFilter(v)}
+              className="text-xs md:text-sm"
+              aria-label="Lọc theo năm"
+              options={yearOptions}
             />
           </div>
         </div>
