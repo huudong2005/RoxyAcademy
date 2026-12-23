@@ -12,7 +12,10 @@ namespace RoxyAcademy.Api.Controllers;
 [Route("api/[controller]")]
 [ApiController]
 [Authorize]
-public class TuitionsController(RoxyDbContext db, ITuitionService tuitionService) : ControllerBase
+public class TuitionsController(
+    RoxyDbContext db,
+    ITuitionService tuitionService,
+    ILogger<TuitionsController> logger) : ControllerBase
 {
     private string Role => User.GetRole();
     private int UserId => User.GetUserId();
@@ -257,6 +260,40 @@ public class TuitionsController(RoxyDbContext db, ITuitionService tuitionService
             return result.StatusCode == StatusCodes.Status403Forbidden
                 ? StatusCode(StatusCodes.Status403Forbidden, new { message = result.ErrorMessage })
                 : BadRequest(new { message = result.ErrorMessage });
+        }
+
+        try
+        {
+            var tuition = result.Tuition!;
+            var student = await db.Students
+                .AsNoTracking()
+                .Where(s => s.Id == tuition.StudentId)
+                .Select(s => new { s.FullName, s.ParentId })
+                .FirstOrDefaultAsync();
+
+            if (student != null && student.ParentId > 0)
+            {
+                var finalAmount = tuition.Amount - tuition.Discount;
+                db.Notifications.Add(new Notification
+                {
+                    UserId = student.ParentId,
+                    Title = tuition.Title,
+                    Body = $"Khoản thu của học viên {student.FullName}: {finalAmount:N0} đ, hạn nộp {tuition.DueDate:dd/MM/yyyy}.",
+                    Type = "Tuition",
+                    RefId = tuition.Id,
+                    IsRead = false,
+                    CreatedAt = DateTime.UtcNow
+                });
+                await db.SaveChangesAsync();
+            }
+        }
+        catch (Exception ex)
+        {
+            logger.LogWarning(
+                ex,
+                "Không thể tạo thông báo khoản thu thủ công (TuitionId={TuitionId}, StudentId={StudentId}).",
+                result.Tuition!.Id,
+                result.Tuition.StudentId);
         }
 
         return CreatedAtAction(nameof(GetTuition), new { id = result.Tuition!.Id }, new { id = result.Tuition.Id, message = "Tạo khoản thu học phí thành công!" });
