@@ -917,18 +917,45 @@ export default function Students() {
     }
   };
 
-  // Helper tính tuổi
+  // Helper tính tuổi (trả về số nguyên >= 0 hoặc null nếu chưa có / không hợp lệ)
   const calculateAge = (dobString) => {
-    if (!dobString) return '';
+    if (!dobString) return null;
     const dob = new Date(dobString);
-    if (isNaN(dob.getTime())) return '';
+    if (isNaN(dob.getTime())) return null;
     const today = new Date();
     let age = today.getFullYear() - dob.getFullYear();
     const m = today.getMonth() - dob.getMonth();
     if (m < 0 || (m === 0 && today.getDate() < dob.getDate())) {
       age--;
     }
-    return age >= 0 ? `(${age} tuổi)` : '';
+    return age >= 0 ? age : null;
+  };
+
+  const renderGenderAge = (gender, dob) => {
+    const genderMap = {
+      Male: { label: 'NAM', variant: 'blue' },
+      Female: { label: 'NỮ', variant: 'rose' },
+      Other: { label: 'KHÁC', variant: 'neutral' },
+    };
+    const genderInfo = genderMap[gender] || null;
+    const age = calculateAge(dob);
+
+    if (!genderInfo && age === null) {
+      return <span className="text-ink-muted">—</span>;
+    }
+
+    return (
+      <div className="inline-flex items-center gap-1.5">
+        {genderInfo && (
+          <Badge variant={genderInfo.variant} className="px-2 py-0.5 text-[10px]">
+            {genderInfo.label}
+          </Badge>
+        )}
+        {age !== null && (
+          <span className="text-xs text-ink-secondary">{age} tuổi</span>
+        )}
+      </div>
+    );
   };
 
   // Helper định dạng YYYY-MM-DD theo local date (tránh lệch ngày do UTC)
@@ -1296,8 +1323,9 @@ export default function Students() {
             <thead className="bg-surface-subtle border-b border-line text-[11px] uppercase font-semibold tracking-wider text-ink-muted">
               <tr>
                 <th scope="col" className="px-2 py-2.5">Học viên</th>
-                <th scope="col" className="px-2 py-2.5">Phụ huynh &amp; SĐT</th>
-                <th scope="col" className="px-2 py-2.5">Lớp đang theo học</th>
+                <th scope="col" className="px-2 py-2.5 whitespace-nowrap">Giới tính / Tuổi</th>
+                <th scope="col" className="px-2 py-2.5 whitespace-nowrap">Khối lớp</th>
+                <th scope="col" className="px-2 py-2.5">Lớp đang học</th>
                 <th scope="col" className="px-2 py-2.5">Giáo viên phụ trách</th>
                 <th scope="col" className="px-2 py-2.5">Trạng thái</th>
                 <th scope="col" className="px-2 py-2.5 text-center whitespace-nowrap sticky right-0 z-20 bg-surface-subtle shadow-[-4px_0_8px_-4px_rgba(30,46,43,0.08)]">Thao tác</th>
@@ -1306,7 +1334,7 @@ export default function Students() {
             <tbody className="divide-y divide-line/60 bg-surface">
               {loading ? (
                 <tr>
-                  <td colSpan="6" className="px-6 py-12 text-center text-ink-muted">
+                  <td colSpan="7" className="px-6 py-12 text-center text-ink-muted">
                     <div className="flex items-center justify-center gap-2">
                       <svg className="h-5 w-5 animate-spin text-teal" fill="none" viewBox="0 0 24 24">
                         <circle className="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" strokeWidth="4" />
@@ -1318,7 +1346,7 @@ export default function Students() {
                 </tr>
               ) : students.length === 0 ? (
                 <tr>
-                  <td colSpan="6" className="px-6 py-12 text-center text-ink-muted">
+                  <td colSpan="7" className="px-6 py-12 text-center text-ink-muted">
                     <div className="flex flex-col items-center justify-center gap-2">
                       <span className="text-3xl">🎓</span>
                       <p className="text-sm font-medium text-ink-secondary">Không tìm thấy học viên nào</p>
@@ -1340,22 +1368,17 @@ export default function Students() {
                       </div>
                     </td>
 
-                    {/* Cột 2: Phụ huynh & SĐT */}
-                    <td className="px-2 py-2.5 max-w-[155px]">
-                      <div className="font-medium text-ink">{stu.parentName || '—'}</div>
-                      {stu.parentPhone ? (
-                        <a
-                          href={`tel:${stu.parentPhone}`}
-                          className="text-xs font-medium text-teal hover:text-gold-active hover:underline"
-                        >
-                          {stu.parentPhone}
-                        </a>
-                      ) : (
-                        <span className="text-xs text-ink-muted">Chưa có SĐT</span>
-                      )}
+                    {/* Cột 2: Giới tính / Tuổi */}
+                    <td className="px-2 py-2.5 whitespace-nowrap text-xs text-ink-secondary">
+                      {renderGenderAge(stu.gender, stu.dob)}
                     </td>
 
-                    {/* Cột 3: Lớp đang theo học */}
+                    {/* Cột 3: Khối lớp */}
+                    <td className="px-2 py-2.5 whitespace-nowrap text-xs text-ink-secondary">
+                      {stu.grade || '—'}
+                    </td>
+
+                    {/* Cột 4: Lớp đang học */}
                     <td className="px-2 py-2.5 min-w-[140px] max-w-[220px]">
                       {Array.isArray(stu.activeClasses) && stu.activeClasses.length > 0 ? (
                         <div className="flex flex-col gap-1">
@@ -1376,7 +1399,7 @@ export default function Students() {
                       )}
                     </td>
 
-                    {/* Cột 4: Giáo viên phụ trách */}
+                    {/* Cột 5: Giáo viên phụ trách */}
                     <td className="px-2 py-2.5 min-w-[130px] max-w-[190px]">
                       {Array.isArray(stu.activeClasses) && stu.activeClasses.length > 0 ? (
                         <div className="flex flex-col gap-1">
@@ -1397,12 +1420,12 @@ export default function Students() {
                       )}
                     </td>
 
-                    {/* Cột 5: Trạng thái */}
+                    {/* Cột 6: Trạng thái */}
                     <td className="px-2 py-2.5 whitespace-nowrap">
                       {renderStatusBadge(stu.status)}
                     </td>
 
-                    {/* Cột 6: Thao tác */}
+                    {/* Cột 7: Thao tác */}
                     <td className="px-2 py-2.5 whitespace-nowrap text-center sticky right-0 z-10 bg-surface shadow-[-4px_0_8px_-4px_rgba(30,46,43,0.08)]">
                       <div className="inline-flex items-center justify-center gap-1.5">
                         {/* Nút Xem chi tiết (Tất cả vai trò đều bấm được) */}
@@ -1689,7 +1712,10 @@ export default function Students() {
               <div className="rounded-2xl bg-surface-subtle border border-line/60 p-3">
                 <span className="text-ink-muted block">Ngày sinh</span>
                 <span className="font-semibold text-ink">
-                  {formatDate(selectedStudent.dob)} {calculateAge(selectedStudent.dob)}
+                  {formatDate(selectedStudent.dob)}
+                  {calculateAge(selectedStudent.dob) !== null
+                    ? ` (${calculateAge(selectedStudent.dob)} tuổi)`
+                    : ''}
                 </span>
               </div>
               <div className="rounded-2xl bg-surface-subtle border border-line/60 p-3">
