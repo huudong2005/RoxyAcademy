@@ -29,6 +29,7 @@ export default function AppHeader() {
   }, [dropdownOpen]);
 
   const isTeacher = user?.role === 'Teacher';
+  const isParent = !isTeacher && user?.role !== 'Student';
   const hasMultipleStudents = students.length > 1;
 
   return (
@@ -40,8 +41,14 @@ export default function AppHeader() {
       }}
     >
       <div className="flex items-center justify-between gap-2">
-        {/* Cụm Logo + Vai trò / Tên giáo viên */}
-        <div className="flex flex-1 items-center gap-2 min-w-0">
+        {/* Cụm bên trái: Logo (+ Vai trò / Tên nếu là Giáo viên hoặc Học viên) */}
+        <div
+          className={
+            isParent
+              ? 'flex items-center shrink-0'
+              : 'flex flex-1 items-center gap-2 min-w-0'
+          }
+        >
           <img
             src={logo}
             alt="Roxy Academy"
@@ -65,16 +72,10 @@ export default function AppHeader() {
                 {user?.fullName || 'Đang đồng bộ...'}
               </h1>
             </div>
-          ) : (
-            <div className="shrink-0">
-              <h1 className="text-[11px] font-bold leading-tight text-ink whitespace-nowrap shrink-0">
-                PHHS
-              </h1>
-            </div>
-          )}
+          ) : null}
         </div>
 
-        {/* Cụm bên phải: Giáo viên hiện cơ sở; Phụ huynh giữ nguyên dropdown chọn con */}
+        {/* Cụm phải / giữa: Giáo viên hiện cơ sở; Phụ huynh giữ dropdown chọn con căn giữa vùng khả dụng */}
         {isTeacher ? (
           <div className="shrink-0">
             <div className="inline-flex items-center gap-1.5 rounded-pill border border-gold/40 bg-gold-soft px-2.5 py-1.5 text-xs font-semibold text-teal shadow-xs">
@@ -85,10 +86,17 @@ export default function AppHeader() {
             </div>
           </div>
         ) : (
-        <div className="relative shrink-0" ref={dropdownRef}>
+        <div
+          className={
+            isParent
+              ? 'flex flex-1 items-center justify-center min-w-0'
+              : 'flex items-center shrink-0'
+          }
+        >
+        <div className="relative max-w-full" ref={dropdownRef}>
           {studentsLoading ? (
-            <div className="inline-flex items-center gap-1.5 rounded-pill border border-line bg-surface-subtle px-2.5 py-1.5 text-xs font-medium text-ink-muted">
-              <span className="max-w-[110px] truncate">Đang tải hồ sơ...</span>
+            <div className="inline-flex max-w-full items-center gap-1.5 rounded-pill border border-line bg-surface-subtle px-3 py-1.5 text-xs font-medium text-ink-muted">
+              <span className="min-w-0 truncate">Đang tải hồ sơ...</span>
             </div>
           ) : activeStudent ? (
             <button
@@ -100,28 +108,28 @@ export default function AppHeader() {
               }}
               aria-haspopup={hasMultipleStudents ? 'listbox' : undefined}
               aria-expanded={hasMultipleStudents ? dropdownOpen : undefined}
-              className={`inline-flex items-center gap-1.5 rounded-pill border border-gold/40 bg-gold-soft px-2.5 py-1.5 text-xs font-semibold text-teal shadow-xs transition-transform duration-150 ${
+              className={`inline-flex max-w-full items-center gap-1.5 rounded-pill border border-gold/40 bg-gold-soft px-3 py-1.5 text-xs font-semibold text-teal shadow-xs transition-transform duration-150 ${
                 hasMultipleStudents
                   ? 'active:scale-[0.98] cursor-pointer hover:border-gold'
                   : 'cursor-default'
               }`}
             >
               <UserOutlineIcon className="h-3.5 w-3.5 text-teal shrink-0" />
-              <span className="max-w-[105px] truncate">
+              <span className="min-w-0 max-w-[160px] truncate">
                 {activeStudent.fullName}
               </span>
               {hasMultipleStudents && (
                 <ChevronDownOutlineIcon
-                  className={`h-3.5 w-3.5 text-teal transition-transform duration-150 ${
+                  className={`h-3.5 w-3.5 shrink-0 text-teal transition-transform duration-150 ${
                     dropdownOpen ? 'rotate-180' : ''
                   }`}
                 />
               )}
             </button>
           ) : (
-            <div className="inline-flex items-center gap-1.5 rounded-pill border border-line bg-surface-subtle px-2.5 py-1.5 text-xs font-medium text-ink-muted">
+            <div className="inline-flex max-w-full items-center gap-1.5 rounded-pill border border-line bg-surface-subtle px-3 py-1.5 text-xs font-medium text-ink-muted">
               <UserOutlineIcon className="h-3.5 w-3.5 text-ink-muted shrink-0" />
-              <span className="max-w-[110px] truncate">Chưa liên kết học viên</span>
+              <span className="min-w-0 truncate">Chưa liên kết học viên</span>
             </div>
           )}
 
@@ -129,7 +137,9 @@ export default function AppHeader() {
             <div
               role="listbox"
               aria-label="Chọn học viên đang xem"
-              className="popover-panel absolute right-0 mt-2 w-56 rounded-card border border-line bg-surface py-1.5 shadow-modal z-50"
+              className={`popover-panel absolute mt-2 w-56 max-w-[calc(100vw-2rem)] rounded-card border border-line bg-surface py-1.5 shadow-modal z-50 ${
+                isParent ? 'left-1/2 -translate-x-1/2' : 'right-0'
+              }`}
             >
               <div className="px-3.5 py-1.5 text-[10px] font-semibold uppercase tracking-wider text-ink-muted border-b border-line/60">
                 Chọn học viên đang xem
@@ -168,6 +178,7 @@ export default function AppHeader() {
               })}
             </div>
           )}
+        </div>
         </div>
         )}
       </div>
