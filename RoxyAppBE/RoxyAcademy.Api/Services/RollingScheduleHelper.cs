@@ -1,4 +1,7 @@
+using System.Data;
+using System.Data.Common;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.EntityFrameworkCore.Storage;
 using RoxyAcademy.Api.Data;
 using RoxyAcademy.Api.Models;
 
@@ -9,7 +12,55 @@ namespace RoxyAcademy.Api.Services;
 /// </summary>
 public static class RollingScheduleHelper
 {
+    private const string RollingLockResource = "RoxyAcademy_RollingSchedule";
+    private const int RollingLockTimeoutMs = 5000;
+
     private sealed record RoomSlotEntry(int ClassId, string ClassName, TimeOnly StartTime, TimeOnly EndTime);
+
+    private static void AddParameter(DbCommand cmd, string name, object value, DbType dbType)
+    {
+        var param = cmd.CreateParameter();
+        param.ParameterName = name;
+        param.Value = value;
+        param.DbType = dbType;
+        cmd.Parameters.Add(param);
+    }
+
+    private static async Task<int> AcquireRollingLockAsync(
+        RoxyDbContext db,
+        IDbContextTransaction tx,
+        CancellationToken cancellationToken)
+    {
+        await using var cmd = db.Database.GetDbConnection().CreateCommand();
+        cmd.CommandText = "sp_getapplock";
+        cmd.CommandType = CommandType.StoredProcedure;
+        cmd.Transaction = tx.GetDbTransaction();
+
+        var returnParam = cmd.CreateParameter();
+        returnParam.Direction = ParameterDirection.ReturnValue;
+        returnParam.DbType = DbType.Int32;
+        cmd.Parameters.Add(returnParam);
+
+        AddParameter(cmd, "@Resource", RollingLockResource, DbType.String);
+        AddParameter(cmd, "@LockMode", "Exclusive", DbType.String);
+        AddParameter(cmd, "@LockOwner", "Transaction", DbType.String);
+        AddParameter(cmd, "@LockTimeout", RollingLockTimeoutMs, DbType.Int32);
+
+        await cmd.ExecuteNonQueryAsync(cancellationToken);
+        return returnParam.Value is int result ? result : Convert.ToInt32(returnParam.Value);
+    }
+
+    private static async Task SafeRollbackAsync(IDbContextTransaction tx)
+    {
+        try
+        {
+            await tx.RollbackAsync();
+        }
+        catch
+        {
+            // Ignore rollback errors when connection/transaction is already closed or faulted.
+        }
+    }
 
     public static async Task<HashSet<DateOnly>> GetHolidayDatesAsync(
         RoxyDbContext db,
@@ -41,6 +92,50 @@ public static class RollingScheduleHelper
         RoxyDbContext db,
         ILogger logger,
         CancellationToken cancellationToken = default)
+    {
+        var strategy = db.Database.CreateExecutionStrategy();
+        return await strategy.ExecuteAsync(async () =>
+        {
+            await using var tx = await db.Database.BeginTransactionAsync(cancellationToken);
+            try
+            {
+                var lockResult = await AcquireRollingLockAsync(db, tx, cancellationToken);
+                if (lockResult < 0)
+                {
+                    await SafeRollbackAsync(tx);
+                    logger.LogInformation(
+                        "Rolling schedule skipped: could not acquire lock {Resource} within {TimeoutMs}ms (result={LockResult}).",
+                        RollingLockResource,
+                        RollingLockTimeoutMs,
+                        lockResult);
+                    return 0;
+                }
+
+                // Clear tracked entities from any prior queries on this DbContext so all reads after lock acquisition come fresh from DB.
+                db.ChangeTracker.Clear();
+
+                var insertedCount = await EnsureRollingSchedulesCoreAsync(db, logger, cancellationToken);
+                await tx.CommitAsync(cancellationToken);
+                return insertedCount;
+            }
+            catch (OperationCanceledException)
+            {
+                await SafeRollbackAsync(tx);
+                throw;
+            }
+            catch (Exception ex)
+            {
+                await SafeRollbackAsync(tx);
+                logger.LogWarning(ex, "Rolling schedule failed while acquiring lock or extending schedules; skipping.");
+                return 0;
+            }
+        });
+    }
+
+    private static async Task<int> EnsureRollingSchedulesCoreAsync(
+        RoxyDbContext db,
+        ILogger logger,
+        CancellationToken cancellationToken)
     {
         await ClassStatusSyncHelper.SyncClassStatusesAsync(db, cancellationToken);
 
