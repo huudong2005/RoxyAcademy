@@ -1,4 +1,6 @@
-﻿using Microsoft.AspNetCore.Authorization;
+﻿using System.Globalization;
+using System.Text;
+using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
 using RoxyAcademy.Api.Data;
@@ -15,6 +17,7 @@ namespace RoxyAcademy.Api.Controllers;
 public class TuitionsController(
     RoxyDbContext db,
     ITuitionService tuitionService,
+    ITuitionPdfService tuitionPdfService,
     ILogger<TuitionsController> logger) : ControllerBase
 {
     private string Role => User.GetRole();
@@ -399,5 +402,231 @@ public class TuitionsController(
         db.Tuitions.Remove(tuition);
         await db.SaveChangesAsync();
         return NoContent();
+    }
+
+    /// <summary>
+    /// Xuất PDF danh sách khoản thu theo tháng/năm (hoặc toàn bộ) và theo cơ sở.
+    /// - SuperAdmin: xuất được cơ sở đang chọn (branchId) hoặc toàn bộ các cơ sở (tách theo từng cơ sở).
+    /// - BranchManager: chỉ xuất được cơ sở mình; truyền branchId khác cơ sở mình trả 403 Forbidden.
+    /// - Không đưa khoản đã hủy (IsCancelled) vào file và không tính vào tổng.
+    /// </summary>
+    [HttpGet("export-pdf")]
+    [Authorize(Roles = "SuperAdmin,BranchManager")]
+    public async Task<IActionResult> ExportPdf(
+        [FromQuery] int? month = null,
+        [FromQuery] int? year = null,
+        [FromQuery] int? branchId = null)
+    {
+        if (month.HasValue && month.Value is < 1 or > 12)
+            return BadRequest(new { message = "Tháng phải nằm trong khoảng từ 1 đến 12." });
+
+        if (year.HasValue && year.Value is < 2000 or > 2100)
+            return BadRequest(new { message = "Năm phải nằm trong khoảng từ 2000 đến 2100." });
+
+        int? effectiveBranchId = branchId;
+        if (Role == "BranchManager")
+        {
+            var userBranchId = User.GetBranchId() ?? -1;
+            if (userBranchId <= 0 || (branchId.HasValue && branchId.Value != userBranchId))
+            {
+                return StatusCode(StatusCodes.Status403Forbidden, new
+                {
+                    message = "Bạn chỉ có quyền xuất danh sách khoản thu thuộc cơ sở của mình."
+                });
+            }
+            effectiveBranchId = userBranchId;
+        }
+
+        var vnNow = DateTime.UtcNow.AddHours(7);
+        var today = DateOnly.FromDateTime(vnNow);
+
+        var q = db.Tuitions
+            .AsNoTracking()
+            .Where(t => !t.IsCancelled);
+
+        if (effectiveBranchId.HasValue)
+            q = q.Where(t => t.BranchId == effectiveBranchId.Value);
+
+        if (year.HasValue)
+            q = q.Where(t => t.DueDate.Year == year.Value);
+
+        if (month.HasValue)
+            q = q.Where(t => t.DueDate.Month == month.Value);
+
+        var rawItems = await q
+            .OrderBy(t => t.Branch.BranchName)
+            .ThenBy(t => t.BranchId)
+            .ThenBy(t => t.DueDate)
+            .ThenBy(t => t.Student.FullName)
+            .ThenBy(t => t.Id)
+            .Select(t => new
+            {
+                t.BranchId,
+                BranchName = t.Branch.BranchName,
+                StudentName = t.Student.FullName,
+                t.Title,
+                ClassName = t.StudentClass != null ? t.StudentClass.Class.ClassName : null,
+                t.Amount,
+                t.Discount,
+                t.DueDate,
+                PaidAmount = t.Payments
+                    .Where(p => p.Status == "Confirmed")
+                    .Sum(p => (decimal?)p.Amount) ?? 0m
+            })
+            .ToListAsync();
+
+        var mappedByBranch = rawItems
+            .GroupBy(t => t.BranchId)
+            .ToDictionary(
+                g => g.Key,
+                g => (
+                    BranchName: g.First().BranchName,
+                    Items: (IReadOnlyList<TuitionPdfItem>)g.Select(t =>
+                    {
+                        var netAmount = t.Amount - t.Discount;
+                        var remainingAmount = Math.Max(0m, netAmount - t.PaidAmount);
+                        var isOverdue = remainingAmount > 0m && t.DueDate < today;
+                        var statusCode = t.PaidAmount >= netAmount
+                            ? "Paid"
+                            : isOverdue
+                                ? "Overdue"
+                                : (t.PaidAmount > 0m ? "PartiallyPaid" : "Unpaid");
+
+                        return new TuitionPdfItem(
+                            t.StudentName,
+                            t.Title,
+                            t.ClassName ?? "Ngoài lớp",
+                            netAmount,
+                            t.PaidAmount,
+                            remainingAmount,
+                            t.DueDate,
+                            statusCode);
+                    }).ToList()
+                ));
+
+        List<TuitionPdfBranchGroup> branchGroups;
+        string branchScopeLabel;
+        string branchSlug;
+        var groupByBranch = !effectiveBranchId.HasValue;
+
+        if (effectiveBranchId.HasValue)
+        {
+            var targetBranchId = effectiveBranchId.Value;
+            string branchName;
+            IReadOnlyList<TuitionPdfItem> items;
+
+            if (mappedByBranch.TryGetValue(targetBranchId, out var found))
+            {
+                branchName = found.BranchName;
+                items = found.Items;
+            }
+            else
+            {
+                branchName = await db.Branches
+                    .AsNoTracking()
+                    .Where(b => b.Id == targetBranchId)
+                    .Select(b => b.BranchName)
+                    .FirstOrDefaultAsync() ?? $"Cơ sở {targetBranchId}";
+                items = Array.Empty<TuitionPdfItem>();
+            }
+
+            branchGroups = [new TuitionPdfBranchGroup(targetBranchId, branchName, items)];
+            branchScopeLabel = branchName;
+            branchSlug = ToCompactAsciiSlug(branchName, $"CoSo{targetBranchId}");
+        }
+        else
+        {
+            branchScopeLabel = "Tất cả cơ sở";
+            branchSlug = "TatCaCoSo";
+
+            if (rawItems.Count == 0)
+            {
+                branchGroups = [];
+            }
+            else
+            {
+                var branches = await db.Branches
+                    .AsNoTracking()
+                    .Where(b => b.IsActive || mappedByBranch.Keys.Contains(b.Id))
+                    .OrderBy(b => b.BranchName)
+                    .ThenBy(b => b.Id)
+                    .Select(b => new { b.Id, b.BranchName })
+                    .ToListAsync();
+
+                branchGroups = branches
+                    .Select(b => new TuitionPdfBranchGroup(
+                        b.Id,
+                        b.BranchName,
+                        mappedByBranch.TryGetValue(b.Id, out var found)
+                            ? found.Items
+                            : Array.Empty<TuitionPdfItem>()))
+                    .ToList();
+            }
+        }
+
+        var (periodLabel, periodSlug) = FormatPeriodLabels(month, year);
+
+        var reportModel = new TuitionPdfReportModel(
+            periodLabel,
+            branchScopeLabel,
+            groupByBranch,
+            vnNow,
+            branchGroups);
+
+        var pdfBytes = tuitionPdfService.GenerateTuitionsPdf(reportModel);
+        var fileName = $"KhoanThu-{periodSlug}-{branchSlug}.pdf";
+
+        return File(pdfBytes, "application/pdf", fileName);
+    }
+
+    private static (string Label, string Slug) FormatPeriodLabels(int? month, int? year)
+    {
+        if (month.HasValue && year.HasValue)
+            return ($"Tháng {month.Value:D2}/{year.Value}", $"{year.Value}-{month.Value:D2}");
+
+        if (year.HasValue)
+            return ($"Năm {year.Value} (Tất cả các tháng)", $"{year.Value}-TatCaThang");
+
+        if (month.HasValue)
+            return ($"Tháng {month.Value:D2} (Tất cả các năm)", $"Thang{month.Value:D2}");
+
+        return ("Tất cả các tháng", "TatCa");
+    }
+
+    private static string ToCompactAsciiSlug(string? input, string fallback)
+    {
+        if (string.IsNullOrWhiteSpace(input)) return fallback;
+
+        var normalized = input.Trim().Normalize(NormalizationForm.FormD);
+        var sb = new StringBuilder(normalized.Length);
+        var capitalizeNext = true;
+
+        foreach (var ch in normalized)
+        {
+            if (CharUnicodeInfo.GetUnicodeCategory(ch) == UnicodeCategory.NonSpacingMark)
+                continue;
+
+            var mapped = ch switch
+            {
+                'đ' => 'd',
+                'Đ' => 'D',
+                _ => ch
+            };
+
+            if (char.IsAsciiLetterOrDigit(mapped))
+            {
+                sb.Append(capitalizeNext && char.IsAsciiLetter(mapped)
+                    ? char.ToUpperInvariant(mapped)
+                    : mapped);
+                capitalizeNext = false;
+            }
+            else
+            {
+                capitalizeNext = true;
+            }
+        }
+
+        var result = sb.ToString();
+        return string.IsNullOrEmpty(result) ? fallback : result;
     }
 }

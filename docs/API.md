@@ -371,6 +371,31 @@ Hỗ trợ tìm kiếm, lọc theo học viên, lớp học, cơ sở và trạn
 
 ---
 
+### 4.6. Xuất PDF danh sách khoản thu — `GET /api/Tuitions/export-pdf`
+Xuất file PDF bảng danh sách khoản thu theo tháng/năm hạn nộp (`DueDate`) và theo cơ sở (dùng QuestPDF, khổ A4 ngang, font Arial hỗ trợ tiếng Việt có dấu).
+
+- **Quyền truy cập:** `SuperAdmin`, `BranchManager`.
+  - `Teacher`, `Parent`, `Student`: Bị chặn (`403 Forbidden`).
+  - `BranchManager`: Chỉ xuất được cơ sở của mình (`User.GetBranchId()`); nếu truyền `branchId` khác cơ sở mình trả về `403 Forbidden`.
+  - `SuperAdmin`: Xuất được cơ sở đang chọn (`branchId`); nếu không truyền `branchId` thì xuất toàn bộ các cơ sở và **tách riêng từng cơ sở** trong file (mỗi cơ sở một nhóm/bảng kèm dòng tổng cơ sở, cuối file có khối **Tổng cộng toàn bộ**).
+- **Query Params (tùy chọn):**
+  - `month` (`int?`): Tháng hạn nộp (`1..12`).
+  - `year` (`int?`): Năm hạn nộp (`2000..2100`).
+  - `branchId` (`int?`): ID cơ sở cần lọc.
+  - Nếu không truyền `month` và `year`: xuất toàn bộ các tháng (tiêu đề ghi `"Tất cả các tháng"`).
+- **Quy tắc tính toán & nội dung PDF:**
+  - **Loại trừ khoản đã hủy:** Các khoản có `IsCancelled = true` không đưa vào file và không tính vào tổng.
+  - **Các cột bảng:** `STT`, `Học viên`, `Khoản thu`, `Lớp`, `Phải thu` (`Amount - Discount`), `Đã đóng` (chỉ tính payment `Status == "Confirmed"`), `Còn nợ` (`Math.Max(0, Phải thu - Đã đóng)`), `Hạn nộp` (`DueDate`), `Trạng thái` (`Đã đóng`, `Quá hạn`, `Đóng một phần`, `Chưa đóng`).
+  - Cuối bảng có dòng **Tổng cộng**: tổng `Phải thu`, `Đã đóng`, `Còn nợ`.
+  - Nếu không có khoản thu phù hợp: vẫn trả về file PDF hợp lệ với bảng trống (`Không có khoản thu nào phù hợp.`) và tổng bằng `0 đ`.
+- **Response:**
+  - `200 OK`: `application/pdf` với tên file dạng `KhoanThu-{periodSlug}-{branchSlug}.pdf` (ví dụ: `KhoanThu-2026-12-CoSo1.pdf`, `KhoanThu-TatCa-TatCaCoSo.pdf`).
+  - `400 Bad Request`: `month` ngoài `1..12` hoặc `year` ngoài `2000..2100`.
+  - `401 Unauthorized`: Chưa đăng nhập.
+  - `403 Forbidden`: Không đúng vai trò hoặc `BranchManager` truyền `branchId` khác cơ sở mình.
+
+---
+
 ## 5. PHÂN HỆ THANH TOÁN (PAYMENTS API)
 
 Quản lý việc thu tiền học phí, ghi nhận thanh toán (tiền mặt / chuyển khoản / ZaloPay), đối soát mã giao dịch, kiểm duyệt biên nhận và tự động thông báo tới phụ huynh.

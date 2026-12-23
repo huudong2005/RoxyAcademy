@@ -1,4 +1,3 @@
-using QuestPDF.Drawing;
 using QuestPDF.Fluent;
 using QuestPDF.Helpers;
 using QuestPDF.Infrastructure;
@@ -72,28 +71,7 @@ public class AttendancePdfService : IAttendancePdfService
 
     static AttendancePdfService()
     {
-        QuestPDF.Settings.License = LicenseType.Community;
-        RegisterVietnameseFonts();
-    }
-
-    private static void RegisterVietnameseFonts()
-    {
-        var fontFiles = new[] { "arial.ttf", "arialbd.ttf", "ariali.ttf" };
-        var appFontsDir = Path.Combine(AppContext.BaseDirectory, "Fonts");
-        var windowsFontsDir = @"C:\Windows\Fonts";
-
-        foreach (var fileName in fontFiles)
-        {
-            var localPath = Path.Combine(appFontsDir, fileName);
-            var fallbackPath = Path.Combine(windowsFontsDir, fileName);
-            var pathToUse = File.Exists(localPath) ? localPath : (File.Exists(fallbackPath) ? fallbackPath : null);
-
-            if (pathToUse != null)
-            {
-                using var stream = File.OpenRead(pathToUse);
-                FontManager.RegisterFontFromStream(stream);
-            }
-        }
+        PdfFontHelper.EnsureInitialized();
     }
 
     public byte[] GenerateMonthlyAttendancePdf(IEnumerable<AttendancePdfPerson> people)

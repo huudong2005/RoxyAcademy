@@ -29,6 +29,45 @@ function getVnCurrentYearMonth() {
   };
 }
 
+function extractFilenameFromDisposition(disposition, fallback) {
+  if (!disposition || typeof disposition !== 'string') return fallback;
+
+  // Ưu tiên filename*=UTF-8''... theo RFC 5987
+  const utf8Match = disposition.match(/filename\*\s*=\s*UTF-8''([^;\r\n]+)/i);
+  if (utf8Match?.[1]) {
+    try {
+      const decoded = decodeURIComponent(utf8Match[1].trim().replace(/^["']|["']$/g, ''));
+      if (decoded) return decoded;
+    } catch {
+      // Fallback sang filename= nếu decode thất bại
+    }
+  }
+
+  const asciiMatch = disposition.match(/filename\s*=\s*(?:"([^"]+)"|'([^']+)'|([^;\r\n]+))/i);
+  const rawName = asciiMatch?.[1] || asciiMatch?.[2] || asciiMatch?.[3];
+  if (rawName) {
+    const trimmed = rawName.trim();
+    if (trimmed) return trimmed;
+  }
+
+  return fallback;
+}
+
+async function extractBlobErrorMessage(blob, fallback) {
+  if (!(blob instanceof Blob)) return fallback;
+  try {
+    const text = await blob.text();
+    if (!text) return fallback;
+    const parsed = JSON.parse(text);
+    if (parsed?.message && typeof parsed.message === 'string') return parsed.message;
+    if (parsed?.title && typeof parsed.title === 'string') return parsed.title;
+    if (typeof parsed === 'string' && parsed.trim()) return parsed;
+  } catch {
+    // Không phải JSON hợp lệ -> dùng thông báo mặc định
+  }
+  return fallback;
+}
+
 export default function Tuitions() {
   const navigate = useNavigate();
 
@@ -99,6 +138,7 @@ export default function Tuitions() {
     setToastMessage({ message, type });
     setTimeout(() => setToastMessage(null), 4000);
   };
+  const [exportingPdf, setExportingPdf] = useState(false);
 
   // State Modals
   const [detailModalOpen, setDetailModalOpen] = useState(false);
@@ -255,6 +295,73 @@ export default function Tuitions() {
     }
   };
 
+  const handleExportPdf = async () => {
+    if (exportingPdf) return;
+    setExportingPdf(true);
+    try {
+      const params = {};
+      if (monthFilter) {
+        params.month = Number(monthFilter);
+        params.year = Number(yearFilter);
+      }
+      if (branchFilter) {
+        params.branchId = Number(branchFilter);
+      }
+
+      const res = await axiosClient.get('/Tuitions/export-pdf', {
+        params,
+        responseType: 'blob',
+      });
+
+      const blob = res.data;
+      const contentType = String(res.headers?.['content-type'] || blob?.type || '').toLowerCase();
+
+      if (!blob || blob.size === 0) {
+        showToast('File PDF trả về bị rỗng. Vui lòng thử lại.', 'error');
+        return;
+      }
+
+      if (contentType.includes('application/json') || contentType.includes('text/json')) {
+        const msg = await extractBlobErrorMessage(blob, 'Không thể xuất danh sách khoản thu ra PDF.');
+        showToast(msg, 'error');
+        return;
+      }
+
+      const disposition = res.headers?.['content-disposition'];
+      const fallbackFilename = monthFilter
+        ? `KhoanThu-${yearFilter}-${String(monthFilter).padStart(2, '0')}.pdf`
+        : 'KhoanThu-TatCa.pdf';
+      const filename = extractFilenameFromDisposition(disposition, fallbackFilename);
+
+      const pdfBlob = blob.type === 'application/pdf' ? blob : new Blob([blob], { type: 'application/pdf' });
+      const objectUrl = window.URL.createObjectURL(pdfBlob);
+      const link = document.createElement('a');
+      link.href = objectUrl;
+      link.download = filename;
+      document.body.appendChild(link);
+      link.click();
+      link.remove();
+      setTimeout(() => window.URL.revokeObjectURL(objectUrl), 1000);
+
+      showToast('Đã xuất danh sách khoản thu ra PDF.');
+    } catch (err) {
+      console.error('Lỗi khi xuất PDF khoản thu:', err);
+      let msg = 'Không thể xuất danh sách khoản thu ra PDF. Vui lòng thử lại.';
+      if (err.response?.data instanceof Blob) {
+        msg = await extractBlobErrorMessage(err.response.data, msg);
+      } else if (err.response?.data?.message) {
+        msg = err.response.data.message;
+      } else if (typeof err.response?.data === 'string' && err.response.data.trim()) {
+        msg = err.response.data;
+      } else if (err.message === 'Network Error') {
+        msg = 'Không thể kết nối đến máy chủ để xuất PDF.';
+      }
+      showToast(msg, 'error');
+    } finally {
+      setExportingPdf(false);
+    }
+  };
+
   // 4. Thống kê nhanh KPI
   const stats = useMemo(() => {
     const valid = tuitions.filter((t) => !t.isCancelled);
@@ -361,13 +468,35 @@ export default function Tuitions() {
             : 'Theo dõi khoản phải thu, tình trạng thanh toán và nhắc nợ học viên theo cơ sở.'
         }
         actions={
-          canManage && (
-            <PrimaryButton onClick={() => setCreateModalOpen(true)}>
-              <svg className="h-4 w-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={2.2}>
-                <path strokeLinecap="round" strokeLinejoin="round" d="M12 4v16m8-8H4" />
-              </svg>
-              <span>Tạo khoản thu</span>
-            </PrimaryButton>
+          (isSuperAdmin || isBranchManager) && (
+            <>
+              <SecondaryButton
+                onClick={handleExportPdf}
+                disabled={exportingPdf}
+              >
+                {exportingPdf ? (
+                  <>
+                    <span className="h-4 w-4 border-2 border-teal border-t-transparent rounded-full animate-spin" />
+                    <span>Đang xuất...</span>
+                  </>
+                ) : (
+                  <>
+                    <svg className="h-4 w-4 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={2}>
+                      <path strokeLinecap="round" strokeLinejoin="round" d="M3 16.5v2.25A2.25 2.25 0 005.25 21h13.5A2.25 2.25 0 0021 18.75V16.5M16.5 12L12 16.5m0 0L7.5 12m4.5 4.5V3" />
+                    </svg>
+                    <span>Xuất PDF</span>
+                  </>
+                )}
+              </SecondaryButton>
+              {canManage && (
+                <PrimaryButton onClick={() => setCreateModalOpen(true)}>
+                  <svg className="h-4 w-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={2.2}>
+                    <path strokeLinecap="round" strokeLinejoin="round" d="M12 4v16m8-8H4" />
+                  </svg>
+                  <span>Tạo khoản thu</span>
+                </PrimaryButton>
+              )}
+            </>
           )
         }
       />
