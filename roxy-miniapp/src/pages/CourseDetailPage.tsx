@@ -15,7 +15,12 @@ import {
   PrimaryButton,
   SecondaryButton,
 } from '@/components/ui';
-import { formatVnd, type CourseDto } from '@/types/academic';
+import {
+  formatCourseDuration,
+  formatVnd,
+  hasCourseFee,
+  type CourseDto,
+} from '@/types/academic';
 
 function extractApiErrorMessage(err: any, fallback: string): string {
   const data = err?.response?.data;
@@ -111,6 +116,11 @@ export default function CourseDetailPage() {
             course.introduction?.trim() || course.description?.trim() || '';
           const contentText = course.content?.trim() || '';
           const hasAnyDetail = Boolean(introText || contentText);
+          const durationText = formatCourseDuration(
+            course.totalSessions,
+            course.durationUnit
+          );
+          const showFee = hasCourseFee(course.defaultFee);
 
           return (
             <>
@@ -137,31 +147,37 @@ export default function CourseDetailPage() {
                   </div>
 
                   {/* Thông số chính: Số buổi & Học phí */}
-                  <div className="grid grid-cols-2 gap-3">
-                    <div className="rounded-card border border-line/80 bg-surface-subtle p-3.5">
-                      <div className="flex items-center gap-1.5 text-[11px] font-medium text-ink-muted">
-                        <ClockOutlineIcon className="h-3.5 w-3.5 text-teal" />
-                        <span>Thời lượng</span>
-                      </div>
-                      <p className="mt-1 text-sm font-bold text-ink tabular-nums">
-                        {course.totalSessions != null
-                          ? `${course.totalSessions} buổi`
-                          : 'Liên hệ'}
-                      </p>
-                    </div>
+                  {(durationText || showFee) && (
+                    <div
+                      className={`grid gap-3 ${
+                        durationText && showFee ? 'grid-cols-2' : 'grid-cols-1'
+                      }`}
+                    >
+                      {durationText && (
+                        <div className="rounded-card border border-line/80 bg-surface-subtle p-3.5">
+                          <div className="flex items-center gap-1.5 text-[11px] font-medium text-ink-muted">
+                            <ClockOutlineIcon className="h-3.5 w-3.5 text-teal" />
+                            <span>Thời lượng</span>
+                          </div>
+                          <p className="mt-1 text-sm font-bold text-ink tabular-nums">
+                            {durationText}
+                          </p>
+                        </div>
+                      )}
 
-                    <div className="rounded-card border border-gold/40 bg-gold-soft/50 p-3.5">
-                      <div className="flex items-center gap-1.5 text-[11px] font-medium text-teal">
-                        <WalletOutlineIcon className="h-3.5 w-3.5 text-gold-active" />
-                        <span>Học phí</span>
-                      </div>
-                      <p className="mt-1 text-sm font-bold text-teal tabular-nums">
-                        {course.defaultFee != null
-                          ? formatVnd(course.defaultFee)
-                          : 'Liên hệ'}
-                      </p>
+                      {showFee && (
+                        <div className="rounded-card border border-gold/40 bg-gold-soft/50 p-3.5">
+                          <div className="flex items-center gap-1.5 text-[11px] font-medium text-teal">
+                            <WalletOutlineIcon className="h-3.5 w-3.5 text-gold-active" />
+                            <span>Học phí</span>
+                          </div>
+                          <p className="mt-1 text-sm font-bold text-teal tabular-nums">
+                            {formatVnd(course.defaultFee)}
+                          </p>
+                        </div>
+                      )}
                     </div>
-                  </div>
+                  )}
 
                   {/* Giới thiệu khóa học (ưu tiên introduction, fallback description) */}
                   {introText && (

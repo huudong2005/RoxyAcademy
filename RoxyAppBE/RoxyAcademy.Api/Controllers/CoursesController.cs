@@ -16,6 +16,9 @@ public class CoursesController(RoxyDbContext db) : ControllerBase
     private static string? NormalizeOptional(string? value)
         => string.IsNullOrWhiteSpace(value) ? null : value.Trim();
 
+    private static string NormalizeDurationUnitForRead(string? value)
+        => string.IsNullOrWhiteSpace(value) ? "buổi" : value.Trim();
+
     [HttpGet]
     public async Task<ActionResult<IEnumerable<CourseDto>>> GetCourses()
     {
@@ -38,7 +41,8 @@ public class CoursesController(RoxyDbContext db) : ControllerBase
                 c.CreatedAt,
                 c.ImageUrl,
                 c.Introduction,
-                c.Content))
+                c.Content,
+                c.DurationUnit == null || c.DurationUnit.Trim() == "" ? "buổi" : c.DurationUnit.Trim()))
             .ToListAsync();
 
         return Ok(courses);
@@ -59,7 +63,8 @@ public class CoursesController(RoxyDbContext db) : ControllerBase
                 c.ImageUrl,
                 c.Introduction,
                 c.Content,
-                c.TotalSessions))
+                c.TotalSessions,
+                c.DurationUnit == null || c.DurationUnit.Trim() == "" ? "buổi" : c.DurationUnit.Trim()))
             .ToListAsync();
 
         return Ok(courses);
@@ -88,13 +93,17 @@ public class CoursesController(RoxyDbContext db) : ControllerBase
             c.CreatedAt,
             c.ImageUrl,
             c.Introduction,
-            c.Content));
+            c.Content,
+            NormalizeDurationUnitForRead(c.DurationUnit)));
     }
 
     [HttpPost]
     [Authorize(Roles = "SuperAdmin,BranchManager")]
     public async Task<ActionResult<CourseDto>> CreateCourse(CreateCourseRequest req)
     {
+        if (req.DefaultFee.HasValue && req.DefaultFee.Value <= 0)
+            return BadRequest(new { message = "Học phí phải lớn hơn 0." });
+
         if (!string.IsNullOrEmpty(req.CourseCode))
         {
             bool isExist = await db.Courses.AnyAsync(c => c.CourseCode == req.CourseCode);
@@ -109,6 +118,7 @@ public class CoursesController(RoxyDbContext db) : ControllerBase
             Introduction = NormalizeOptional(req.Introduction),
             Content = NormalizeOptional(req.Content),
             TotalSessions = req.TotalSessions,
+            DurationUnit = NormalizeOptional(req.DurationUnit),
             DefaultFee = req.DefaultFee,
             IsActive = true,
             CreatedAt = DateTime.UtcNow
@@ -128,7 +138,8 @@ public class CoursesController(RoxyDbContext db) : ControllerBase
             course.CreatedAt,
             course.ImageUrl,
             course.Introduction,
-            course.Content);
+            course.Content,
+            NormalizeDurationUnitForRead(course.DurationUnit));
         return CreatedAtAction(nameof(GetCourse), new { id = course.Id }, dto);
     }
 
@@ -136,6 +147,9 @@ public class CoursesController(RoxyDbContext db) : ControllerBase
     [Authorize(Roles = "SuperAdmin,BranchManager")]
     public async Task<IActionResult> UpdateCourse(int id, UpdateCourseRequest req)
     {
+        if (req.DefaultFee.HasValue && req.DefaultFee.Value <= 0)
+            return BadRequest(new { message = "Học phí phải lớn hơn 0." });
+
         var course = await db.Courses.FindAsync(id);
         if (course == null) return NotFound(new { message = "Không tìm thấy khóa học này." });
 
@@ -151,6 +165,7 @@ public class CoursesController(RoxyDbContext db) : ControllerBase
         course.Introduction = NormalizeOptional(req.Introduction);
         course.Content = NormalizeOptional(req.Content);
         course.TotalSessions = req.TotalSessions;
+        course.DurationUnit = NormalizeOptional(req.DurationUnit);
         course.DefaultFee = req.DefaultFee;
         course.IsActive = req.IsActive;
 

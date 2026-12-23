@@ -16,7 +16,9 @@ import {
 import { Card, PrimaryButton, SecondaryButton } from '@/components/ui';
 import { useAuth } from '@/context/authContext';
 import {
+  formatCourseDuration,
   formatVnd,
+  hasCourseFee,
   type BranchDto,
   type CourseDto,
 } from '@/types/academic';
@@ -267,20 +269,29 @@ export default function CourseRegisterPage() {
               <h3 className="mt-0.5 text-sm font-bold text-ink">
                 {course.courseName}
               </h3>
-              <div className="mt-1.5 flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-ink-secondary">
-                {course.totalSessions != null && (
-                  <span className="inline-flex items-center gap-1">
-                    <ClockOutlineIcon className="h-3.5 w-3.5 text-teal" />
-                    {course.totalSessions} buổi
-                  </span>
-                )}
-                {course.defaultFee != null && (
-                  <span className="inline-flex items-center gap-1 font-semibold text-teal tabular-nums">
-                    <WalletOutlineIcon className="h-3.5 w-3.5 text-gold-active" />
-                    {formatVnd(course.defaultFee)}
-                  </span>
-                )}
-              </div>
+              {(formatCourseDuration(course.totalSessions, course.durationUnit) ||
+                hasCourseFee(course.defaultFee)) && (
+                <div className="mt-1.5 flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-ink-secondary">
+                  {formatCourseDuration(
+                    course.totalSessions,
+                    course.durationUnit
+                  ) && (
+                    <span className="inline-flex items-center gap-1">
+                      <ClockOutlineIcon className="h-3.5 w-3.5 text-teal" />
+                      {formatCourseDuration(
+                        course.totalSessions,
+                        course.durationUnit
+                      )}
+                    </span>
+                  )}
+                  {hasCourseFee(course.defaultFee) && (
+                    <span className="inline-flex items-center gap-1 font-semibold text-teal tabular-nums">
+                      <WalletOutlineIcon className="h-3.5 w-3.5 text-gold-active" />
+                      {formatVnd(course.defaultFee)}
+                    </span>
+                  )}
+                </div>
+              )}
             </div>
           </div>
         </Card>

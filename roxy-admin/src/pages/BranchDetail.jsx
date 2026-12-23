@@ -1,7 +1,7 @@
 import { useState, useEffect, useMemo, useCallback } from 'react';
 import { useParams, useNavigate, Link } from 'react-router-dom';
 import axiosClient from '../api/axiosClient';
-import { formatDate } from '../utils/formatters';
+import { formatClassType, formatDate } from '../utils/formatters';
 import { getStoredUser } from '../utils/authStorage';
 import {
   Card,
@@ -696,7 +696,7 @@ function ClassesTabContent({
                     <td className="px-2.5 py-2.5">
                       <p className="text-ink font-medium">{cls.courseName || '—'}</p>
                       <p className="text-xs text-ink-secondary">
-                        {cls.classType === 'OneToOne' ? 'Kèm 1-1' : 'Lớp nhóm'}
+                        {formatClassType(cls.classType)}
                       </p>
                     </td>
                     <td className="px-2.5 py-2.5">
@@ -736,8 +736,7 @@ function ClassesTabContent({
                   {renderClassStatusBadge(cls.status)}
                 </div>
                 <p className="text-xs text-ink-secondary">
-                  {cls.courseName || '—'} •{' '}
-                  {cls.classType === 'OneToOne' ? 'Kèm 1-1' : 'Lớp nhóm'} • Tối đa{' '}
+                  {cls.courseName || '—'} • {formatClassType(cls.classType)} • Tối đa{' '}
                   {cls.maxStudents ?? 0} bé
                 </p>
                 <p className="text-xs text-ink">

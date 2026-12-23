@@ -83,27 +83,20 @@ public class MonthlyBillingService(
                 continue;
             }
 
-            decimal? fee = sc.Class.TuitionFee ?? sc.Class.Course?.DefaultFee;
+            decimal? classFee = sc.Class.TuitionFee is > 0 ? sc.Class.TuitionFee : null;
+            decimal? courseFee = sc.Class.Course?.DefaultFee is > 0 ? sc.Class.Course.DefaultFee : null;
+            decimal? fee = classFee ?? courseFee;
             if (!fee.HasValue)
             {
+                var hasNegative = sc.Class.TuitionFee is < 0 || sc.Class.Course?.DefaultFee is < 0;
                 uncreatedItems.Add(new UncreatedMonthlyTuitionItemDto(
                     sc.StudentId,
                     sc.Student.FullName,
                     sc.ClassId,
                     sc.Class.ClassName,
-                    "Lớp và khóa học chưa thiết lập học phí.",
-                    sc.Class.BranchId));
-                continue;
-            }
-
-            if (fee.Value < 0)
-            {
-                uncreatedItems.Add(new UncreatedMonthlyTuitionItemDto(
-                    sc.StudentId,
-                    sc.Student.FullName,
-                    sc.ClassId,
-                    sc.Class.ClassName,
-                    "Học phí thiết lập không hợp lệ (< 0).",
+                    hasNegative
+                        ? "Học phí thiết lập không hợp lệ (<= 0)."
+                        : "Lớp và khóa học chưa thiết lập học phí.",
                     sc.Class.BranchId));
                 continue;
             }

@@ -17,6 +17,18 @@ public class ClassesController(RoxyDbContext db) : ControllerBase
     private string Role => User.GetRole();
     private int UserId => User.GetUserId();
 
+    private static string NormalizeClassTypeForWrite(string? value)
+        => string.IsNullOrWhiteSpace(value) ? "Lớp nhóm" : value.Trim();
+
+    private static string FormatClassTypeForRead(string? value)
+    {
+        if (string.IsNullOrWhiteSpace(value)) return "Lớp nhóm";
+        var trimmed = value.Trim();
+        if (string.Equals(trimmed, "Group", StringComparison.OrdinalIgnoreCase)) return "Lớp nhóm";
+        if (string.Equals(trimmed, "OneToOne", StringComparison.OrdinalIgnoreCase)) return "Kèm 1-1";
+        return trimmed;
+    }
+
     private IQueryable<Class> VisibleClasses()
     {
         var q = db.Classes.AsQueryable();
@@ -52,7 +64,10 @@ public class ClassesController(RoxyDbContext db) : ControllerBase
                 c.CourseId, c.Course.CourseName,
                 c.TeacherId, c.User != null ? c.User.FullName : null,
                 c.BranchId, c.Branch.BranchName,
-                c.ClassType, c.MaxStudents, c.StartDate, c.EndDate,
+                c.ClassType == "Group" ? "Lớp nhóm" :
+                c.ClassType == "OneToOne" ? "Kèm 1-1" :
+                (c.ClassType == null || c.ClassType.Trim() == "" ? "Lớp nhóm" : c.ClassType),
+                c.MaxStudents, c.StartDate, c.EndDate,
                 c.TuitionFee, c.IsOpenForRegistration, c.Status, c.Note, c.CreatedAt,
                 db.StudentClasses.Count(sc => sc.ClassId == c.Id && sc.Status == "Active"),
                 c.ScheduleDays, c.ScheduleShift, c.Room, c.WeekendShift,
@@ -111,7 +126,7 @@ public class ClassesController(RoxyDbContext db) : ControllerBase
             c.CourseId, c.Course.CourseName,
             c.TeacherId, c.User != null ? c.User.FullName : null,
             c.BranchId, c.Branch.BranchName,
-            c.ClassType, c.MaxStudents, c.StartDate, c.EndDate,
+            FormatClassTypeForRead(c.ClassType), c.MaxStudents, c.StartDate, c.EndDate,
             c.TuitionFee, c.IsOpenForRegistration, c.Status, c.Note, c.CreatedAt,
             activeStudentsCount,
             c.ScheduleDays, c.ScheduleShift, c.Room, c.WeekendShift,
@@ -196,9 +211,9 @@ public class ClassesController(RoxyDbContext db) : ControllerBase
         }
 
         var trimmedRoom = string.IsNullOrWhiteSpace(req.Room) ? null : req.Room.Trim();
-        var classType = string.Equals(req.ClassType?.Trim(), "OneToOne", StringComparison.OrdinalIgnoreCase)
-            ? "OneToOne"
-            : "Group";
+        var classType = NormalizeClassTypeForWrite(req.ClassType);
+        if (classType.Length > 100)
+            return BadRequest(new { message = "Hình thức lớp không được vượt quá 100 ký tự." });
 
         var newClass = new Class
         {
@@ -420,9 +435,9 @@ public class ClassesController(RoxyDbContext db) : ControllerBase
             cls.EndDate != req.EndDate ||
             cls.BranchId != req.BranchId;
 
-        var classType = string.Equals(req.ClassType?.Trim(), "OneToOne", StringComparison.OrdinalIgnoreCase)
-            ? "OneToOne"
-            : "Group";
+        var classType = NormalizeClassTypeForWrite(req.ClassType);
+        if (classType.Length > 100)
+            return BadRequest(new { message = "Hình thức lớp không được vượt quá 100 ký tự." });
 
         void ApplyClassUpdates()
         {

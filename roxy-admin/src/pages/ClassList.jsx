@@ -1,7 +1,7 @@
 import { useState, useEffect, useMemo, useCallback } from 'react';
 import { useSearchParams } from 'react-router-dom';
 import axiosClient from '../api/axiosClient';
-import { formatDateTime, getLocalTodayISO, toVnDateInput } from '../utils/formatters';
+import { formatClassType, formatDateTime, getLocalTodayISO, toVnDateInput } from '../utils/formatters';
 import ConfirmModal from '../components/ConfirmModal';
 import { getStoredUser } from '../utils/authStorage';
 import {
@@ -10,10 +10,21 @@ import {
   IconButton,
   InputPill,
   CustomSelect,
+  ComboInput,
   Badge,
   Card,
   PageHeader,
 } from '../components/ui';
+
+const CLASS_TYPE_SUGGESTIONS = [
+  'Lớp nhóm',
+  'Kèm 1-1',
+  'Lớp nhóm nhỏ',
+  'Bán trú cả ngày',
+  'Gia sư tại nhà',
+  'Online/Offline',
+  'Trị liệu chuyên sâu',
+];
 
 const SCHEDULE_DAY_OPTIONS = [
   { value: 1, label: 'T2' },
@@ -186,7 +197,7 @@ export default function ClassList() {
     teacherId: '',
     assistantTeacherId: '',
     branchId: '',
-    classType: 'Group', // 'Group' hoặc 'OneToOne' theo DB constraint
+    classType: 'Lớp nhóm',
     maxStudents: 15,
     startDate: '',
     endDate: '',
@@ -362,7 +373,7 @@ export default function ClassList() {
       teacherId: '',
       assistantTeacherId: '',
       branchId: defaultBranchId,
-      classType: 'Group',
+      classType: 'Lớp nhóm',
       maxStudents: 15,
       startDate: '',
       endDate: '',
@@ -410,7 +421,7 @@ export default function ClassList() {
       teacherId: cls.teacherId || '',
       assistantTeacherId: cls.assistantTeacherId || '',
       branchId: lockedBranchId,
-      classType: cls.classType || 'Group',
+      classType: formatClassType(cls.classType),
       maxStudents: cls.maxStudents || 15,
       startDate: initialStartDate,
       endDate: initialEndDate,
@@ -627,6 +638,11 @@ export default function ClassList() {
       }
     }
 
+    if ((formData.classType || '').trim().length > 100) {
+      setSubmitError('Hình thức lớp học không được vượt quá 100 ký tự.');
+      return;
+    }
+
     if (editingClass && formData.startDate && formData.endDate && formData.endDate < formData.startDate) {
       setSubmitError('Ngày kết thúc không được trước ngày khai giảng.');
       return;
@@ -659,7 +675,7 @@ export default function ClassList() {
           ? Number(formData.assistantTeacherId)
           : null,
         branchId: Number(effectiveBranchId),
-        classType: formData.classType,
+        classType: (formData.classType || '').trim() || 'Lớp nhóm',
         maxStudents: formData.maxStudents ? Number(formData.maxStudents) : null,
         startDate: formData.startDate?.trim() || null,
         endDate: editingClass ? (formData.endDate?.trim() || null) : null,
@@ -1320,7 +1336,7 @@ export default function ClassList() {
                     {/* Cột 6: Hình thức & Lịch */}
                     <td className="px-2 py-2.5 min-w-[180px] max-w-[235px]">
                       <div className="font-medium text-ink">
-                        {cls.classType === 'OneToOne' ? 'Kèm 1-1' : 'Lớp nhóm'}
+                        {formatClassType(cls.classType)}
                       </div>
                       <div className="text-[11px] text-ink-muted">
                         {formatDate(cls.startDate)} → {cls.endDate ? formatDate(cls.endDate) : 'Chưa xác định'}
@@ -1606,18 +1622,19 @@ export default function ClassList() {
                     )}
                 </div>
 
-                {/* Hình thức lớp học (Group / OneToOne) */}
+                {/* Hình thức lớp học */}
                 <div>
                   <label className="block text-xs font-semibold text-ink-secondary mb-1">
-                    Hình thức lớp học <span className="text-rose-500">*</span>
+                    Hình thức lớp học{' '}
+                    <span className="text-ink-muted font-normal">(chọn gợi ý hoặc gõ tự do)</span>
                   </label>
-                  <CustomSelect
+                  <ComboInput
+                    aria-label="Hình thức lớp học"
+                    maxLength={100}
+                    placeholder="VD: Lớp nhóm, Kèm 1-1, Lớp nhóm nhỏ..."
                     value={formData.classType}
                     onChange={(v) => handleChange({ target: { name: 'classType', value: v } })}
-                    options={[
-                      { value: 'Group', label: 'Lớp nhóm (Group)' },
-                      { value: 'OneToOne', label: 'Kèm 1-1 (OneToOne)' },
-                    ]}
+                    suggestions={CLASS_TYPE_SUGGESTIONS}
                   />
                 </div>
 
@@ -2527,7 +2544,7 @@ export default function ClassList() {
                       <div>
                         <span className="text-ink-muted block text-xs">Hình thức lớp:</span>
                         <span className="font-semibold text-ink">
-                          {selectedDetailClass.classType === 'OneToOne' ? 'Kèm 1-1 (OneToOne)' : 'Lớp nhóm (Group)'}
+                          {formatClassType(selectedDetailClass.classType)}
                         </span>
                       </div>
 

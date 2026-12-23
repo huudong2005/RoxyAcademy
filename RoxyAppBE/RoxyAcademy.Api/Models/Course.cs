@@ -25,6 +25,8 @@ public partial class Course
 
     public int? TotalSessions { get; set; }
 
+    public string? DurationUnit { get; set; }
+
     public decimal? DefaultFee { get; set; }
 
     public bool IsActive { get; set; }

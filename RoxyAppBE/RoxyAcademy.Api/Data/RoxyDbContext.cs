@@ -125,9 +125,8 @@ public partial class RoxyDbContext : DbContext
 
             entity.Property(e => e.ClassName).HasMaxLength(200);
             entity.Property(e => e.ClassType)
-                .HasMaxLength(10)
-                .IsUnicode(false)
-                .HasDefaultValue("Group");
+                .HasMaxLength(100)
+                .HasDefaultValue("Lớp nhóm");
             entity.Property(e => e.CreatedAt)
                 .HasPrecision(0)
                 .HasDefaultValueSql("(sysutcdatetime())");
@@ -189,6 +188,7 @@ public partial class RoxyDbContext : DbContext
             entity.Property(e => e.CreatedAt)
                 .HasPrecision(0)
                 .HasDefaultValueSql("(sysutcdatetime())");
+            entity.Property(e => e.DurationUnit).HasMaxLength(50);
             entity.Property(e => e.DefaultFee).HasColumnType("decimal(18, 0)");
             entity.Property(e => e.IsActive).HasDefaultValue(true);
         });

@@ -23,6 +23,7 @@ import {
 } from '@/components/icons';
 import { Badge, Card, PrimaryButton, SecondaryButton } from '@/components/ui';
 import {
+  formatCourseDuration,
   formatRelativeTimeVi,
   type NewsfeedDto,
   type PublicCourseDto,
@@ -284,6 +285,10 @@ export default function GuestPage({ onRequestLogin }: GuestPageProps) {
                 const hasMoreDetails = Boolean(
                   course.introduction?.trim() || course.content?.trim()
                 );
+                const durationText = formatCourseDuration(
+                  course.totalSessions,
+                  course.durationUnit
+                );
 
                 return (
                   <Card key={course.id} className="overflow-hidden">
@@ -299,13 +304,12 @@ export default function GuestPage({ onRequestLogin }: GuestPageProps) {
                         <h3 className="text-sm font-bold text-ink leading-snug">
                           {course.courseName}
                         </h3>
-                        {typeof course.totalSessions === 'number' &&
-                          course.totalSessions > 0 && (
-                            <Badge variant="gold" className="shrink-0">
-                              <ClockOutlineIcon className="h-3 w-3" />
-                              {course.totalSessions} buổi
-                            </Badge>
-                          )}
+                        {durationText && (
+                          <Badge variant="gold" className="shrink-0">
+                            <ClockOutlineIcon className="h-3 w-3" />
+                            {durationText}
+                          </Badge>
+                        )}
                       </div>
 
                       {course.description && (

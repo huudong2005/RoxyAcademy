@@ -205,3 +205,13 @@ export const NEWSFEED_AUDIENCE_META = {
     badgeClass: 'border-indigo-200 bg-indigo-50 text-indigo-800',
   },
 };
+
+/**
+ * Chuẩn hóa hiển thị hình thức lớp học (tương thích dữ liệu cũ Group / OneToOne).
+ */
+export function formatClassType(classType) {
+  const trimmed = typeof classType === 'string' ? classType.trim() : '';
+  if (!trimmed || trimmed === 'Group') return 'Lớp nhóm';
+  if (trimmed === 'OneToOne') return 'Kèm 1-1';
+  return trimmed;
+}

@@ -403,6 +403,45 @@ export function formatVnd(amount?: number | null): string {
 }
 
 /**
+ * Định dạng thời lượng khóa học kèm đơn vị nguyên văn từ backend (mặc định "buổi").
+ * Trả về null nếu chưa có số buổi hợp lệ (> 0).
+ */
+export function formatCourseDuration(
+  totalSessions?: number | null,
+  durationUnit?: string | null
+): string | null {
+  if (
+    typeof totalSessions !== 'number' ||
+    Number.isNaN(totalSessions) ||
+    totalSessions <= 0
+  ) {
+    return null;
+  }
+  const unit = durationUnit?.trim() || 'buổi';
+  return `${totalSessions} ${unit}`;
+}
+
+/**
+ * Chuẩn hóa hiển thị hình thức lớp:
+ * map dữ liệu cũ "Group" -> "Lớp nhóm", "OneToOne" -> "Kèm 1-1",
+ * các giá trị khác giữ nguyên văn.
+ */
+export function formatClassType(classType?: string | null): string | null {
+  const trimmed = classType?.trim();
+  if (!trimmed) return null;
+  if (trimmed === 'Group') return 'Lớp nhóm';
+  if (trimmed === 'OneToOne') return 'Kèm 1-1';
+  return trimmed;
+}
+
+/**
+ * Kiểm tra khóa học có học phí hợp lệ (> 0) để hiển thị cho phụ huynh hay không.
+ */
+export function hasCourseFee(defaultFee?: number | null): defaultFee is number {
+  return typeof defaultFee === 'number' && !Number.isNaN(defaultFee) && defaultFee > 0;
+}
+
+/**
  * Định dạng ISO DateTime sang ngày giờ địa phương VN (dd/MM/yyyy HH:mm).
  * Nếu chuỗi từ server không có hậu tố múi giờ (UTC naive), gắn 'Z' để chuyển đúng sang local VN.
  */
@@ -609,6 +648,7 @@ export interface CourseDto {
   courseName: string;
   description?: string | null;
   totalSessions?: number | null;
+  durationUnit?: string | null;
   defaultFee?: number | null;
   isActive: boolean;
   createdAt?: string | null;
@@ -625,6 +665,8 @@ export interface PublicCourseDto {
   introduction?: string | null;
   content?: string | null;
   totalSessions?: number | null;
+  durationUnit?: string | null;
+  defaultFee?: number | null;
 }
 
 export interface CreateCourseRegistrationPayload {
@@ -661,6 +703,7 @@ export interface CourseRegistrationDto {
 export interface ClassDto {
   id: number;
   className: string;
+  classType?: string | null;
   courseId?: number | null;
   courseName?: string | null;
   teacherId?: number | null;

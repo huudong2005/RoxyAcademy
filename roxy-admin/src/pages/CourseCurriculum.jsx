@@ -355,7 +355,7 @@ export default function CourseCurriculum() {
         }
         description={
           currentCourse?.totalSessions
-            ? `Thời lượng chuẩn: ${currentCourse.totalSessions} buổi • Quản lý nội dung bài học và bài tập mẫu theo từng buổi.`
+            ? `Thời lượng chuẩn: ${currentCourse.totalSessions} ${currentCourse.durationUnit?.trim() || 'buổi'} • Quản lý nội dung bài học và bài tập mẫu theo từng buổi.`
             : 'Nội dung bài học và bài tập mẫu sắp xếp theo thứ tự từng buổi.'
         }
         actions={

@@ -18,7 +18,9 @@ import CourseCoverImage from '@/components/CourseCoverImage';
 import TodayTopBar from '@/components/TodayTopBar';
 import { Badge, Card, SecondaryButton } from '@/components/ui';
 import {
+  formatCourseDuration,
   formatVnd,
+  hasCourseFee,
   type BranchDto,
   type CourseDto,
 } from '@/types/academic';
@@ -205,6 +207,11 @@ export default function CoursesPage() {
           {courses.map((course) => {
             const shortIntro =
               course.introduction?.trim() || course.description?.trim() || '';
+            const durationText = formatCourseDuration(
+              course.totalSessions,
+              course.durationUnit
+            );
+            const showFee = hasCourseFee(course.defaultFee);
 
             return (
               <Card
@@ -251,20 +258,22 @@ export default function CoursesPage() {
                     <ChevronRightOutlineIcon className="mt-0.5 h-4 w-4 shrink-0 text-ink-muted" />
                   </div>
 
-                  <div className="mt-3 flex flex-wrap items-center justify-between gap-2 border-t border-line/60 pt-2.5 text-xs">
-                    <span className="inline-flex items-center gap-1.5 font-medium text-ink-secondary">
-                      <ClockOutlineIcon className="h-3.5 w-3.5 text-teal" />
-                      {course.totalSessions != null
-                        ? `${course.totalSessions} buổi`
-                        : 'Liên hệ'}
-                    </span>
-                    <span className="inline-flex items-center gap-1.5 font-bold text-teal tabular-nums">
-                      <WalletOutlineIcon className="h-3.5 w-3.5 text-gold-active" />
-                      {course.defaultFee != null
-                        ? formatVnd(course.defaultFee)
-                        : 'Liên hệ học phí'}
-                    </span>
-                  </div>
+                  {(durationText || showFee) && (
+                    <div className="mt-3 flex flex-wrap items-center justify-between gap-2 border-t border-line/60 pt-2.5 text-xs">
+                      {durationText && (
+                        <span className="inline-flex items-center gap-1.5 font-medium text-ink-secondary">
+                          <ClockOutlineIcon className="h-3.5 w-3.5 text-teal" />
+                          {durationText}
+                        </span>
+                      )}
+                      {showFee && (
+                        <span className="inline-flex items-center gap-1.5 font-bold text-teal tabular-nums">
+                          <WalletOutlineIcon className="h-3.5 w-3.5 text-gold-active" />
+                          {formatVnd(course.defaultFee)}
+                        </span>
+                      )}
+                    </div>
+                  )}
                 </div>
               </Card>
             );

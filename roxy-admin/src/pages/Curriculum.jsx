@@ -226,7 +226,12 @@ export default function Curriculum() {
 
               <div className="pt-3 border-t border-line/60 flex items-center justify-between gap-3">
                 <span className="text-xs text-ink-muted tabular-nums">
-                  Chuẩn: <strong className="text-ink">{course.totalSessions || 0} buổi</strong>
+                  Chuẩn:{' '}
+                  <strong className="text-ink">
+                    {course.totalSessions
+                      ? `${course.totalSessions} ${course.durationUnit?.trim() || 'buổi'}`
+                      : '—'}
+                  </strong>
                 </span>
                 <SecondaryButton
                   as={Link}

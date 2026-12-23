@@ -1,6 +1,6 @@
 import { useState, useEffect } from 'react';
 import axiosClient from '../api/axiosClient';
-import { formatDate, formatDateTime } from '../utils/formatters';
+import { formatClassType, formatDate, formatDateTime } from '../utils/formatters';
 import { PrimaryButton, SecondaryButton, InputPill, CustomSelect, Badge } from './ui';
 import {
   POSITION_OPTIONS,
@@ -1116,7 +1116,7 @@ export function TeacherDetailDrawer({
                           {cls.className}
                         </p>
                         <p className="text-xs text-ink-secondary">
-                          {cls.courseName || 'Khóa học'} • {cls.classType || 'Offline'}
+                          {cls.courseName || 'Khóa học'} • {formatClassType(cls.classType)}
                         </p>
                       </div>
                       {classStatusBadge(cls.status)}

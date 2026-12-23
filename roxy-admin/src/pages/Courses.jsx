@@ -12,7 +12,23 @@ import {
   IconButton,
   InputPill,
   CustomSelect,
+  ComboInput,
 } from '../components/ui';
+
+const DURATION_UNIT_SUGGESTIONS = ['buổi/tháng', 'buổi', 'phút/case', 'ngày/tuần'];
+
+function formatCourseFee(fee) {
+  if (fee === null || fee === undefined || fee === '' || Number(fee) <= 0 || Number.isNaN(Number(fee))) {
+    return <span className="text-ink-muted italic font-sans font-normal">Chưa công bố</span>;
+  }
+  return formatCurrency(fee);
+}
+
+function formatCourseDuration(totalSessions, durationUnit) {
+  if (!totalSessions || Number(totalSessions) <= 0) return '—';
+  const unit = (durationUnit || '').trim() || 'buổi';
+  return `${totalSessions} ${unit}`;
+}
 
 const COURSE_IMAGE_ALLOWED_EXTENSIONS = ['.jpg', '.jpeg', '.png', '.gif', '.webp'];
 const COURSE_IMAGE_ALLOWED_MIME_TYPES = [
@@ -363,7 +379,7 @@ export default function Courses() {
                     <th className="px-3 py-2.5 whitespace-nowrap">Mã khóa</th>
                     <th className="px-3 py-2.5">Khóa học</th>
                     <th className="px-3 py-2.5">Giới thiệu ngắn</th>
-                    <th className="px-3 py-2.5 text-center whitespace-nowrap">Số buổi</th>
+                    <th className="px-3 py-2.5 text-center whitespace-nowrap">Thời lượng</th>
                     <th className="px-3 py-2.5 text-right whitespace-nowrap">Học phí chuẩn</th>
                     <th className="px-3 py-2.5 text-center whitespace-nowrap">Trạng thái</th>
                     <th scope="col" className="px-3 py-2.5 text-center whitespace-nowrap sticky right-0 z-20 bg-surface-subtle shadow-[-4px_0_8px_-4px_rgba(30,46,43,0.08)]">Thao tác</th>
@@ -403,10 +419,10 @@ export default function Courses() {
                           )}
                         </td>
                         <td className="px-3 py-2.5 text-center font-medium text-ink tabular-nums whitespace-nowrap">
-                          {c.totalSessions ? `${c.totalSessions} buổi` : '—'}
+                          {formatCourseDuration(c.totalSessions, c.durationUnit)}
                         </td>
                         <td className="px-3 py-2.5 text-right font-semibold text-teal font-mono tabular-nums whitespace-nowrap">
-                          {formatCurrency(c.defaultFee)}
+                          {formatCourseFee(c.defaultFee)}
                         </td>
                         <td className="px-3 py-2.5 text-center whitespace-nowrap">
                           {c.isActive ? (
@@ -505,10 +521,10 @@ export default function Courses() {
 
                     <div className="flex items-center justify-between text-xs pt-1 border-t border-line/60">
                       <span className="text-ink-muted">
-                        Thời lượng: <strong className="text-ink">{c.totalSessions || 0} buổi</strong>
+                        Thời lượng: <strong className="text-ink">{formatCourseDuration(c.totalSessions, c.durationUnit)}</strong>
                       </span>
                       <span className="font-bold text-teal font-mono tabular-nums">
-                        {formatCurrency(c.defaultFee)}
+                        {formatCourseFee(c.defaultFee)}
                       </span>
                     </div>
 
@@ -624,10 +640,13 @@ function CourseFormModal({ mode, course, onClose, onSuccess }) {
   const [content, setContent] = useState(course?.content || '');
   const [description, setDescription] = useState(course?.description || '');
   const [totalSessions, setTotalSessions] = useState(
-    course?.totalSessions !== undefined ? String(course.totalSessions) : '12'
+    course ? (course.totalSessions != null ? String(course.totalSessions) : '') : '12'
+  );
+  const [durationUnit, setDurationUnit] = useState(
+    course?.durationUnit?.trim() || 'buổi'
   );
   const [defaultFee, setDefaultFee] = useState(
-    course?.defaultFee !== undefined ? String(course.defaultFee) : '2500000'
+    course?.defaultFee != null ? String(course.defaultFee) : ''
   );
   const [isActive, setIsActive] = useState(course?.isActive ?? true);
 
@@ -638,8 +657,8 @@ function CourseFormModal({ mode, course, onClose, onSuccess }) {
   const [submitting, setSubmitting] = useState(false);
   const [formError, setFormError] = useState('');
 
-  const numFee = Number(defaultFee) || 0;
-  const numSessions = Number(totalSessions) || 0;
+  const trimmedFee = defaultFee.trim();
+  const parsedFee = trimmedFee === '' ? null : Number(trimmedFee);
   const hasPreviewError = Boolean(imageUrl && previewFailedUrl === imageUrl);
 
   const handleImageFileChange = async (e) => {
@@ -725,12 +744,24 @@ function CourseFormModal({ mode, course, onClose, onSuccess }) {
       setFormError('Mô tả chương trình không được vượt quá 500 ký tự.');
       return;
     }
-    if (numSessions <= 0) {
-      setFormError('Số buổi học phải là số nguyên lớn hơn 0.');
+    const trimmedSessions = totalSessions.trim();
+    const parsedSessions = trimmedSessions === '' ? null : Number(trimmedSessions);
+    if (
+      parsedSessions !== null &&
+      (!Number.isInteger(parsedSessions) || parsedSessions <= 0 || parsedSessions > 365)
+    ) {
+      setFormError('Số buổi học phải là số nguyên từ 1 đến 365 (hoặc để trống).');
       return;
     }
-    if (numFee < 0) {
-      setFormError('Học phí tiêu chuẩn không được âm.');
+
+    const trimmedUnit = durationUnit.trim();
+    if (trimmedUnit.length > 50) {
+      setFormError('Đơn vị số buổi không được vượt quá 50 ký tự.');
+      return;
+    }
+
+    if (parsedFee !== null && (Number.isNaN(parsedFee) || parsedFee <= 0)) {
+      setFormError('Học phí tiêu chuẩn phải lớn hơn 0 (hoặc để trống nếu chưa công bố).');
       return;
     }
 
@@ -743,8 +774,9 @@ function CourseFormModal({ mode, course, onClose, onSuccess }) {
         introduction: introduction.trim() || null,
         content: content.trim() || null,
         description: description.trim() || null,
-        totalSessions: numSessions,
-        defaultFee: numFee,
+        totalSessions: parsedSessions,
+        durationUnit: trimmedUnit || 'buổi',
+        defaultFee: parsedFee,
         isActive: isEdit ? Boolean(isActive) : true,
       };
 
@@ -975,9 +1007,9 @@ function CourseFormModal({ mode, course, onClose, onSuccess }) {
                   </div>
                 </div>
 
-                {/* Mã khóa học & Số buổi học */}
-                <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-                  <div>
+                {/* Mã khóa học, Số buổi học & Đơn vị */}
+                <div className="grid grid-cols-1 sm:grid-cols-12 gap-4">
+                  <div className="sm:col-span-5">
                     <label className="block text-xs font-semibold text-ink mb-1.5">
                       Mã khóa học <span className="text-ink-muted font-normal">(tùy chọn)</span>
                     </label>
@@ -991,38 +1023,54 @@ function CourseFormModal({ mode, course, onClose, onSuccess }) {
                     />
                   </div>
 
-                  <div>
-                    <label className="block text-xs font-semibold text-ink mb-1.5">
-                      Số buổi học <span className="text-rose-600">*</span>
-                    </label>
-                    <InputPill
-                      type="number"
-                      required
-                      min={1}
-                      max={365}
-                      value={totalSessions}
-                      onChange={(e) => setTotalSessions(e.target.value)}
-                    />
+                  <div className="sm:col-span-7 grid grid-cols-2 gap-3">
+                    <div>
+                      <label className="block text-xs font-semibold text-ink mb-1.5">
+                        Số buổi <span className="text-ink-muted font-normal">(tùy chọn)</span>
+                      </label>
+                      <InputPill
+                        type="number"
+                        min={1}
+                        max={365}
+                        placeholder="VD: 12"
+                        value={totalSessions}
+                        onChange={(e) => setTotalSessions(e.target.value)}
+                      />
+                    </div>
+                    <div>
+                      <label className="block text-xs font-semibold text-ink mb-1.5">
+                        Đơn vị
+                      </label>
+                      <ComboInput
+                        aria-label="Đơn vị số buổi"
+                        maxLength={50}
+                        placeholder="VD: buổi, buổi/tháng..."
+                        value={durationUnit}
+                        onChange={setDurationUnit}
+                        suggestions={DURATION_UNIT_SUGGESTIONS}
+                      />
+                    </div>
                   </div>
                 </div>
 
                 {/* Học phí tiêu chuẩn */}
                 <div>
                   <label className="block text-xs font-semibold text-ink mb-1.5">
-                    Học phí tiêu chuẩn (VNĐ) <span className="text-rose-600">*</span>
+                    Học phí tiêu chuẩn (VNĐ){' '}
+                    <span className="text-ink-muted font-normal">(tùy chọn — để trống nếu chưa công bố)</span>
                   </label>
                   <InputPill
                     type="number"
-                    required
-                    min={0}
+                    min={1}
                     step={50000}
+                    placeholder="Để trống nếu chưa công bố học phí"
                     value={defaultFee}
                     onChange={(e) => setDefaultFee(e.target.value)}
                     className="font-mono"
                   />
-                  {numFee > 0 && (
+                  {parsedFee !== null && !Number.isNaN(parsedFee) && parsedFee > 0 && (
                     <p className="mt-1.5 text-xs text-teal bg-gold-soft/70 border border-gold/40 rounded-card p-2.5 italic leading-relaxed">
-                      Bằng chữ: <strong>{numberToVietnameseWords(numFee)}</strong>
+                      Bằng chữ: <strong>{numberToVietnameseWords(parsedFee)}</strong>
                     </p>
                   )}
                 </div>
