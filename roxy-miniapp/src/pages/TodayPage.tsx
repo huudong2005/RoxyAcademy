@@ -307,13 +307,13 @@ export default function TodayPage() {
       )}
 
       {/* Khối 1 & 2: Lịch học hôm nay + Trạng thái điểm danh của từng buổi */}
-      <Card className="p-5 space-y-3.5">
+      <Card className="p-4 sm:p-5 space-y-3.5">
         <div className="flex items-center justify-between gap-2 border-b border-line/70 pb-3">
-          <div className="flex items-center gap-2">
-            <div className="flex h-8 w-8 items-center justify-center rounded-full bg-gold-soft border border-gold/30 text-teal">
+          <div className="flex min-w-0 flex-1 items-center gap-2">
+            <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-gold-soft border border-gold/30 text-teal">
               <CalendarOutlineIcon className="h-4 w-4" />
             </div>
-            <div>
+            <div className="min-w-0">
               <h3 className="text-sm font-bold text-ink">
                 Lịch học &amp; Điểm danh hôm nay
               </h3>
@@ -322,7 +322,9 @@ export default function TodayPage() {
               </p>
             </div>
           </div>
-          <Badge variant="gold">{todaySchedules.length} buổi</Badge>
+          <Badge variant="gold" className="shrink-0 whitespace-nowrap">
+            {todaySchedules.length} buổi
+          </Badge>
         </div>
 
         {loading ? (
@@ -371,20 +373,20 @@ export default function TodayPage() {
                         )}
                       </div>
                     </div>
-                    <Badge variant={attBadge.variant} className="shrink-0">
+                    <Badge variant={attBadge.variant} className="shrink-0 whitespace-nowrap">
                       {attBadge.label}
                     </Badge>
                   </div>
 
                   <div className="flex flex-wrap items-center justify-between gap-2 border-t border-line/60 pt-2 text-[11px] text-ink-secondary">
-                    <span className="inline-flex items-center gap-1 truncate">
+                    <span className="inline-flex min-w-0 items-center gap-1">
                       <UserOutlineIcon className="h-3.5 w-3.5 text-ink-muted shrink-0" />
-                      <span>
+                      <span className="truncate">
                         GV: <strong className="text-ink">{teacherDisplay}</strong>
                         {substituteTeacher ? ' (Dạy thay)' : ''}
                       </span>
                     </span>
-                    <Badge variant={schedStatus.variant}>
+                    <Badge variant={schedStatus.variant} className="shrink-0 whitespace-nowrap">
                       {schedStatus.label}
                     </Badge>
                   </div>
@@ -396,13 +398,13 @@ export default function TodayPage() {
       </Card>
 
       {/* Khối 3: Bài tập tới hạn (7 ngày tới) */}
-      <Card className="p-5 space-y-3.5">
+      <Card className="p-4 sm:p-5 space-y-3.5">
         <div className="flex items-center justify-between gap-2 border-b border-line/70 pb-3">
-          <div className="flex items-center gap-2">
-            <div className="flex h-8 w-8 items-center justify-center rounded-full bg-gold-soft border border-gold/30 text-teal">
+          <div className="flex min-w-0 flex-1 items-center gap-2">
+            <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-gold-soft border border-gold/30 text-teal">
               <BookOutlineIcon className="h-4 w-4" />
             </div>
-            <div>
+            <div className="min-w-0">
               <h3 className="text-sm font-bold text-ink">
                 Bài tập tới hạn
               </h3>
@@ -411,7 +413,9 @@ export default function TodayPage() {
               </p>
             </div>
           </div>
-          <Badge variant="neutral">{upcomingHomeworks.length} bài</Badge>
+          <Badge variant="neutral" className="shrink-0 whitespace-nowrap">
+            {upcomingHomeworks.length} bài
+          </Badge>
         </div>
 
         {loading ? (

@@ -288,14 +288,14 @@ export default function SchedulesPage() {
   return (
     <div className="tab-content mx-auto w-full max-w-lg space-y-4 px-4 pt-4 pb-28">
       {/* Header trang Lịch học & Điểm danh + Sub-tab chuyển chế độ */}
-      <Card large className="p-5 space-y-4">
+      <Card large className="p-4 sm:p-5 space-y-4">
         <div className="flex items-start justify-between gap-3">
           <div className="min-w-0">
             <p className="text-[11px] font-semibold uppercase tracking-[0.12em] text-ink-muted">
               THỜI KHÓA BIỂU &amp; CHUYÊN CẦN
             </p>
             <h2 className="mt-1 text-xl font-bold tracking-[-0.02em] text-ink">
-              Lịch học của {activeStudent.fullName}
+              Lịch học của con
             </h2>
             <p className="mt-1 text-xs leading-relaxed text-ink-secondary">
               Xem lịch học theo tuần và tra cứu lịch sử điểm danh 30 ngày qua.
@@ -306,18 +306,18 @@ export default function SchedulesPage() {
           </div>
         </div>
 
-        {/* Sub-tab Segmented Control: Lịch theo tuần vs Lịch sử điểm danh (30 ngày) */}
+        {/* Sub-tab Segmented Control: Lịch theo tuần vs Điểm danh 30 ngày */}
         <div
           role="tablist"
           aria-label="Chế độ xem lịch học và điểm danh"
-          className="grid grid-cols-2 gap-1.5 rounded-pill border border-line bg-surface-subtle p-1"
+          className="grid grid-cols-2 gap-1 sm:gap-1.5 rounded-pill border border-line bg-surface-subtle p-1"
         >
           <button
             type="button"
             role="tab"
             aria-selected={subView === 'week'}
             onClick={() => setSubView('week')}
-            className={`flex min-h-[38px] items-center justify-center gap-1.5 rounded-pill px-3 py-1.5 text-xs font-semibold transition-all duration-150 cursor-pointer ${
+            className={`flex min-h-[38px] items-center justify-center gap-1 sm:gap-1.5 rounded-pill px-2 sm:px-3 py-1.5 text-[11px] sm:text-xs font-semibold whitespace-nowrap transition-all duration-150 cursor-pointer ${
               subView === 'week'
                 ? 'bg-teal text-white shadow-xs'
                 : 'text-ink-secondary hover:text-ink'
@@ -331,14 +331,14 @@ export default function SchedulesPage() {
             role="tab"
             aria-selected={subView === 'history30'}
             onClick={() => setSubView('history30')}
-            className={`flex min-h-[38px] items-center justify-center gap-1.5 rounded-pill px-3 py-1.5 text-xs font-semibold transition-all duration-150 cursor-pointer ${
+            className={`flex min-h-[38px] items-center justify-center gap-1 sm:gap-1.5 rounded-pill px-2 sm:px-3 py-1.5 text-[11px] sm:text-xs font-semibold whitespace-nowrap transition-all duration-150 cursor-pointer ${
               subView === 'history30'
                 ? 'bg-teal text-white shadow-xs'
                 : 'text-ink-secondary hover:text-ink'
             }`}
           >
             <ClipboardCheckOutlineIcon className="h-3.5 w-3.5 shrink-0" />
-            <span>Điểm danh (30 ngày)</span>
+            <span>Điểm danh 30 ngày</span>
           </button>
         </div>
       </Card>
@@ -349,7 +349,7 @@ export default function SchedulesPage() {
           {/* Thanh điều hướng tuần: Tuần trước - Tuần này - Tuần sau */}
           <Card className="p-4 space-y-3">
             <div className="flex items-center justify-between gap-2">
-              <div>
+              <div className="min-w-0 flex-1">
                 <p className="text-[11px] font-medium text-ink-muted">
                   Khoảng thời gian (Thứ 2 – Chủ nhật)
                 </p>
@@ -357,32 +357,34 @@ export default function SchedulesPage() {
                   {weekRangeLabel}
                 </p>
               </div>
-              <Badge variant="gold">{weekSchedules.length} buổi</Badge>
+              <Badge variant="gold" className="shrink-0 whitespace-nowrap">
+                {weekSchedules.length} buổi
+              </Badge>
             </div>
 
-            <div className="grid grid-cols-3 gap-2">
+            <div className="grid grid-cols-3 gap-1.5 sm:gap-2">
               <button
                 type="button"
                 onClick={() => setWeekMonday((prev) => addDays(prev, -7))}
-                className="inline-flex min-h-[38px] items-center justify-center gap-1 rounded-pill border border-line bg-surface px-3 py-1.5 text-xs font-semibold text-teal hover:bg-mint-canvas active:scale-[0.98] transition-all cursor-pointer"
+                className="inline-flex min-h-[38px] items-center justify-center gap-0.5 sm:gap-1 rounded-pill border border-line bg-surface px-1.5 sm:px-3 py-1.5 text-[11px] sm:text-xs font-semibold text-teal whitespace-nowrap hover:bg-mint-canvas active:scale-[0.98] transition-all cursor-pointer"
               >
-                <ChevronLeftOutlineIcon className="h-3.5 w-3.5" />
+                <ChevronLeftOutlineIcon className="h-3 w-3 sm:h-3.5 sm:w-3.5 shrink-0" />
                 <span>Tuần trước</span>
               </button>
               <button
                 type="button"
                 onClick={() => setWeekMonday(getMondayOfWeek(new Date()))}
-                className="inline-flex min-h-[38px] items-center justify-center rounded-pill border border-gold/50 bg-gold-soft px-3 py-1.5 text-xs font-bold text-teal hover:bg-gold/30 active:scale-[0.98] transition-all cursor-pointer"
+                className="inline-flex min-h-[38px] items-center justify-center rounded-pill border border-gold/50 bg-gold-soft px-1.5 sm:px-3 py-1.5 text-[11px] sm:text-xs font-bold text-teal whitespace-nowrap hover:bg-gold/30 active:scale-[0.98] transition-all cursor-pointer"
               >
                 Tuần này
               </button>
               <button
                 type="button"
                 onClick={() => setWeekMonday((prev) => addDays(prev, 7))}
-                className="inline-flex min-h-[38px] items-center justify-center gap-1 rounded-pill border border-line bg-surface px-3 py-1.5 text-xs font-semibold text-teal hover:bg-mint-canvas active:scale-[0.98] transition-all cursor-pointer"
+                className="inline-flex min-h-[38px] items-center justify-center gap-0.5 sm:gap-1 rounded-pill border border-line bg-surface px-1.5 sm:px-3 py-1.5 text-[11px] sm:text-xs font-semibold text-teal whitespace-nowrap hover:bg-mint-canvas active:scale-[0.98] transition-all cursor-pointer"
               >
                 <span>Tuần sau</span>
-                <ChevronRightOutlineIcon className="h-3.5 w-3.5" />
+                <ChevronRightOutlineIcon className="h-3 w-3 sm:h-3.5 sm:w-3.5 shrink-0" />
               </button>
             </div>
           </Card>
@@ -440,20 +442,20 @@ export default function SchedulesPage() {
                     }`}
                   >
                     <div className="flex items-center justify-between gap-2 border-b border-line/70 pb-2.5">
-                      <div className="flex items-center gap-2">
-                        <span className="text-xs font-bold text-ink">
+                      <div className="flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1">
+                        <span className="text-xs font-bold text-ink whitespace-nowrap">
                           {day.label}
                         </span>
-                        <span className="text-xs text-ink-secondary tabular-nums">
+                        <span className="text-xs text-ink-secondary tabular-nums whitespace-nowrap">
                           ({day.fullDate})
                         </span>
                         {isToday && (
-                          <Badge variant="gold" className="px-2 py-0">
+                          <Badge variant="gold" className="px-2 py-0 shrink-0 whitespace-nowrap">
                             Hôm nay
                           </Badge>
                         )}
                       </div>
-                      <span className="text-[11px] font-medium text-ink-muted">
+                      <span className="text-[11px] font-medium text-ink-muted shrink-0 whitespace-nowrap">
                         {daySchedules.length > 0
                           ? `${daySchedules.length} buổi`
                           : 'Trống'}
@@ -489,7 +491,7 @@ export default function SchedulesPage() {
                                 </p>
                                 <Badge
                                   variant={statusMeta.variant}
-                                  className="shrink-0"
+                                  className="shrink-0 whitespace-nowrap"
                                 >
                                   {statusMeta.label}
                                 </Badge>
@@ -535,9 +537,9 @@ export default function SchedulesPage() {
 
       {/* ==================== CHẾ ĐỘ 2: LỊCH SỬ ĐIỂM DANH 30 NGÀY QUA ==================== */}
       {subView === 'history30' && (
-        <Card className="p-5 space-y-4">
+        <Card className="p-4 sm:p-5 space-y-4">
           <div className="flex items-center justify-between gap-2 border-b border-line/70 pb-3">
-            <div>
+            <div className="min-w-0 flex-1">
               <h3 className="text-sm font-bold text-ink">
                 Lịch sử điểm danh 30 ngày qua
               </h3>
@@ -546,7 +548,9 @@ export default function SchedulesPage() {
                 {formatDateDdMmYyyy(toLocalYyyyMmDd(addDays(new Date(), -1)))} (Mới nhất lên đầu)
               </p>
             </div>
-            <Badge variant="gold">{historyItems.length} buổi</Badge>
+            <Badge variant="gold" className="shrink-0 whitespace-nowrap">
+              {historyItems.length} buổi
+            </Badge>
           </div>
 
           {historyError && (
@@ -605,7 +609,7 @@ export default function SchedulesPage() {
                           </span>
                         </div>
                       </div>
-                      <Badge variant={attBadge.variant} className="shrink-0">
+                      <Badge variant={attBadge.variant} className="shrink-0 whitespace-nowrap">
                         {attBadge.label}
                       </Badge>
                     </div>
@@ -709,19 +713,20 @@ export default function SchedulesPage() {
               )}
 
               <div className="flex items-center justify-between gap-2">
-                <span className="text-ink-secondary">Trạng thái buổi học</span>
+                <span className="text-ink-secondary shrink-0">Trạng thái buổi học</span>
                 <Badge
                   variant={
                     getScheduleStatusMeta(selectedSchedule.status).variant
                   }
+                  className="shrink-0 whitespace-nowrap"
                 >
                   {getScheduleStatusMeta(selectedSchedule.status).label}
                 </Badge>
               </div>
 
               <div className="flex items-center justify-between gap-2 border-t border-line/70 pt-2.5">
-                <span className="text-ink-secondary">
-                  Điểm danh ({activeStudent.fullName})
+                <span className="text-ink-secondary shrink-0">
+                  Điểm danh
                 </span>
                 {modalAttLoading ? (
                   <span className="text-ink-muted">Đang kiểm tra...</span>
@@ -733,6 +738,7 @@ export default function SchedulesPage() {
                         selectedSchedule.hasAttendance
                       ).variant
                     }
+                    className="shrink-0 whitespace-nowrap"
                   >
                     {
                       getAttendanceBadgeMeta(

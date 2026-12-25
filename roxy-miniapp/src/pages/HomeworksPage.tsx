@@ -461,7 +461,7 @@ export default function HomeworksPage() {
   return (
     <div className="tab-content mx-auto w-full max-w-lg space-y-4 px-4 pt-4 pb-28">
       {/* Header trang Bài tập & Điểm số + Sub-tab */}
-      <Card large className="p-5 space-y-4">
+      <Card large className="p-4 sm:p-5 space-y-4">
         <div className="flex items-start justify-between gap-3">
           <div className="min-w-0">
             <p className="text-[11px] font-semibold uppercase tracking-[0.12em] text-ink-muted">
@@ -469,8 +469,8 @@ export default function HomeworksPage() {
             </p>
             <h2 className="mt-1 text-xl font-bold tracking-[-0.02em] text-ink">
               {subTab === 'homeworks'
-                ? `Bài tập của ${activeStudent.fullName}`
-                : `Điểm số của ${activeStudent.fullName}`}
+                ? 'Bài tập của con'
+                : 'Điểm số của con'}
             </h2>
             <p className="mt-1 text-xs leading-relaxed text-ink-secondary">
               {subTab === 'homeworks'
@@ -491,14 +491,14 @@ export default function HomeworksPage() {
         <div
           role="tablist"
           aria-label="Chuyển mục Bài tập và Điểm số"
-          className="grid grid-cols-2 gap-1.5 rounded-pill border border-line bg-surface-subtle p-1"
+          className="grid grid-cols-2 gap-1 sm:gap-1.5 rounded-pill border border-line bg-surface-subtle p-1"
         >
           <button
             type="button"
             role="tab"
             aria-selected={subTab === 'homeworks'}
             onClick={() => setSubTab('homeworks')}
-            className={`flex min-h-[38px] items-center justify-center gap-1.5 rounded-pill px-3 py-1.5 text-xs font-semibold transition-all duration-150 cursor-pointer ${
+            className={`flex min-h-[38px] items-center justify-center gap-1.5 rounded-pill px-2 sm:px-3 py-1.5 text-xs font-semibold whitespace-nowrap transition-all duration-150 cursor-pointer ${
               subTab === 'homeworks'
                 ? 'bg-teal text-white shadow-xs'
                 : 'text-ink-secondary hover:text-ink'
@@ -512,7 +512,7 @@ export default function HomeworksPage() {
             role="tab"
             aria-selected={subTab === 'grades'}
             onClick={() => setSubTab('grades')}
-            className={`flex min-h-[38px] items-center justify-center gap-1.5 rounded-pill px-3 py-1.5 text-xs font-semibold transition-all duration-150 cursor-pointer ${
+            className={`flex min-h-[38px] items-center justify-center gap-1.5 rounded-pill px-2 sm:px-3 py-1.5 text-xs font-semibold whitespace-nowrap transition-all duration-150 cursor-pointer ${
               subTab === 'grades'
                 ? 'bg-teal text-white shadow-xs'
                 : 'text-ink-secondary hover:text-ink'
@@ -528,7 +528,7 @@ export default function HomeworksPage() {
       {subTab === 'homeworks' && (
         <>
           {/* Chip lọc trạng thái */}
-          <div className="flex flex-wrap items-center gap-2">
+          <div className="flex flex-wrap items-center gap-1.5 sm:gap-2">
             {HOMEWORK_FILTER_CHIPS.map((chip) => {
               const isActive = hwFilter === chip.key;
               const count = hwCounts[chip.key];
@@ -537,7 +537,7 @@ export default function HomeworksPage() {
                   key={chip.key}
                   type="button"
                   onClick={() => setHwFilter(chip.key)}
-                  className={`inline-flex shrink-0 items-center gap-1.5 rounded-pill border px-3.5 py-2 text-xs font-semibold transition-all cursor-pointer ${
+                  className={`inline-flex shrink-0 items-center gap-1.5 rounded-pill border px-3 py-1.5 sm:px-3.5 sm:py-2 text-xs font-semibold whitespace-nowrap transition-all cursor-pointer ${
                     isActive
                       ? 'border-teal bg-teal text-white shadow-xs'
                       : 'border-line bg-surface text-ink-secondary hover:border-line-strong hover:text-ink'
@@ -665,10 +665,14 @@ export default function HomeworksPage() {
                           )}
                         </div>
                         <div className="flex flex-col items-end gap-1 shrink-0">
-                          <Badge variant={statusMeta.variant}>
+                          <Badge variant={statusMeta.variant} className="shrink-0 whitespace-nowrap">
                             {statusMeta.label}
                           </Badge>
-                          {overdue && <Badge variant="rose">Quá hạn</Badge>}
+                          {overdue && (
+                            <Badge variant="rose" className="shrink-0 whitespace-nowrap">
+                              Quá hạn
+                            </Badge>
+                          )}
                         </div>
                       </div>
 
@@ -681,13 +685,13 @@ export default function HomeworksPage() {
                       {(hw.attachmentUrl || hw.referenceLink) && (
                         <div className="flex flex-wrap items-center gap-2 text-[11px] font-medium">
                           {hw.attachmentUrl && (
-                            <span className="inline-flex items-center gap-1 rounded-pill border border-teal/25 bg-mint-canvas px-2.5 py-0.5 text-teal">
+                            <span className="inline-flex items-center gap-1 rounded-pill border border-teal/25 bg-mint-canvas px-2.5 py-0.5 text-teal whitespace-nowrap">
                               <FileTextOutlineIcon className="h-3 w-3 shrink-0" />
                               <span>Có tệp đính kèm</span>
                             </span>
                           )}
                           {hw.referenceLink && (
-                            <span className="inline-flex items-center gap-1 rounded-pill border border-blue-200 bg-blue-50 px-2.5 py-0.5 text-blue-700">
+                            <span className="inline-flex items-center gap-1 rounded-pill border border-blue-200 bg-blue-50 px-2.5 py-0.5 text-blue-700 whitespace-nowrap">
                               <LinkOutlineIcon className="h-3 w-3 shrink-0" />
                               <span>Có link tham khảo</span>
                             </span>
@@ -712,13 +716,13 @@ export default function HomeworksPage() {
                           </span>
                         </span>
 
-                        <div className="flex items-center gap-2">
+                        <div className="flex items-center gap-2 shrink-0">
                           {hasScore && (
-                            <span className="rounded-pill bg-emerald-50 border border-emerald-200 px-2 py-0.5 text-[11px] font-bold text-emerald-700 tabular-nums">
+                            <span className="rounded-pill bg-emerald-50 border border-emerald-200 px-2 py-0.5 text-[11px] font-bold text-emerald-700 tabular-nums whitespace-nowrap">
                               Điểm: {formatScoreValue(hw.submission?.score)}/10
                             </span>
                           )}
-                          <span className="font-semibold text-teal">
+                          <span className="font-semibold text-teal whitespace-nowrap">
                             Chi tiết →
                           </span>
                         </div>
@@ -745,7 +749,7 @@ export default function HomeworksPage() {
                 <button
                   type="button"
                   onClick={() => setExamTypeFilter('all')}
-                  className={`shrink-0 rounded-pill border px-3 py-1.5 text-xs font-semibold transition-all cursor-pointer ${
+                  className={`shrink-0 rounded-pill border px-3 py-1.5 text-xs font-semibold whitespace-nowrap transition-all cursor-pointer ${
                     examTypeFilter === 'all'
                       ? 'border-teal bg-teal text-white'
                       : 'border-line bg-surface-subtle text-ink-secondary hover:text-ink'
@@ -760,7 +764,7 @@ export default function HomeworksPage() {
                       key={opt.value}
                       type="button"
                       onClick={() => setExamTypeFilter(opt.value)}
-                      className={`shrink-0 rounded-pill border px-3 py-1.5 text-xs font-semibold transition-all cursor-pointer ${
+                      className={`shrink-0 rounded-pill border px-3 py-1.5 text-xs font-semibold whitespace-nowrap transition-all cursor-pointer ${
                         isActive
                           ? 'border-teal bg-teal text-white'
                           : 'border-line bg-surface-subtle text-ink-secondary hover:text-ink'
@@ -858,10 +862,10 @@ export default function HomeworksPage() {
                     <div className="flex items-start justify-between gap-3">
                       <div className="min-w-0 flex-1 space-y-1">
                         <div className="flex flex-wrap items-center gap-1.5">
-                          <Badge variant="gold">
+                          <Badge variant="gold" className="shrink-0 whitespace-nowrap">
                             {getExamTypeLabel(g.examType)}
                           </Badge>
-                          <span className="text-[11px] font-medium text-ink-muted tabular-nums">
+                          <span className="text-[11px] font-medium text-ink-muted tabular-nums whitespace-nowrap">
                             {g.examDate
                               ? formatDateDdMmYyyy(g.examDate)
                               : formatUtcDateDdMmYyyyVn(g.createdAt)}
@@ -987,9 +991,9 @@ export default function HomeworksPage() {
               </div>
 
               <div className="flex items-center justify-between gap-2">
-                <span className="text-ink-secondary">Trạng thái</span>
+                <span className="text-ink-secondary shrink-0">Trạng thái</span>
                 {selectedStatusMeta && (
-                  <Badge variant={selectedStatusMeta.variant}>
+                  <Badge variant={selectedStatusMeta.variant} className="shrink-0 whitespace-nowrap">
                     {selectedStatusMeta.label}
                   </Badge>
                 )}
