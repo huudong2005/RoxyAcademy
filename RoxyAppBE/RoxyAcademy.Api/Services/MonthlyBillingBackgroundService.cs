@@ -235,7 +235,7 @@ public class MonthlyBillingBackgroundService(
                         : "Thông báo học phí quá hạn";
                     var body = isDueSoon
                         ? $"Khoản thu \"{item.Tuition.Title}\" của học viên {item.StudentFullName} còn nợ {remaining:N0} đ, sắp đến hạn nộp ngày {item.Tuition.DueDate:dd/MM/yyyy}."
-                        : $"Khoản thu \"{item.Tuition.Title}\" của học viên {item.StudentFullName} đã quá hạn nộp (hạn {item.Tuition.DueDate:dd/MM/yyyy}), số tiền còn nợ {remaining:N0} đ. Vui lòng thanh toán sớm.";
+                        : $"Khoản thu \"{item.Tuition.Title}\" của học viên {item.StudentFullName} đã quá hạn nộp (hạn {item.Tuition.DueDate:dd/MM/yyyy}), số tiền còn nợ {remaining:N0} đ. Vui lòng liên hệ trung tâm (hotline 0326 538 824) để được hỗ trợ.";
 
                     notification = new Notification
                     {

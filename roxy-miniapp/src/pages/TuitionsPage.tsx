@@ -5,15 +5,12 @@ import React, {
   useRef,
   useState,
 } from 'react';
-import qrImage from '@/assets/QR.jpg';
 import {
   cancelLeaveRequest,
   createLeaveRequest,
   fetchStudentLeaveRequests,
   fetchStudentTuitions,
   fetchTuitionPayments,
-  submitPaymentReport,
-  uploadPaymentProof,
 } from '@/api/academicApi';
 import {
   AlertTriangleOutlineIcon,
@@ -21,12 +18,9 @@ import {
   CheckOutlineIcon,
   ClockOutlineIcon,
   CloseOutlineIcon,
-  CopyOutlineIcon,
-  ExternalLinkOutlineIcon,
   FileTextOutlineIcon,
-  ImageOutlineIcon,
+  PhoneOutlineIcon,
   RefreshOutlineIcon,
-  UploadOutlineIcon,
   UserOutlineIcon,
   WalletOutlineIcon,
 } from '@/components/icons';
@@ -92,20 +86,8 @@ const LEAVE_REASON_SUGGESTIONS: ReadonlyArray<string> = [
   'Đi du lịch',
 ];
 
-const BANK_INFO = {
-  bankName: 'MBBank',
-  accountHolder: 'CTY CP HOC VIEN ROXY',
-  accountNumber: '899388686',
-} as const;
-
-const MAX_UPLOAD_BYTES = 5 * 1024 * 1024;
-const ALLOWED_PROOF_MIME = new Set([
-  'image/jpeg',
-  'image/jpg',
-  'image/png',
-  'image/webp',
-]);
-const ALLOWED_PROOF_EXT = /\.(jpg|jpeg|png|webp)$/i;
+const HOTLINE_DISPLAY = '0326 538 824';
+const HOTLINE_TEL = '0326538824';
 
 function yyyyMmDdToDdMmYyyy(isoDate: string): string {
   const match = /^(\d{4})-(\d{2})-(\d{2})$/.exec(isoDate.trim());
@@ -162,31 +144,6 @@ function extractApiErrorMessage(err: any, fallback: string): string {
   return fallback;
 }
 
-async function copyTextToClipboard(text: string): Promise<boolean> {
-  try {
-    if (navigator?.clipboard?.writeText) {
-      await navigator.clipboard.writeText(text);
-      return true;
-    }
-  } catch {
-    // Fallback bên dưới
-  }
-  try {
-    const textarea = document.createElement('textarea');
-    textarea.value = text;
-    textarea.style.position = 'fixed';
-    textarea.style.opacity = '0';
-    document.body.appendChild(textarea);
-    textarea.focus();
-    textarea.select();
-    const ok = document.execCommand('copy');
-    document.body.removeChild(textarea);
-    return ok;
-  } catch {
-    return false;
-  }
-}
-
 export default function TuitionsPage() {
   const { activeStudent, studentsLoading } = useAuth();
   const [subTab, setSubTab] = useState<SubTabType>('tuitions');
@@ -197,26 +154,13 @@ export default function TuitionsPage() {
   const [tuitions, setTuitions] = useState<TuitionDto[]>([]);
   const [tuitionFilter, setTuitionFilter] = useState<TuitionFilterType>('all');
 
-  // Modal chi tiết khoản thu & báo chuyển khoản
+  // Modal chi tiết khoản thu
   const [selectedTuition, setSelectedTuition] = useState<TuitionDto | null>(
     null
   );
   const [paymentsLoading, setPaymentsLoading] = useState(false);
   const [paymentsError, setPaymentsError] = useState('');
   const [payments, setPayments] = useState<PaymentDto[]>([]);
-
-  const [showPaymentForm, setShowPaymentForm] = useState(false);
-  const [amountInput, setAmountInput] = useState('');
-  const [transactionCodeInput, setTransactionCodeInput] = useState('');
-  const [proofImageUrlInput, setProofImageUrlInput] = useState('');
-  const [paymentNoteInput, setPaymentNoteInput] = useState('');
-  const [uploadingProof, setUploadingProof] = useState(false);
-  const [uploadProofError, setUploadProofError] = useState('');
-  const [submittingPayment, setSubmittingPayment] = useState(false);
-  const [paymentSubmitError, setPaymentSubmitError] = useState('');
-  const [paymentSubmitSuccess, setPaymentSubmitSuccess] = useState('');
-  const [copiedField, setCopiedField] = useState<'stk' | 'content' | null>(null);
-  const proofInputRef = useRef<HTMLInputElement | null>(null);
 
   // ==================== STATE XIN NGHỈ ====================
   const todayLocal = toLocalYyyyMmDd(new Date());
@@ -314,7 +258,6 @@ export default function TuitionsPage() {
   useEffect(() => {
     if (studentsLoading) return;
     setSelectedTuition(null);
-    setShowPaymentForm(false);
     setConfirmCancelId(null);
     setLeaveSubmitSuccess('');
     setLeaveSubmitError('');
@@ -356,7 +299,7 @@ export default function TuitionsPage() {
       setPaymentsError(
         extractApiErrorMessage(
           err,
-          'Không thể tải lịch sử thanh toán. Vui lòng thử lại.'
+          'Không thể tải lịch sử các khoản đã nộp. Vui lòng thử lại.'
         )
       );
       setPayments([]);
@@ -366,130 +309,12 @@ export default function TuitionsPage() {
   }, []);
 
   const openTuitionModal = (t: TuitionDto) => {
-    const remaining = Number(t.remainingAmount) || 0;
-    const pending = Number(t.pendingAmount) || 0;
-    const availableToPay = Math.max(0, remaining - pending);
-
     setSelectedTuition(t);
-    setShowPaymentForm(false);
-    setAmountInput(availableToPay > 0 ? String(availableToPay) : '');
-    setTransactionCodeInput('');
-    setProofImageUrlInput('');
-    setPaymentNoteInput('');
-    setUploadProofError('');
-    setPaymentSubmitError('');
-    setPaymentSubmitSuccess('');
-    setCopiedField(null);
     loadPaymentsForTuition(t.id);
   };
 
   const closeTuitionModal = () => {
-    if (submittingPayment || uploadingProof) return;
     setSelectedTuition(null);
-    setShowPaymentForm(false);
-  };
-
-  const handleCopy = async (field: 'stk' | 'content', text: string) => {
-    const ok = await copyTextToClipboard(text);
-    if (ok) {
-      setCopiedField(field);
-      window.setTimeout(() => {
-        setCopiedField((prev) => (prev === field ? null : prev));
-      }, 1800);
-    }
-  };
-
-  const handleUploadProof = async (e: React.ChangeEvent<HTMLInputElement>) => {
-    const file = e.target.files?.[0];
-    e.target.value = '';
-    if (!file) return;
-
-    const extOk = ALLOWED_PROOF_EXT.test(file.name);
-    const mimeOk = ALLOWED_PROOF_MIME.has(file.type.toLowerCase());
-    if (!extOk || !mimeOk) {
-      setUploadProofError(
-        'Chỉ chấp nhận ảnh định dạng JPG, JPEG, PNG hoặc WEBP.'
-      );
-      return;
-    }
-    if (file.size > MAX_UPLOAD_BYTES) {
-      setUploadProofError('Dung lượng ảnh chứng từ tối đa 5MB.');
-      return;
-    }
-
-    setUploadingProof(true);
-    setUploadProofError('');
-    try {
-      const url = await uploadPaymentProof(file);
-      setProofImageUrlInput(url);
-    } catch (err: any) {
-      setUploadProofError(
-        extractApiErrorMessage(
-          err,
-          'Không thể tải ảnh chứng từ lên. Vui lòng thử lại.'
-        )
-      );
-    } finally {
-      setUploadingProof(false);
-    }
-  };
-
-  const handleSubmitPayment = async (e: React.FormEvent) => {
-    e.preventDefault();
-    if (!selectedTuition) return;
-
-    const parsedAmount = Number(amountInput);
-    if (!Number.isFinite(parsedAmount) || parsedAmount <= 0) {
-      setPaymentSubmitError('Vui lòng nhập số tiền thanh toán lớn hơn 0.');
-      return;
-    }
-
-    setSubmittingPayment(true);
-    setPaymentSubmitError('');
-    setPaymentSubmitSuccess('');
-
-    try {
-      const res = await submitPaymentReport({
-        tuitionId: selectedTuition.id,
-        amount: parsedAmount,
-        transactionCode: transactionCodeInput.trim() || null,
-        proofImageUrl: proofImageUrlInput.trim() || null,
-        note: paymentNoteInput.trim() || null,
-      });
-
-      setPaymentSubmitSuccess(
-        res?.message?.trim() ||
-          'Gửi yêu cầu thanh toán thành công, vui lòng chờ nhân viên xác nhận!'
-      );
-      setShowPaymentForm(false);
-      setTransactionCodeInput('');
-      setProofImageUrlInput('');
-      setPaymentNoteInput('');
-
-      const [updatedList] = await Promise.all([
-        loadTuitions(),
-        loadPaymentsForTuition(selectedTuition.id),
-      ]);
-      const refreshed = updatedList.find((item) => item.id === selectedTuition.id);
-      if (refreshed) {
-        setSelectedTuition(refreshed);
-        const nextAvail = Math.max(
-          0,
-          (Number(refreshed.remainingAmount) || 0) -
-            (Number(refreshed.pendingAmount) || 0)
-        );
-        setAmountInput(nextAvail > 0 ? String(nextAvail) : '');
-      }
-    } catch (err: any) {
-      setPaymentSubmitError(
-        extractApiErrorMessage(
-          err,
-          'Không thể gửi báo thanh toán. Vui lòng thử lại.'
-        )
-      );
-    } finally {
-      setSubmittingPayment(false);
-    }
   };
 
   // ==================== LOGIC XIN NGHỈ ====================
@@ -625,23 +450,6 @@ export default function TuitionsPage() {
     );
   }
 
-  // Biến dẫn xuất cho modal chi tiết khoản thu
-  const selectedRemaining = Number(selectedTuition?.remainingAmount) || 0;
-  const selectedPending = Number(selectedTuition?.pendingAmount) || 0;
-  const selectedAvailableToPay = Math.max(0, selectedRemaining - selectedPending);
-  const canReportPayment =
-    !!selectedTuition &&
-    !selectedTuition.isCancelled &&
-    selectedAvailableToPay > 0;
-  const isWaitingConfirmFull =
-    !!selectedTuition &&
-    !selectedTuition.isCancelled &&
-    selectedRemaining > 0 &&
-    selectedAvailableToPay <= 0;
-  const transferContent = selectedTuition
-    ? `HP ${selectedTuition.id} ${activeStudent.fullName}`.trim()
-    : '';
-
   return (
     <div className="tab-content mx-auto w-full max-w-lg space-y-4 px-4 pt-4 pb-28">
       {/* Sub-tab chuyển Học phí | Xin nghỉ */}
@@ -719,6 +527,23 @@ export default function TuitionsPage() {
             </Card>
           </div>
 
+          {/* Hướng dẫn liên hệ trung tâm nộp học phí */}
+          <Card className="border-gold/40 bg-gold-soft/30 p-3.5">
+            <div className="flex items-start gap-2.5 text-xs text-ink-secondary">
+              <PhoneOutlineIcon className="mt-0.5 h-4 w-4 shrink-0 text-teal" />
+              <p className="leading-relaxed">
+                Quý phụ huynh vui lòng liên hệ trung tâm để nộp học phí qua
+                Hotline:{' '}
+                <a
+                  href={`tel:${HOTLINE_TEL}`}
+                  className="font-bold text-teal underline underline-offset-2"
+                >
+                  {HOTLINE_DISPLAY}
+                </a>
+              </p>
+            </div>
+          </Card>
+
           {/* Chip lọc trạng thái học phí */}
           <div className="flex items-center gap-1.5 overflow-x-auto pb-1 no-scrollbar">
             {TUITION_FILTER_CHIPS.map((chip) => {
@@ -791,7 +616,6 @@ export default function TuitionsPage() {
             <div className="space-y-3">
               {filteredTuitions.map((t) => {
                 const statusMeta = getTuitionStatusMeta(t.status);
-                const pendingAmt = Number(t.pendingAmount) || 0;
                 return (
                   <Card
                     key={t.id}
@@ -862,12 +686,6 @@ export default function TuitionsPage() {
                         Xem chi tiết &rarr;
                       </span>
                     </div>
-
-                    {pendingAmt > 0 && (
-                      <div className="rounded-card border border-amber-200 bg-amber-50/80 px-3 py-1.5 text-xs font-medium text-amber-800 tabular-nums">
-                        Đang chờ xác nhận: {formatCurrency(pendingAmt)}
-                      </div>
-                    )}
                   </Card>
                 );
               })}
@@ -1211,7 +1029,7 @@ export default function TuitionsPage() {
         </>
       )}
 
-      {/* ==================== MODAL CHI TIẾT HỌC PHÍ & BÁO CHUYỂN KHOẢN ==================== */}
+      {/* ==================== MODAL CHI TIẾT HỌC PHÍ ==================== */}
       {selectedTuition && (
         <div
           role="dialog"
@@ -1286,264 +1104,26 @@ export default function TuitionsPage() {
               </div>
             )}
 
-            {/* Thông báo kết quả gửi thanh toán */}
-            {paymentSubmitSuccess && (
-              <div className="flex items-start gap-2 rounded-card border border-emerald-200 bg-emerald-50 p-3 text-xs text-emerald-800">
-                <CheckOutlineIcon className="mt-0.5 h-4 w-4 shrink-0 text-emerald-600" />
-                <span className="leading-relaxed">{paymentSubmitSuccess}</span>
-              </div>
-            )}
-
-            {/* Thông báo khi đang chờ duyệt đủ số nợ */}
-            {isWaitingConfirmFull && (
-              <div className="rounded-card border border-amber-200 bg-amber-50 p-3 text-xs font-medium text-amber-800 leading-relaxed">
-                Đang chờ nhân viên xác nhận, vui lòng chờ duyệt.
-              </div>
-            )}
-
-            {/* Nút mở form báo đã chuyển khoản */}
-            {canReportPayment && !showPaymentForm && (
-              <PrimaryButton
-                onClick={() => {
-                  setPaymentSubmitError('');
-                  setPaymentSubmitSuccess('');
-                  setAmountInput(String(selectedAvailableToPay));
-                  setShowPaymentForm(true);
-                }}
-                className="w-full"
-              >
-                Báo đã chuyển khoản
-              </PrimaryButton>
-            )}
-
-            {/* Form báo đã chuyển khoản */}
-            {canReportPayment && showPaymentForm && (
-              <form
-                onSubmit={handleSubmitPayment}
-                className="space-y-3 rounded-card border border-gold/50 bg-gold-soft/25 p-3.5"
-              >
-                <div className="flex items-center justify-between">
-                  <p className="text-xs font-bold uppercase tracking-wider text-teal">
-                    Thông tin chuyển khoản
-                  </p>
-                  <button
-                    type="button"
-                    onClick={() => setShowPaymentForm(false)}
-                    className="text-xs font-medium text-ink-secondary hover:text-teal cursor-pointer"
-                  >
-                    Thu gọn
-                  </button>
-                </div>
-
-                {/* Hộp thông tin ngân hàng */}
-                <div className="space-y-2 rounded-card border border-line bg-surface p-3 text-xs">
-                  <div className="flex items-center justify-between gap-2">
-                    <span className="text-ink-muted">Ngân hàng</span>
-                    <span className="font-semibold text-ink">
-                      {BANK_INFO.bankName}
-                    </span>
-                  </div>
-                  <div className="flex items-center justify-between gap-2">
-                    <span className="text-ink-muted">Chủ TK</span>
-                    <span className="font-semibold text-ink text-right">
-                      {BANK_INFO.accountHolder}
-                    </span>
-                  </div>
-                  <div className="flex items-center justify-between gap-2">
-                    <span className="text-ink-muted">Số TK</span>
-                    <div className="flex items-center gap-1.5">
-                      <span className="font-bold text-teal tabular-nums">
-                        {BANK_INFO.accountNumber}
-                      </span>
-                      <button
-                        type="button"
-                        onClick={() =>
-                          handleCopy('stk', BANK_INFO.accountNumber)
-                        }
-                        className="inline-flex items-center gap-1 rounded-pill border border-line bg-surface-subtle px-2 py-0.5 text-[11px] font-semibold text-teal hover:border-teal cursor-pointer"
-                      >
-                        <CopyOutlineIcon className="h-3 w-3" />
-                        <span>
-                          {copiedField === 'stk' ? 'Đã chép' : 'Sao chép'}
-                        </span>
-                      </button>
-                    </div>
-                  </div>
-                  <div className="flex items-center justify-between gap-2 pt-1 border-t border-line/60">
-                    <span className="shrink-0 text-ink-muted">Nội dung</span>
-                    <div className="flex items-center gap-1.5 min-w-0">
-                      <span className="truncate font-semibold text-ink">
-                        {transferContent}
-                      </span>
-                      <button
-                        type="button"
-                        onClick={() => handleCopy('content', transferContent)}
-                        className="inline-flex shrink-0 items-center gap-1 rounded-pill border border-line bg-surface-subtle px-2 py-0.5 text-[11px] font-semibold text-teal hover:border-teal cursor-pointer"
-                      >
-                        <CopyOutlineIcon className="h-3 w-3" />
-                        <span>
-                          {copiedField === 'content' ? 'Đã chép' : 'Sao chép'}
-                        </span>
-                      </button>
-                    </div>
-                  </div>
-                  <div className="pt-2 border-t border-line/60 flex justify-center">
-                    <img
-                      src={qrImage}
-                      alt="Mã QR chuyển khoản học phí"
-                      className="w-full max-w-[200px] h-auto rounded-lg object-contain"
-                    />
-                  </div>
-                </div>
-
-                {paymentSubmitError && (
-                  <div className="flex items-start gap-2 rounded-card border border-rose-200 bg-rose-50 p-2.5 text-xs text-rose-800">
-                    <AlertTriangleOutlineIcon className="mt-0.5 h-4 w-4 shrink-0 text-rose-600" />
-                    <span className="leading-relaxed">
-                      {paymentSubmitError}
-                    </span>
-                  </div>
-                )}
-
-                <div>
-                  <div className="mb-1 flex items-center justify-between">
-                    <label
-                      htmlFor="payment-amount-input"
-                      className="text-xs font-semibold text-ink"
-                    >
-                      Số tiền đã chuyển (đ){' '}
-                      <span className="text-rose-600">*</span>
-                    </label>
-                    <span className="text-[11px] text-ink-muted tabular-nums">
-                      Tối đa: {formatCurrency(selectedAvailableToPay)}
-                    </span>
-                  </div>
-                  <input
-                    id="payment-amount-input"
-                    type="number"
-                    min={1}
-                    step={1}
-                    value={amountInput}
-                    onChange={(e) => setAmountInput(e.target.value)}
-                    required
-                    className="w-full min-h-[42px] rounded-card border border-line bg-surface px-3 py-2 text-sm font-semibold text-ink tabular-nums focus:border-teal focus:outline-none focus:ring-2 focus:ring-teal/20"
-                  />
-                </div>
-
-                <div>
-                  <label
-                    htmlFor="payment-tx-input"
-                    className="mb-1 block text-xs font-semibold text-ink"
-                  >
-                    Mã giao dịch (tùy chọn)
-                  </label>
-                  <input
-                    id="payment-tx-input"
-                    type="text"
-                    maxLength={100}
-                    value={transactionCodeInput}
-                    onChange={(e) => setTransactionCodeInput(e.target.value)}
-                    placeholder="VD: FT261125..."
-                    className="w-full min-h-[40px] rounded-card border border-line bg-surface px-3 py-2 text-sm text-ink placeholder:text-ink-muted focus:border-teal focus:outline-none focus:ring-2 focus:ring-teal/20"
-                  />
-                </div>
-
-                {/* Upload ảnh chứng từ */}
-                <div className="space-y-1.5">
-                  <label className="block text-xs font-semibold text-ink">
-                    Ảnh chứng từ chuyển khoản (tùy chọn)
-                  </label>
-                  <input
-                    ref={proofInputRef}
-                    type="file"
-                    accept="image/jpeg,image/jpg,image/png,image/webp"
-                    onChange={handleUploadProof}
-                    className="hidden"
-                  />
-
-                  <div className="flex items-center gap-2">
-                    <SecondaryButton
-                      type="button"
-                      disabled={uploadingProof}
-                      onClick={() => proofInputRef.current?.click()}
-                      className="min-h-[38px] px-3.5 py-1.5 text-xs"
-                    >
-                      <UploadOutlineIcon className="h-3.5 w-3.5" />
-                      <span>
-                        {uploadingProof ? 'Đang tải ảnh...' : 'Chọn ảnh chứng từ'}
-                      </span>
-                    </SecondaryButton>
-
-                    {proofImageUrlInput && (
-                      <button
-                        type="button"
-                        onClick={() => setProofImageUrlInput('')}
-                        className="text-xs font-medium text-rose-600 hover:underline cursor-pointer"
-                      >
-                        Xóa ảnh
-                      </button>
-                    )}
-                  </div>
-
-                  {uploadProofError && (
-                    <p className="text-xs text-rose-600">{uploadProofError}</p>
-                  )}
-
-                  {proofImageUrlInput && (
-                    <div className="overflow-hidden rounded-card border border-line bg-surface p-2 space-y-1.5">
-                      <img
-                        src={proofImageUrlInput}
-                        alt="Ảnh chứng từ chuyển khoản"
-                        className="max-h-40 w-full rounded object-contain bg-surface-subtle"
-                      />
-                      <a
-                        href={proofImageUrlInput}
-                        target="_blank"
-                        rel="noopener noreferrer"
-                        className="inline-flex items-center gap-1 text-[11px] font-medium text-teal hover:underline"
-                      >
-                        <ImageOutlineIcon className="h-3.5 w-3.5" />
-                        <span>Xem ảnh gốc</span>
-                      </a>
-                    </div>
-                  )}
-                </div>
-
-                <div>
-                  <label
-                    htmlFor="payment-note-input"
-                    className="mb-1 block text-xs font-semibold text-ink"
-                  >
-                    Ghi chú (tùy chọn)
-                  </label>
-                  <textarea
-                    id="payment-note-input"
-                    rows={2}
-                    maxLength={500}
-                    value={paymentNoteInput}
-                    onChange={(e) => setPaymentNoteInput(e.target.value)}
-                    placeholder="Ghi chú thêm cho trung tâm..."
-                    className="w-full rounded-card border border-line bg-surface px-3 py-2 text-sm text-ink placeholder:text-ink-muted focus:border-teal focus:outline-none focus:ring-2 focus:ring-teal/20"
-                  />
-                </div>
-
-                <PrimaryButton
-                  type="submit"
-                  disabled={submittingPayment || uploadingProof}
-                  className="w-full"
+            {/* Hướng dẫn liên hệ trung tâm nộp học phí */}
+            <div className="flex items-start gap-2.5 rounded-card border border-gold/40 bg-gold-soft/30 p-3 text-xs text-ink-secondary">
+              <PhoneOutlineIcon className="mt-0.5 h-4 w-4 shrink-0 text-teal" />
+              <p className="leading-relaxed">
+                Quý phụ huynh vui lòng liên hệ trung tâm để nộp học phí qua
+                Hotline:{' '}
+                <a
+                  href={`tel:${HOTLINE_TEL}`}
+                  className="font-bold text-teal underline underline-offset-2"
                 >
-                  {submittingPayment
-                    ? 'Đang gửi xác nhận...'
-                    : 'Gửi xác nhận đã chuyển khoản'}
-                </PrimaryButton>
-              </form>
-            )}
+                  {HOTLINE_DISPLAY}
+                </a>
+              </p>
+            </div>
 
-            {/* Lịch sử thanh toán */}
+            {/* Lịch sử các khoản đã nộp */}
             <div className="space-y-2.5 border-t border-line/70 pt-3">
               <div className="flex items-center justify-between">
                 <h4 className="text-xs font-bold uppercase tracking-wider text-ink-muted">
-                  Lịch sử thanh toán
+                  Lịch sử các khoản đã nộp
                 </h4>
                 <button
                   type="button"
@@ -1568,7 +1148,7 @@ export default function TuitionsPage() {
                 </div>
               ) : payments.length === 0 ? (
                 <p className="rounded-card border border-line/70 bg-surface-subtle p-3 text-center text-xs text-ink-secondary">
-                  Chưa có giao dịch thanh toán nào cho khoản thu này.
+                  Chưa có lịch sử nộp học phí cho khoản thu này.
                 </p>
               ) : (
                 <div className="space-y-2">
@@ -1591,9 +1171,6 @@ export default function TuitionsPage() {
                             Thời gian:{' '}
                             {formatDateTimeLocalVn(p.paidAt || p.createdAt)}
                           </p>
-                          {p.transactionCode && (
-                            <p>Mã GD: {p.transactionCode}</p>
-                          )}
                           {p.confirmedByName && (
                             <p>
                               Xác nhận bởi: {p.confirmedByName}
@@ -1604,18 +1181,6 @@ export default function TuitionsPage() {
                           )}
                           {p.note && <p>Ghi chú: {p.note}</p>}
                         </div>
-
-                        {p.proofImageUrl && (
-                          <a
-                            href={p.proofImageUrl}
-                            target="_blank"
-                            rel="noopener noreferrer"
-                            className="inline-flex items-center gap-1 text-[11px] font-semibold text-teal hover:underline"
-                          >
-                            <ExternalLinkOutlineIcon className="h-3.5 w-3.5" />
-                            <span>Xem ảnh chứng từ</span>
-                          </a>
-                        )}
                       </div>
                     );
                   })}

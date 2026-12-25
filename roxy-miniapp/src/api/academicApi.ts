@@ -41,8 +41,6 @@ import {
   type StudentMonthlyStarsResponse,
   type SubmitHomeworkPayload,
   type SubmitHomeworkResponse,
-  type SubmitPaymentPayload,
-  type SubmitPaymentResponse,
   type TuitionDto,
   type UpdateMePayload,
 } from '@/types/academic';
@@ -365,7 +363,7 @@ export async function fetchStudentGrades(
     });
 }
 
-// ==================== HỌC PHÍ & BÁO THANH TOÁN ====================
+// ==================== HỌC PHÍ ====================
 
 /**
  * Lấy danh sách học phí của học viên: GET /Tuitions?studentId=.
@@ -393,7 +391,7 @@ export async function fetchStudentTuitions(
 }
 
 /**
- * Lấy lịch sử giao dịch thanh toán của 1 khoản thu: GET /Payments?tuitionId=.
+ * Lấy lịch sử các khoản đã nộp của 1 khoản thu: GET /Payments?tuitionId=.
  */
 export async function fetchTuitionPayments(
   tuitionId: number
@@ -403,50 +401,6 @@ export async function fetchTuitionPayments(
   });
   const list = unwrapArray<PaymentDto>(res.data);
   return list.sort((a, b) => compareUtcDateDesc(a.createdAt, b.createdAt));
-}
-
-/**
- * Phụ huynh báo đã chuyển khoản: POST /Payments.
- * Trạng thái tạo ra là PendingConfirm.
- */
-export async function submitPaymentReport(
-  payload: SubmitPaymentPayload
-): Promise<SubmitPaymentResponse> {
-  const res = await axiosClient.post<SubmitPaymentResponse>('/Payments', {
-    tuitionId: payload.tuitionId,
-    amount: payload.amount,
-    paymentMethod: 'BankTransfer',
-    transactionCode: payload.transactionCode?.trim() || null,
-    proofImageUrl: payload.proofImageUrl?.trim() || null,
-    note: payload.note?.trim() || null,
-    paidAt: new Date().toISOString(),
-  });
-  return res.data;
-}
-
-/**
- * Upload ảnh chứng từ chuyển khoản: POST /Uploads/image?folder=payments (field: file).
- * Chỉ nhận ảnh jpg/jpeg/png/webp, tối đa 5MB.
- */
-export async function uploadPaymentProof(file: File): Promise<string> {
-  const formData = new FormData();
-  formData.append('file', file);
-
-  const res = await axiosClient.post<{ url?: string }>(
-    '/Uploads/image?folder=payments',
-    formData,
-    {
-      headers: {
-        'Content-Type': 'multipart/form-data',
-      },
-    }
-  );
-
-  const url = res.data?.url;
-  if (!url || typeof url !== 'string') {
-    throw new Error('Máy chủ không trả về đường dẫn ảnh chứng từ.');
-  }
-  return url;
 }
 
 // ==================== XIN NGHỈ HỌC ====================

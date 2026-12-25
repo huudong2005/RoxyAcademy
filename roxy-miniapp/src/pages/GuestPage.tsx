@@ -65,7 +65,7 @@ const PRIVATE_FEATURES = [
     key: 'tuitions',
     label: 'Học phí',
     icon: WalletOutlineIcon,
-    reason: 'Vui lòng đăng nhập để xem thông tin học phí và thanh toán.',
+    reason: 'Vui lòng đăng nhập để xem thông tin học phí của bé.',
   },
   {
     key: 'notifications',

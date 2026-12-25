@@ -1,4 +1,5 @@
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
+import { useNavigate } from 'react-router-dom';
 import {
   fetchMyNotifications,
   markAllNotificationsRead,
@@ -40,6 +41,7 @@ interface NotificationsPageProps {
 export default function NotificationsPage({
   topBar = 'parent',
 }: NotificationsPageProps) {
+  const navigate = useNavigate();
   const { refreshBadge } = useAccountBadge();
 
   const [notifications, setNotifications] = useState<NotificationDto[]>([]);
@@ -88,6 +90,18 @@ export default function NotificationsPage({
       // Giữ nguyên trạng thái chưa đọc nếu lỗi mạng
     } finally {
       setMarkingId(null);
+    }
+  };
+
+  const handleNotificationClick = (notif: NotificationDto) => {
+    if (!notif.isRead) {
+      void handleMarkOneRead(notif);
+    }
+    if (
+      topBar === 'parent' &&
+      (notif.type === 'Tuition' || notif.type === 'Payment')
+    ) {
+      navigate('/tuitions');
     }
   };
 
@@ -223,15 +237,20 @@ export default function NotificationsPage({
       ) : (
         visibleNotifications.map((notif) => {
           const typeMeta = getNotificationTypeMeta(notif.type);
+          const isTuitionNotif =
+            topBar === 'parent' &&
+            (notif.type === 'Tuition' || notif.type === 'Payment');
           return (
             <Card
               key={notif.id}
-              interactive={!notif.isRead}
-              onClick={() => handleMarkOneRead(notif)}
+              interactive={!notif.isRead || isTuitionNotif}
+              onClick={() => handleNotificationClick(notif)}
               className={`p-4 ${
                 !notif.isRead
                   ? 'border-teal/40 bg-mint-canvas/70 cursor-pointer'
-                  : 'opacity-90'
+                  : isTuitionNotif
+                    ? 'opacity-90 cursor-pointer'
+                    : 'opacity-90'
               }`}
             >
               <div className="flex items-center justify-between gap-2">

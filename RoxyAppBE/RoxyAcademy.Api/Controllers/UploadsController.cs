@@ -1,5 +1,6 @@
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
+using RoxyAcademy.Api.Extensions;
 
 namespace RoxyAcademy.Api.Controllers;
 
@@ -65,6 +66,15 @@ public class UploadsController(IWebHostEnvironment env) : ControllerBase
             return BadRequest(new
             {
                 message = "Thư mục lưu ảnh không hợp lệ. Chỉ chấp nhận: payments, newsfeed, courses, general."
+            });
+        }
+
+        var role = User.GetRole();
+        if (string.Equals(safeFolder, "payments", StringComparison.Ordinal) && role is "Parent" or "Student")
+        {
+            return StatusCode(StatusCodes.Status403Forbidden, new
+            {
+                message = "Chức năng tải ảnh chứng từ thanh toán đã ngừng hỗ trợ. Vui lòng liên hệ trực tiếp trung tâm Roxy Academy (hotline 0326 538 824) để được hướng dẫn nộp học phí."
             });
         }
 

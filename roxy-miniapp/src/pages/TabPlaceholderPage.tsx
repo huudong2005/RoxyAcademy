@@ -48,10 +48,10 @@ export default function TabPlaceholderPage({ tab }: TabScreenProps) {
         };
       case '/tuitions':
         return {
-          eyebrow: 'HỌC PHÍ & THANH TOÁN',
+          eyebrow: 'THÔNG TIN HỌC PHÍ',
           title: 'Học phí',
           description:
-            'Tra cứu kỳ thu học phí, trạng thái biên lai và lịch sử thanh toán.',
+            'Tra cứu các khoản học phí, hạn nộp, trạng thái và lịch sử các khoản đã nộp.',
           Icon: WalletOutlineIcon,
         };
       case '/account':

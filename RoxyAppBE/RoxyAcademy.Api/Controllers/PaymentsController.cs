@@ -168,9 +168,14 @@ public class PaymentsController(RoxyDbContext db, IPaymentPdfService paymentPdfS
     [Authorize(Roles = "BranchManager,Parent,Student")]
     public async Task<ActionResult> CreatePayment(CreatePaymentRequest req)
     {
-        // Học viên CHỈ được xem học phí, KHÔNG được gửi thanh toán
-        if (Role == "Student")
-            return StatusCode(StatusCodes.Status403Forbidden, new { message = "Học viên chỉ có quyền xem học phí, không được phép thực hiện giao dịch thanh toán. Vui lòng liên hệ phụ huynh hoặc trung tâm." });
+        // Phụ huynh và học viên chỉ được xem học phí, KHÔNG được tự gửi báo thanh toán
+        if (Role is "Parent" or "Student")
+        {
+            return StatusCode(StatusCodes.Status403Forbidden, new
+            {
+                message = "Chức năng tự gửi báo thanh toán trực tuyến đã ngừng hỗ trợ. Vui lòng liên hệ trực tiếp trung tâm Roxy Academy (hotline 0326 538 824) để được hướng dẫn nộp học phí."
+            });
+        }
 
         var tuition = await db.Tuitions
             .Include(t => t.Student)

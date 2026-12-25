@@ -191,21 +191,6 @@ export interface PaymentDto {
   studentName?: string | null;
 }
 
-export interface SubmitPaymentPayload {
-  tuitionId: number;
-  amount: number;
-  transactionCode?: string | null;
-  proofImageUrl?: string | null;
-  note?: string | null;
-}
-
-export interface SubmitPaymentResponse {
-  message: string;
-  id: number;
-  status: string;
-  amount: number;
-}
-
 export type LeaveRequestStatus =
   | 'Pending'
   | 'Approved'
@@ -1007,7 +992,7 @@ export function getNotificationTypeMeta(type?: string | null): {
     case 'Tuition':
       return { label: 'Học phí', variant: 'amber' };
     case 'Payment':
-      return { label: 'Thanh toán', variant: 'emerald' };
+      return { label: 'Đã nộp học phí', variant: 'emerald' };
     case 'Leave':
       return { label: 'Xin nghỉ', variant: 'blue' };
     case 'Grade':
