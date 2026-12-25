@@ -31,6 +31,13 @@ const GRADE_OPTIONS = [
   'Lớp 3',
   'Lớp 4',
   'Lớp 5',
+  'Lớp 6',
+  'Lớp 7',
+  'Lớp 8',
+  'Lớp 9',
+  'Lớp 10',
+  'Lớp 11',
+  'Lớp 12',
 ] as const;
 
 const OTHER_GRADE_VALUE = '__other__';
@@ -622,7 +629,7 @@ export default function CourseRegisterPage() {
                   setCustomGrade(e.target.value);
                   setSubmitError(null);
                 }}
-                placeholder="Nhập khối lớp (ví dụ: Lớp 6, Tiền tiểu học...)"
+                placeholder="Nhập khối lớp (ví dụ: Tiền tiểu học...)"
                 disabled={submitting}
                 className="mt-2 w-full rounded-xl border border-line bg-surface px-3.5 py-2.5 text-sm text-ink outline-none focus:border-teal focus:ring-2 focus:ring-teal/15 disabled:bg-surface-subtle"
               />

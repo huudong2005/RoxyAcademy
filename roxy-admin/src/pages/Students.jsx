@@ -827,6 +827,16 @@ export default function Students() {
       return;
     }
 
+    const originalDob = editingStudent?.dob ? editingStudent.dob.split('T')[0] : '';
+    const dobChanged = !editingStudent || formData.dob !== originalDob;
+    if (dobChanged && formData.dob) {
+      const { min, max } = getDobBounds();
+      if (formData.dob < min || formData.dob > max) {
+        setFormError('Ngày sinh học viên phải nằm trong độ tuổi từ 5–17 tuổi.');
+        return;
+      }
+    }
+
     setFormSubmitting(true);
 
     try {
@@ -945,7 +955,7 @@ export default function Students() {
     }
 
     return (
-      <div className="inline-flex items-center gap-1.5">
+      <div className="inline-flex items-center justify-center gap-1.5">
         {genderInfo && (
           <Badge variant={genderInfo.variant} className="px-2 py-0.5 text-[10px]">
             {genderInfo.label}
@@ -966,10 +976,10 @@ export default function Students() {
     return `${year}-${month}-${day}`;
   };
 
-  // Giới hạn ngày sinh khi tạo mới: trẻ từ 5–11 tuổi tính từ ngày hiện tại
+  // Giới hạn ngày sinh khi tạo mới: trẻ từ 5–17 tuổi tính từ ngày hiện tại
   const getDobBounds = () => {
     const today = new Date();
-    const minDate = new Date(today.getFullYear() - 11, today.getMonth(), today.getDate());
+    const minDate = new Date(today.getFullYear() - 17, today.getMonth(), today.getDate());
     const maxDate = new Date(today.getFullYear() - 5, today.getMonth(), today.getDate());
     return {
       min: formatLocalDate(minDate),
@@ -1322,12 +1332,12 @@ export default function Students() {
           <table className="min-w-full divide-y divide-line text-left text-xs md:text-sm">
             <thead className="bg-surface-subtle border-b border-line text-[11px] uppercase font-semibold tracking-wider text-ink-muted">
               <tr>
-                <th scope="col" className="px-2 py-2.5">Học viên</th>
-                <th scope="col" className="px-2 py-2.5 whitespace-nowrap">Giới tính / Tuổi</th>
-                <th scope="col" className="px-2 py-2.5 whitespace-nowrap">Khối lớp</th>
-                <th scope="col" className="px-2 py-2.5">Lớp đang học</th>
-                <th scope="col" className="px-2 py-2.5">Giáo viên phụ trách</th>
-                <th scope="col" className="px-2 py-2.5">Trạng thái</th>
+                <th scope="col" className="px-2 py-2.5 text-left">Học viên</th>
+                <th scope="col" className="px-2 py-2.5 text-center whitespace-nowrap">Giới tính / Tuổi</th>
+                <th scope="col" className="px-2 py-2.5 text-center whitespace-nowrap">Khối lớp</th>
+                <th scope="col" className="px-2 py-2.5 text-center">Lớp đang học</th>
+                <th scope="col" className="px-2 py-2.5 text-center">Giáo viên phụ trách</th>
+                <th scope="col" className="px-2 py-2.5 text-center">Trạng thái</th>
                 <th scope="col" className="px-2 py-2.5 text-center whitespace-nowrap sticky right-0 z-20 bg-surface-subtle shadow-[-4px_0_8px_-4px_rgba(30,46,43,0.08)]">Thao tác</th>
               </tr>
             </thead>
@@ -1358,7 +1368,7 @@ export default function Students() {
                 students.map((stu) => (
                   <tr key={stu.id} className="hover:bg-mint-canvas/60 transition-colors duration-150 ease-out">
                     {/* Cột 1: Học viên */}
-                    <td className="px-2 py-2.5 max-w-[170px]">
+                    <td className="px-2 py-2.5 text-left max-w-[170px]">
                       <div className="flex items-center gap-2.5">
                         <StudentAvatar src={stu.avatarUrl} name={stu.fullName} sizeClass="h-9 w-9 shrink-0" textClass="text-xs" />
                         <div className="min-w-0">
@@ -1369,23 +1379,23 @@ export default function Students() {
                     </td>
 
                     {/* Cột 2: Giới tính / Tuổi */}
-                    <td className="px-2 py-2.5 whitespace-nowrap text-xs text-ink-secondary">
+                    <td className="px-2 py-2.5 text-center whitespace-nowrap text-xs text-ink-secondary">
                       {renderGenderAge(stu.gender, stu.dob)}
                     </td>
 
                     {/* Cột 3: Khối lớp */}
-                    <td className="px-2 py-2.5 whitespace-nowrap text-xs text-ink-secondary">
+                    <td className="px-2 py-2.5 text-center whitespace-nowrap text-xs text-ink-secondary">
                       {stu.grade || '—'}
                     </td>
 
                     {/* Cột 4: Lớp đang học */}
-                    <td className="px-2 py-2.5 min-w-[140px] max-w-[220px]">
+                    <td className="px-2 py-2.5 text-center min-w-[140px] max-w-[220px]">
                       {Array.isArray(stu.activeClasses) && stu.activeClasses.length > 0 ? (
-                        <div className="flex flex-col gap-1">
+                        <div className="flex flex-col items-center gap-1">
                           {stu.activeClasses.map((cls) => (
                             <div
                               key={cls.classId}
-                              className="h-6 flex items-center min-w-0"
+                              className="h-6 flex items-center justify-center min-w-0 max-w-full"
                               title={cls.className}
                             >
                               <span className="inline-block max-w-full truncate rounded-full bg-surface-subtle border border-line px-2.5 py-0.5 text-xs leading-tight font-medium text-ink-secondary">
@@ -1400,13 +1410,13 @@ export default function Students() {
                     </td>
 
                     {/* Cột 5: Giáo viên phụ trách */}
-                    <td className="px-2 py-2.5 min-w-[130px] max-w-[190px]">
+                    <td className="px-2 py-2.5 text-center min-w-[130px] max-w-[190px]">
                       {Array.isArray(stu.activeClasses) && stu.activeClasses.length > 0 ? (
-                        <div className="flex flex-col gap-1">
+                        <div className="flex flex-col items-center gap-1">
                           {stu.activeClasses.map((cls) => (
                             <div
                               key={cls.classId}
-                              className="h-6 flex items-center min-w-0 text-xs text-ink-secondary"
+                              className="h-6 flex items-center justify-center min-w-0 max-w-full text-xs text-ink-secondary"
                               title={cls.teacherName || undefined}
                             >
                               <span className="block max-w-full truncate">
@@ -1421,7 +1431,7 @@ export default function Students() {
                     </td>
 
                     {/* Cột 6: Trạng thái */}
-                    <td className="px-2 py-2.5 whitespace-nowrap">
+                    <td className="px-2 py-2.5 text-center whitespace-nowrap">
                       {renderStatusBadge(stu.status)}
                     </td>
 
@@ -1972,11 +1982,9 @@ export default function Students() {
                     onChange={(e) => setFormData({ ...formData, dob: e.target.value })}
                     className="w-full rounded-full border border-line bg-surface px-4 py-2.5 text-sm text-ink focus:border-gold focus:ring-2 focus:ring-gold/25 focus:outline-none"
                   />
-                  {!editingStudent && (
-                    <p className="mt-1 text-[11px] text-ink-muted">
-                      Trung tâm chỉ nhận trẻ từ 5–11 tuổi.
-                    </p>
-                  )}
+                  <p className="mt-1 text-[11px] text-ink-muted">
+                    Trung tâm chỉ nhận trẻ từ 5–17 tuổi.
+                  </p>
                 </div>
 
                 {/* Giới tính */}

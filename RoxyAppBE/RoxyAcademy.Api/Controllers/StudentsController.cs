@@ -32,8 +32,8 @@ public class StudentsController(RoxyDbContext db, IPasswordHasher<AppUser> hashe
         {
             var age = today.Year - dob.Value.Year;
             if (dob.Value > today.AddYears(-age)) age--;
-            if (checkMinAge && age < 5) return "Trung tâm chỉ nhận trẻ từ 5 tuổi.";
-            if (checkMaxAge && age > 11) return "Trung tâm chỉ nhận trẻ đến 11 tuổi.";
+            if (checkMinAge && age < 5) return "Trung tâm chỉ nhận học viên từ 5 tuổi.";
+            if (checkMaxAge && age > 17) return "Trung tâm chỉ nhận học viên đến 17 tuổi.";
         }
         return null;
     }
@@ -317,7 +317,7 @@ public class StudentsController(RoxyDbContext db, IPasswordHasher<AppUser> hashe
             return BadRequest(new { message = "Họ tên học viên là bắt buộc." });
 
         var dobChanged = req.DOB != student.Dob;
-        var dobError = ValidateDob(req.DOB, checkMinAge: dobChanged);
+        var dobError = ValidateDob(req.DOB, checkMinAge: dobChanged, checkMaxAge: dobChanged);
         if (dobError != null) return BadRequest(new { message = dobError });
 
         AppUser? parentUser = null;

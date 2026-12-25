@@ -223,6 +223,10 @@ public class CourseRegistrationsController(RoxyDbContext db) : ControllerBase
         var today = DateOnly.FromDateTime(DateTime.UtcNow.AddHours(7));
         if (dob > today) return "Ngày sinh không được ở tương lai.";
         if (dob.Value.Year < 1990) return "Ngày sinh không hợp lệ.";
+        var age = today.Year - dob.Value.Year;
+        if (dob.Value > today.AddYears(-age)) age--;
+        if (age < 5) return "Trung tâm chỉ nhận học viên từ 5 tuổi.";
+        if (age > 17) return "Trung tâm chỉ nhận học viên đến 17 tuổi.";
         return null;
     }
 
