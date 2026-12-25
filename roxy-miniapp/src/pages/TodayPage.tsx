@@ -1,4 +1,4 @@
-import React, { useCallback, useEffect, useState } from 'react';
+import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import {
   attachAttendanceForSchedules,
@@ -50,16 +50,22 @@ export default function TodayPage() {
   const [upcomingHomeworks, setUpcomingHomeworks] = useState<HomeworkDto[]>([]);
   const [monthTuitions, setMonthTuitions] = useState<TuitionDto[]>([]);
   const [monthlyStars, setMonthlyStars] = useState<StudentMonthlyStarsResponse | null>(null);
+  const requestIdRef = useRef(0);
 
   const loadTodayOverview = useCallback(async () => {
+    const requestId = ++requestIdRef.current;
+
     if (!activeStudent) {
       setTodaySchedules([]);
       setUpcomingHomeworks([]);
       setMonthTuitions([]);
       setMonthlyStars(null);
+      setError('');
+      setLoading(false);
       return;
     }
 
+    const studentId = activeStudent.id;
     setLoading(true);
     setError('');
 
@@ -70,7 +76,8 @@ export default function TodayPage() {
       const currentYearMonth = toLocalYearMonth(now);
       const vnYearMonth = getCurrentVnYearMonth();
 
-      const activeClassIds = await fetchActiveClassIdsForStudent(activeStudent.id);
+      const activeClassIds = await fetchActiveClassIdsForStudent(studentId);
+      if (requestId !== requestIdRef.current) return;
 
       const [rawSchedules, homeworks, tuitions, starsRes] = await Promise.all([
         fetchStudentSchedules({
@@ -83,27 +90,30 @@ export default function TodayPage() {
           dueDateTo: `${next7DaysStr}T23:59:59`,
           activeClassIds,
         }),
-        fetchCurrentMonthTuitionsForStudent(activeStudent.id, currentYearMonth),
+        fetchCurrentMonthTuitionsForStudent(studentId, currentYearMonth),
         fetchStudentMonthlyStars(
-          activeStudent.id,
+          studentId,
           vnYearMonth.year,
           vnYearMonth.month
         ),
       ]);
+      if (requestId !== requestIdRef.current) return;
 
       const sortedSchedules = [...rawSchedules].sort((a, b) =>
         (a.startTime || '').localeCompare(b.startTime || '')
       );
       const schedulesWithAtt = await attachAttendanceForSchedules(
         sortedSchedules,
-        activeStudent.id
+        studentId
       );
+      if (requestId !== requestIdRef.current) return;
 
       setTodaySchedules(schedulesWithAtt);
       setUpcomingHomeworks(homeworks);
       setMonthTuitions(tuitions);
       setMonthlyStars(starsRes);
     } catch (err: any) {
+      if (requestId !== requestIdRef.current) return;
       const apiMsg = err?.response?.data?.message;
       setError(
         typeof apiMsg === 'string' && apiMsg.trim()
@@ -111,15 +121,22 @@ export default function TodayPage() {
           : 'Không thể tải dữ liệu tổng quan hôm nay. Vui lòng kiểm tra kết nối và thử lại.'
       );
     } finally {
-      setLoading(false);
+      if (requestId === requestIdRef.current) {
+        setLoading(false);
+      }
     }
-  }, [activeStudent]);
+  }, [activeStudent?.id]);
 
   useEffect(() => {
+    setTodaySchedules([]);
+    setUpcomingHomeworks([]);
+    setMonthTuitions([]);
+    setMonthlyStars(null);
+    setError('');
     if (!studentsLoading) {
       loadTodayOverview();
     }
-  }, [studentsLoading, loadTodayOverview]);
+  }, [studentsLoading, activeStudent?.id, loadTodayOverview]);
 
   const now = new Date();
   const vnNow = getCurrentVnYearMonth();
@@ -190,7 +207,7 @@ export default function TodayPage() {
               BẢNG TIN HÔM NAY • {todayDisplay}
             </p>
             <h2 className="mt-1 text-xl font-bold tracking-[-0.02em] text-ink">
-              Hôm nay của {activeStudent.fullName}
+              Hôm nay của con
             </h2>
             <p className="mt-1 text-xs leading-relaxed text-ink-secondary">
               Tổng hợp lịch học, điểm danh, bài tập sắp tới hạn và học phí trong tháng.
@@ -201,15 +218,16 @@ export default function TodayPage() {
           </div>
         </div>
 
-        <div className="mt-4 flex flex-wrap items-center justify-between gap-2 rounded-card border border-line/80 bg-surface-subtle px-3.5 py-2.5">
-          <div className="min-w-0">
-            <p className="text-[11px] text-ink-muted">Học viên đang theo dõi</p>
-            <p className="truncate text-xs font-semibold text-ink">
-              {activeStudent.fullName}
-              {activeStudent.branchName ? ` • ${activeStudent.branchName}` : ''}
-            </p>
+        <div className="mt-4 flex items-center justify-between gap-2 rounded-card border border-line/80 bg-surface-subtle px-3.5 py-2.5">
+          <div className="flex min-w-0 items-center gap-1.5 text-xs font-medium text-ink-secondary">
+            <MapPinOutlineIcon className="h-3.5 w-3.5 shrink-0 text-teal" />
+            <span className="truncate">
+              {activeStudent.branchName || 'Roxy Academy'}
+            </span>
           </div>
-          <Badge variant="gold">Mã #{activeStudent.id}</Badge>
+          <Badge variant="gold" className="shrink-0 whitespace-nowrap">
+            Mã #{activeStudent.id}
+          </Badge>
         </div>
       </Card>
 
@@ -225,37 +243,40 @@ export default function TodayPage() {
             navigate('/evaluations');
           }
         }}
-        className="border-gold/50 bg-gradient-to-br from-gold-soft/75 via-surface to-surface p-5 cursor-pointer"
+        className="border-gold/50 bg-gradient-to-br from-gold-soft/75 via-surface to-surface p-4 sm:p-5 cursor-pointer space-y-3"
       >
-        <div className="flex items-center justify-between gap-3">
-          <div className="flex items-center gap-3 min-w-0">
-            <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full border border-gold/50 bg-gold-soft text-[#D9A441]">
-              <StarIcon filled className="h-5 w-5" />
+        <div className="flex items-center justify-between gap-2">
+          <div className="flex min-w-0 items-center gap-2.5">
+            <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full border border-gold/50 bg-gold-soft text-[#D9A441]">
+              <StarIcon filled className="h-4 w-4" />
             </div>
-            <div className="min-w-0">
-              <div className="flex items-center gap-2">
-                <h3 className="text-sm font-bold text-ink">Sao của con</h3>
-                <Badge variant="gold">Tháng {currentMonthLabel}</Badge>
-              </div>
-              {loading ? (
-                <div className="mt-1.5 h-4 w-36 animate-pulse rounded bg-surface-subtle" />
-              ) : (
-                <div className="mt-1 flex flex-wrap items-center gap-x-2.5 gap-y-0.5 text-xs">
-                  <span className="inline-flex items-center gap-1 font-bold text-teal tabular-nums">
-                    <StarIcon filled className="h-3.5 w-3.5 text-[#D9A441]" />
-                    {totalMonthStars} sao
-                  </span>
-                  <span className="text-ink-muted">•</span>
-                  <span className="text-ink-secondary tabular-nums">
-                    {evaluatedSessionsCount > 0
-                      ? `${evaluatedSessionsCount} buổi đã chấm`
-                      : 'Chưa có buổi chấm sao'}
-                  </span>
-                </div>
-              )}
-            </div>
+            <h3 className="text-sm font-bold text-ink whitespace-nowrap">
+              Sao của con
+            </h3>
           </div>
-          <div className="flex shrink-0 items-center gap-1 text-xs font-semibold text-teal">
+          <Badge variant="gold" className="shrink-0 whitespace-nowrap">
+            Tháng {currentMonthLabel}
+          </Badge>
+        </div>
+
+        <div className="flex items-center justify-between gap-2">
+          {loading ? (
+            <div className="h-4 w-40 animate-pulse rounded bg-surface-subtle" />
+          ) : (
+            <div className="flex min-w-0 flex-wrap items-center gap-x-2 gap-y-0.5 text-xs">
+              <span className="inline-flex items-center gap-1 font-bold text-teal tabular-nums whitespace-nowrap">
+                <StarIcon filled className="h-3.5 w-3.5 shrink-0 text-[#D9A441]" />
+                {totalMonthStars} sao
+              </span>
+              <span className="text-ink-muted">•</span>
+              <span className="text-ink-secondary tabular-nums whitespace-nowrap">
+                {evaluatedSessionsCount > 0
+                  ? `${evaluatedSessionsCount} buổi đã chấm`
+                  : 'Chưa có buổi chấm sao'}
+              </span>
+            </div>
+          )}
+          <div className="flex shrink-0 items-center gap-0.5 text-xs font-semibold text-teal whitespace-nowrap">
             <span>Chi tiết</span>
             <ChevronRightOutlineIcon className="h-4 w-4 text-teal" />
           </div>
@@ -433,14 +454,14 @@ export default function TodayPage() {
       </Card>
 
       {/* Khối 4: Học phí tháng này */}
-      <Card className="p-5 space-y-3.5">
+      <Card className="p-4 sm:p-5 space-y-3.5">
         <div className="flex items-center justify-between gap-2 border-b border-line/70 pb-3">
-          <div className="flex items-center gap-2">
-            <div className="flex h-8 w-8 items-center justify-center rounded-full bg-gold-soft border border-gold/30 text-teal">
+          <div className="flex min-w-0 items-center gap-2">
+            <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-gold-soft border border-gold/30 text-teal">
               <WalletOutlineIcon className="h-4 w-4" />
             </div>
-            <div>
-              <h3 className="text-sm font-bold text-ink">
+            <div className="min-w-0">
+              <h3 className="text-sm font-bold text-ink truncate">
                 Học phí tháng này
               </h3>
               <p className="text-[11px] text-ink-muted">
@@ -449,7 +470,10 @@ export default function TodayPage() {
             </div>
           </div>
           {monthTuitions.length > 0 && (
-            <Badge variant={totalRemaining > 0 ? 'amber' : 'emerald'}>
+            <Badge
+              variant={totalRemaining > 0 ? 'amber' : 'emerald'}
+              className="shrink-0 whitespace-nowrap px-2 sm:px-2.5 text-[10px] sm:text-[11px] tracking-normal sm:tracking-wider"
+            >
               {totalRemaining > 0 ? 'Còn khoản cần đóng' : 'Đã hoàn tất'}
             </Badge>
           )}
@@ -466,39 +490,39 @@ export default function TodayPage() {
             </p>
           </div>
         ) : (
-          <div className="grid grid-cols-3 gap-2.5">
-            <div className="rounded-card border border-line/80 bg-surface-subtle p-3">
-              <p className="text-[11px] font-medium text-ink-muted">
+          <div className="grid grid-cols-3 gap-2 sm:gap-2.5">
+            <div className="min-w-0 rounded-card border border-line/80 bg-surface-subtle p-2.5 sm:p-3">
+              <p className="text-[10px] sm:text-[11px] font-medium text-ink-muted whitespace-nowrap truncate">
                 Tổng phải đóng
               </p>
-              <p className="mt-1 text-xs sm:text-sm font-bold text-ink tabular-nums">
+              <p className="mt-1 text-[11px] sm:text-sm font-bold text-ink tabular-nums whitespace-nowrap">
                 {formatVnd(totalMustPay)}
               </p>
             </div>
-            <div className="rounded-card border border-emerald-200/80 bg-emerald-50/50 p-3">
-              <p className="text-[11px] font-medium text-emerald-800">
+            <div className="min-w-0 rounded-card border border-emerald-200/80 bg-emerald-50/50 p-2.5 sm:p-3">
+              <p className="text-[10px] sm:text-[11px] font-medium text-emerald-800 whitespace-nowrap truncate">
                 Đã đóng
               </p>
-              <p className="mt-1 text-xs sm:text-sm font-bold text-emerald-700 tabular-nums">
+              <p className="mt-1 text-[11px] sm:text-sm font-bold text-emerald-700 tabular-nums whitespace-nowrap">
                 {formatVnd(totalPaid)}
               </p>
             </div>
             <div
-              className={`rounded-card border p-3 ${
+              className={`min-w-0 rounded-card border p-2.5 sm:p-3 ${
                 totalRemaining > 0
                   ? 'border-amber-200 bg-amber-50/60'
                   : 'border-line/80 bg-surface-subtle'
               }`}
             >
               <p
-                className={`text-[11px] font-medium ${
+                className={`text-[10px] sm:text-[11px] font-medium whitespace-nowrap truncate ${
                   totalRemaining > 0 ? 'text-amber-800' : 'text-ink-muted'
                 }`}
               >
                 Còn nợ
               </p>
               <p
-                className={`mt-1 text-xs sm:text-sm font-bold tabular-nums ${
+                className={`mt-1 text-[11px] sm:text-sm font-bold tabular-nums whitespace-nowrap ${
                   totalRemaining > 0 ? 'text-amber-800' : 'text-ink'
                 }`}
               >

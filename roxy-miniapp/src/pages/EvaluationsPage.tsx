@@ -1,4 +1,4 @@
-import React, { useCallback, useEffect, useMemo, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { fetchStudentMonthlyStars } from '@/api/academicApi';
 import {
@@ -46,13 +46,17 @@ export default function EvaluationsPage() {
   const [data, setData] = useState<StudentMonthlyStarsResponse | null>(null);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState('');
+  const requestIdRef = useRef(0);
 
   const studentId = activeStudent?.id;
 
   const loadStars = useCallback(async () => {
+    const requestId = ++requestIdRef.current;
+
     if (!studentId) {
       setData(null);
       setError('');
+      setLoading(false);
       return;
     }
 
@@ -60,8 +64,10 @@ export default function EvaluationsPage() {
     setError('');
     try {
       const res = await fetchStudentMonthlyStars(studentId, year, month);
+      if (requestId !== requestIdRef.current) return;
       setData(res);
     } catch (err: any) {
+      if (requestId !== requestIdRef.current) return;
       setError(
         extractApiErrorMessage(
           err,
@@ -69,16 +75,17 @@ export default function EvaluationsPage() {
         )
       );
     } finally {
-      setLoading(false);
+      if (requestId === requestIdRef.current) {
+        setLoading(false);
+      }
     }
   }, [studentId, year, month]);
 
   useEffect(() => {
+    setData(null);
+    setError('');
     if (!studentsLoading && studentId) {
       loadStars();
-    } else if (!studentsLoading && !studentId) {
-      setData(null);
-      setError('');
     }
   }, [studentsLoading, studentId, loadStars]);
 

@@ -127,26 +127,35 @@ export default function HomeworksPage() {
   const [classFilter, setClassFilter] = useState<string>('all');
 
   const todayYyyyMmDd = toLocalYyyyMmDd(new Date());
+  const hwRequestIdRef = useRef(0);
+  const gradesRequestIdRef = useRef(0);
 
   const loadHomeworks = useCallback(async () => {
+    const requestId = ++hwRequestIdRef.current;
+
     if (!activeStudent) {
       setHomeworks([]);
+      setHwError('');
+      setHwLoading(false);
       return;
     }
 
+    const studentId = activeStudent.id;
     setHwLoading(true);
     setHwError('');
     try {
-      const activeClassIds = await fetchActiveClassIdsForStudent(
-        activeStudent.id
-      );
+      const activeClassIds = await fetchActiveClassIdsForStudent(studentId);
+      if (requestId !== hwRequestIdRef.current) return;
+
       const hwList = await fetchStudentHomeworks(activeClassIds);
-      const withSubs = await attachSubmissionsForHomeworks(
-        hwList,
-        activeStudent.id
-      );
+      if (requestId !== hwRequestIdRef.current) return;
+
+      const withSubs = await attachSubmissionsForHomeworks(hwList, studentId);
+      if (requestId !== hwRequestIdRef.current) return;
+
       setHomeworks(withSubs);
     } catch (err: any) {
+      if (requestId !== hwRequestIdRef.current) return;
       const apiMsg = err?.response?.data?.message;
       setHwError(
         typeof apiMsg === 'string' && apiMsg.trim()
@@ -154,22 +163,31 @@ export default function HomeworksPage() {
           : 'Không thể tải danh sách bài tập. Vui lòng thử lại.'
       );
     } finally {
-      setHwLoading(false);
+      if (requestId === hwRequestIdRef.current) {
+        setHwLoading(false);
+      }
     }
-  }, [activeStudent]);
+  }, [activeStudent?.id]);
 
   const loadGrades = useCallback(async () => {
+    const requestId = ++gradesRequestIdRef.current;
+
     if (!activeStudent) {
       setGrades([]);
+      setGradesError('');
+      setGradesLoading(false);
       return;
     }
 
+    const studentId = activeStudent.id;
     setGradesLoading(true);
     setGradesError('');
     try {
-      const list = await fetchStudentGrades(activeStudent.id);
+      const list = await fetchStudentGrades(studentId);
+      if (requestId !== gradesRequestIdRef.current) return;
       setGrades(list);
     } catch (err: any) {
+      if (requestId !== gradesRequestIdRef.current) return;
       const apiMsg = err?.response?.data?.message;
       setGradesError(
         typeof apiMsg === 'string' && apiMsg.trim()
@@ -177,9 +195,11 @@ export default function HomeworksPage() {
           : 'Không thể tải bảng điểm. Vui lòng thử lại.'
       );
     } finally {
-      setGradesLoading(false);
+      if (requestId === gradesRequestIdRef.current) {
+        setGradesLoading(false);
+      }
     }
-  }, [activeStudent]);
+  }, [activeStudent?.id]);
 
   // Tự động tải lại khi đổi con ở header hoặc đổi tab
   useEffect(() => {
@@ -194,10 +214,16 @@ export default function HomeworksPage() {
     }
   }, [studentsLoading, subTab, loadGrades]);
 
-  // Reset bộ lọc lớp và đóng modal khi đổi học viên
+  // Reset bộ lọc, xóa dữ liệu cũ và đóng modal khi đổi học viên
   useEffect(() => {
     setSelectedHw(null);
     setClassFilter('all');
+    setExamTypeFilter('all');
+    setHwFilter('all');
+    setHomeworks([]);
+    setGrades([]);
+    setHwError('');
+    setGradesError('');
   }, [activeStudent?.id]);
 
   // ==================== LOGIC LỌC BÀI TẬP ====================

@@ -1,7 +1,9 @@
-import React, { useCallback, useEffect, useState } from 'react';
+import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { fetchNewsfeeds } from '@/api/academicApi';
 import {
   AlertTriangleOutlineIcon,
+  ChevronLeftOutlineIcon,
+  ChevronRightOutlineIcon,
   ClockOutlineIcon,
   NewspaperOutlineIcon,
   PinOutlineIcon,
@@ -34,9 +36,14 @@ export default function NewsfeedPage({ topBar = 'parent' }: NewsfeedPageProps) {
   const [newsfeeds, setNewsfeeds] = useState<NewsfeedDto[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
-  const [expandedNewsIds, setExpandedNewsIds] = useState<Set<number>>(
-    () => new Set()
-  );
+  const [selectedNews, setSelectedNews] = useState<NewsfeedDto | null>(null);
+
+  const containerRef = useRef<HTMLDivElement | null>(null);
+  const savedScrollRef = useRef<{ windowY: number; mainTop: number }>({
+    windowY: 0,
+    mainTop: 0,
+  });
+  const shouldRestoreScrollRef = useRef(false);
 
   const loadNewsfeeds = useCallback(async () => {
     setLoading(true);
@@ -56,20 +63,124 @@ export default function NewsfeedPage({ topBar = 'parent' }: NewsfeedPageProps) {
     loadNewsfeeds();
   }, [loadNewsfeeds]);
 
-  const toggleNewsExpand = (id: number) => {
-    setExpandedNewsIds((prev) => {
-      const next = new Set(prev);
-      if (next.has(id)) {
-        next.delete(id);
-      } else {
-        next.add(id);
+  useEffect(() => {
+    const mainEl = containerRef.current?.closest('main');
+    if (selectedNews) {
+      window.scrollTo({ top: 0, behavior: 'auto' });
+      if (mainEl) {
+        mainEl.scrollTop = 0;
       }
-      return next;
-    });
+      return;
+    }
+
+    if (shouldRestoreScrollRef.current) {
+      shouldRestoreScrollRef.current = false;
+      const { windowY, mainTop } = savedScrollRef.current;
+      requestAnimationFrame(() => {
+        window.scrollTo({ top: windowY, behavior: 'auto' });
+        if (mainEl) {
+          mainEl.scrollTop = mainTop;
+        }
+      });
+    }
+  }, [selectedNews]);
+
+  const handleOpenDetail = (item: NewsfeedDto) => {
+    const mainEl = containerRef.current?.closest('main');
+    savedScrollRef.current = {
+      windowY: window.scrollY || document.documentElement.scrollTop || 0,
+      mainTop: mainEl ? mainEl.scrollTop : 0,
+    };
+    setSelectedNews(item);
   };
 
+  const handleBackToList = () => {
+    shouldRestoreScrollRef.current = true;
+    setSelectedNews(null);
+  };
+
+  if (selectedNews) {
+    return (
+      <div
+        ref={containerRef}
+        className="tab-content mx-auto flex w-full max-w-lg flex-col gap-3 px-4 pb-28 pt-4"
+      >
+        <div className="flex items-center justify-between gap-2">
+          <button
+            type="button"
+            onClick={handleBackToList}
+            className="inline-flex min-h-[40px] items-center gap-1.5 rounded-pill border border-line bg-surface px-3.5 py-1.5 text-xs font-semibold text-teal shadow-xs hover:bg-mint-canvas active:scale-[0.98] transition-transform cursor-pointer"
+          >
+            <ChevronLeftOutlineIcon className="h-4 w-4" />
+            <span>Quay lại bảng tin</span>
+          </button>
+        </div>
+
+        <Card large className="p-4 sm:p-5 space-y-4">
+          {(selectedNews.isPinned || selectedNews.branchName) && (
+            <div className="flex flex-wrap items-center gap-1.5">
+              {selectedNews.isPinned && (
+                <Badge variant="gold">
+                  <PinOutlineIcon className="h-3 w-3" />
+                  Đã ghim
+                </Badge>
+              )}
+              {selectedNews.branchName && (
+                <Badge variant="neutral">{selectedNews.branchName}</Badge>
+              )}
+            </div>
+          )}
+
+          <div className="space-y-2">
+            <h1 className="text-lg font-bold text-ink leading-snug break-words">
+              {selectedNews.title}
+            </h1>
+
+            <div className="flex flex-wrap items-center gap-x-2 gap-y-1 text-xs text-ink-muted">
+              {selectedNews.createdByName && (
+                <span>{selectedNews.createdByName}</span>
+              )}
+              {selectedNews.createdByName && <span>•</span>}
+              <span className="inline-flex items-center gap-1">
+                <ClockOutlineIcon className="h-3.5 w-3.5" />
+                {formatRelativeTimeVi(selectedNews.createdAt)}
+              </span>
+            </div>
+          </div>
+
+          {selectedNews.imageUrl && (
+            <div className="overflow-hidden rounded-xl border border-line/70 bg-surface-subtle">
+              <img
+                src={selectedNews.imageUrl}
+                alt={selectedNews.title}
+                className="w-full h-auto max-h-[75vh] object-contain"
+              />
+            </div>
+          )}
+
+          <div className="border-t border-line/60 pt-3">
+            <p className="whitespace-pre-line break-words text-sm leading-relaxed text-ink-secondary">
+              {selectedNews.content}
+            </p>
+          </div>
+        </Card>
+
+        <SecondaryButton
+          onClick={handleBackToList}
+          className="w-full min-h-[42px] text-xs"
+        >
+          <ChevronLeftOutlineIcon className="h-4 w-4" />
+          <span>Quay lại danh sách bảng tin</span>
+        </SecondaryButton>
+      </div>
+    );
+  }
+
   return (
-    <div className="tab-content mx-auto flex w-full max-w-lg flex-col gap-3 px-4 pb-28 pt-4">
+    <div
+      ref={containerRef}
+      className="tab-content mx-auto flex w-full max-w-lg flex-col gap-3 px-4 pb-28 pt-4"
+    >
       {topBar === 'teacher' ? <TeacherTopBar /> : <TodayTopBar />}
 
       <div className="flex items-center justify-between gap-2">
@@ -129,16 +240,22 @@ export default function NewsfeedPage({ topBar = 'parent' }: NewsfeedPageProps) {
           </p>
         </Card>
       ) : (
-        newsfeeds.map((item) => {
-          const isExpanded = expandedNewsIds.has(item.id);
-          const isLong = item.content.length > 140;
-          return (
-            <Card
-              key={item.id}
-              interactive
-              onClick={() => toggleNewsExpand(item.id)}
-              className="overflow-hidden p-4 cursor-pointer"
-            >
+        newsfeeds.map((item) => (
+          <Card
+            key={item.id}
+            interactive
+            role="button"
+            tabIndex={0}
+            onClick={() => handleOpenDetail(item)}
+            onKeyDown={(e) => {
+              if (e.key === 'Enter' || e.key === ' ') {
+                e.preventDefault();
+                handleOpenDetail(item);
+              }
+            }}
+            className="overflow-hidden p-4 cursor-pointer"
+          >
+            {(item.isPinned || item.branchName) && (
               <div className="flex flex-wrap items-center gap-1.5">
                 {item.isPinned && (
                   <Badge variant="gold">
@@ -150,47 +267,42 @@ export default function NewsfeedPage({ topBar = 'parent' }: NewsfeedPageProps) {
                   <Badge variant="neutral">{item.branchName}</Badge>
                 )}
               </div>
+            )}
 
-              <h3 className="mt-2 text-base font-bold text-ink leading-snug">
-                {item.title}
-              </h3>
+            <h3 className="mt-2 text-base font-bold text-ink leading-snug break-words">
+              {item.title}
+            </h3>
 
-              <div className="mt-1.5 flex flex-wrap items-center gap-x-2 gap-y-1 text-xs text-ink-muted">
-                {item.createdByName && <span>{item.createdByName}</span>}
-                {item.createdByName && <span>•</span>}
-                <span className="inline-flex items-center gap-1">
-                  <ClockOutlineIcon className="h-3.5 w-3.5" />
-                  {formatRelativeTimeVi(item.createdAt)}
-                </span>
+            <div className="mt-1.5 flex flex-wrap items-center gap-x-2 gap-y-1 text-xs text-ink-muted">
+              {item.createdByName && <span>{item.createdByName}</span>}
+              {item.createdByName && <span>•</span>}
+              <span className="inline-flex items-center gap-1">
+                <ClockOutlineIcon className="h-3.5 w-3.5" />
+                {formatRelativeTimeVi(item.createdAt)}
+              </span>
+            </div>
+
+            {item.imageUrl && (
+              <div className="mt-3 overflow-hidden rounded-xl border border-line/70 bg-surface-subtle">
+                <img
+                  src={item.imageUrl}
+                  alt={item.title}
+                  loading="lazy"
+                  className="max-h-60 w-full object-cover"
+                />
               </div>
+            )}
 
-              {item.imageUrl && (
-                <div className="mt-3 overflow-hidden rounded-xl border border-line/70 bg-surface-subtle">
-                  <img
-                    src={item.imageUrl}
-                    alt={item.title}
-                    loading="lazy"
-                    className="max-h-60 w-full object-cover"
-                  />
-                </div>
-              )}
+            <p className="mt-3 line-clamp-3 whitespace-pre-line break-words text-sm leading-relaxed text-ink-secondary">
+              {item.content}
+            </p>
 
-              <p
-                className={`mt-3 whitespace-pre-line text-sm leading-relaxed text-ink-secondary ${
-                  isExpanded ? '' : 'line-clamp-3'
-                }`}
-              >
-                {item.content}
-              </p>
-
-              {isLong && (
-                <span className="mt-2 inline-block text-xs font-semibold text-teal">
-                  {isExpanded ? 'Thu gọn' : 'Xem thêm'}
-                </span>
-              )}
-            </Card>
-          );
-        })
+            <div className="mt-2.5 inline-flex items-center gap-1 text-xs font-semibold text-teal">
+              <span>Đọc chi tiết</span>
+              <ChevronRightOutlineIcon className="h-3.5 w-3.5" />
+            </div>
+          </Card>
+        ))
       )}
     </div>
   );

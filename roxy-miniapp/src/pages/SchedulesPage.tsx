@@ -1,4 +1,4 @@
-import React, { useCallback, useEffect, useMemo, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   attachAttendanceForSchedules,
   fetchActiveClassIdsForStudent,
@@ -94,28 +94,39 @@ export default function SchedulesPage() {
   }, [weekDays]);
 
   const todayStr = toLocalYyyyMmDd(new Date());
+  const weekRequestIdRef = useRef(0);
+  const historyRequestIdRef = useRef(0);
+  const detailRequestIdRef = useRef(0);
 
   const loadWeeklySchedules = useCallback(async () => {
+    const requestId = ++weekRequestIdRef.current;
+
     if (!activeStudent) {
       setWeekSchedules([]);
+      setWeekError('');
+      setWeekLoading(false);
       return;
     }
 
+    const studentId = activeStudent.id;
     setWeekLoading(true);
     setWeekError('');
     try {
       const mondayStr = toLocalYyyyMmDd(weekMonday);
       const sundayStr = toLocalYyyyMmDd(addDays(weekMonday, 6));
-      const activeClassIds = await fetchActiveClassIdsForStudent(
-        activeStudent.id
-      );
+      const activeClassIds = await fetchActiveClassIdsForStudent(studentId);
+      if (requestId !== weekRequestIdRef.current) return;
+
       const list = await fetchStudentSchedules({
         fromDate: mondayStr,
         toDate: sundayStr,
         activeClassIds,
       });
+      if (requestId !== weekRequestIdRef.current) return;
+
       setWeekSchedules(list);
     } catch (err: any) {
+      if (requestId !== weekRequestIdRef.current) return;
       const apiMsg = err?.response?.data?.message;
       setWeekError(
         typeof apiMsg === 'string' && apiMsg.trim()
@@ -123,16 +134,23 @@ export default function SchedulesPage() {
           : 'Không thể tải lịch học theo tuần. Vui lòng thử lại.'
       );
     } finally {
-      setWeekLoading(false);
+      if (requestId === weekRequestIdRef.current) {
+        setWeekLoading(false);
+      }
     }
-  }, [activeStudent, weekMonday]);
+  }, [activeStudent?.id, weekMonday]);
 
   const loadAttendanceHistory30Days = useCallback(async () => {
+    const requestId = ++historyRequestIdRef.current;
+
     if (!activeStudent) {
       setHistoryItems([]);
+      setHistoryError('');
+      setHistoryLoading(false);
       return;
     }
 
+    const studentId = activeStudent.id;
     setHistoryLoading(true);
     setHistoryError('');
     try {
@@ -140,14 +158,15 @@ export default function SchedulesPage() {
       const from30Str = toLocalYyyyMmDd(addDays(now, -30));
       const yesterdayStr = toLocalYyyyMmDd(addDays(now, -1));
 
-      const activeClassIds = await fetchActiveClassIdsForStudent(
-        activeStudent.id
-      );
+      const activeClassIds = await fetchActiveClassIdsForStudent(studentId);
+      if (requestId !== historyRequestIdRef.current) return;
+
       const rawSchedules = await fetchStudentSchedules({
         fromDate: from30Str,
         toDate: yesterdayStr,
         activeClassIds,
       });
+      if (requestId !== historyRequestIdRef.current) return;
 
       // Sắp xếp mới nhất lên đầu (studyDate giảm dần, startTime giảm dần)
       const sortedDesc = [...rawSchedules].sort((a, b) => {
@@ -158,10 +177,13 @@ export default function SchedulesPage() {
 
       const withAtt = await attachAttendanceForSchedules(
         sortedDesc,
-        activeStudent.id
+        studentId
       );
+      if (requestId !== historyRequestIdRef.current) return;
+
       setHistoryItems(withAtt);
     } catch (err: any) {
+      if (requestId !== historyRequestIdRef.current) return;
       const apiMsg = err?.response?.data?.message;
       setHistoryError(
         typeof apiMsg === 'string' && apiMsg.trim()
@@ -169,9 +191,24 @@ export default function SchedulesPage() {
           : 'Không thể tải lịch sử điểm danh 30 ngày qua. Vui lòng thử lại.'
       );
     } finally {
-      setHistoryLoading(false);
+      if (requestId === historyRequestIdRef.current) {
+        setHistoryLoading(false);
+      }
     }
-  }, [activeStudent]);
+  }, [activeStudent?.id]);
+
+  // Đóng modal và xóa dữ liệu cũ khi đổi học viên
+  useEffect(() => {
+    detailRequestIdRef.current += 1;
+    setSelectedSchedule(null);
+    setModalAttStatus(null);
+    setModalAttNote(null);
+    setModalAttLoading(false);
+    setWeekSchedules([]);
+    setHistoryItems([]);
+    setWeekError('');
+    setHistoryError('');
+  }, [activeStudent?.id]);
 
   useEffect(() => {
     if (!studentsLoading && subView === 'week') {
@@ -186,25 +223,31 @@ export default function SchedulesPage() {
   }, [studentsLoading, subView, loadAttendanceHistory30Days]);
 
   const handleOpenScheduleDetail = async (sched: ScheduleDto) => {
+    const requestId = ++detailRequestIdRef.current;
     setSelectedSchedule(sched);
     setModalAttStatus(null);
     setModalAttNote(null);
 
     if (sched.hasAttendance && activeStudent) {
+      const studentId = activeStudent.id;
       setModalAttLoading(true);
       try {
         const att = await fetchStudentAttendanceForSchedule(
           sched.id,
-          activeStudent.id
+          studentId
         );
+        if (requestId !== detailRequestIdRef.current) return;
         if (att) {
           setModalAttStatus(att.status ?? null);
           setModalAttNote(att.note ?? null);
         }
       } catch {
+        if (requestId !== detailRequestIdRef.current) return;
         setModalAttStatus(null);
       } finally {
-        setModalAttLoading(false);
+        if (requestId === detailRequestIdRef.current) {
+          setModalAttLoading(false);
+        }
       }
     } else {
       setModalAttLoading(false);

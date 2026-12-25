@@ -240,21 +240,30 @@ export default function TuitionsPage() {
   const [cancellingId, setCancellingId] = useState<number | null>(null);
   const [cancelActionError, setCancelActionError] = useState('');
   const [cancelActionSuccess, setCancelActionSuccess] = useState('');
+  const tuitionsRequestIdRef = useRef(0);
+  const leavesRequestIdRef = useRef(0);
 
   // ==================== TẢI DỮ LIỆU ====================
   const loadTuitions = useCallback(async (): Promise<TuitionDto[]> => {
+    const requestId = ++tuitionsRequestIdRef.current;
+
     if (!activeStudent) {
       setTuitions([]);
+      setTuitionsError('');
       setTuitionsLoading(false);
       return [];
     }
+
+    const studentId = activeStudent.id;
     setTuitionsLoading(true);
     setTuitionsError('');
     try {
-      const list = await fetchStudentTuitions(activeStudent.id);
+      const list = await fetchStudentTuitions(studentId);
+      if (requestId !== tuitionsRequestIdRef.current) return [];
       setTuitions(list);
       return list;
     } catch (err: any) {
+      if (requestId !== tuitionsRequestIdRef.current) return [];
       setTuitionsError(
         extractApiErrorMessage(
           err,
@@ -263,21 +272,31 @@ export default function TuitionsPage() {
       );
       return [];
     } finally {
-      setTuitionsLoading(false);
+      if (requestId === tuitionsRequestIdRef.current) {
+        setTuitionsLoading(false);
+      }
     }
-  }, [activeStudent]);
+  }, [activeStudent?.id]);
 
   const loadLeaveRequests = useCallback(async () => {
+    const requestId = ++leavesRequestIdRef.current;
+
     if (!activeStudent) {
       setLeaveRequests([]);
+      setLeaveError('');
+      setLeaveLoading(false);
       return;
     }
+
+    const studentId = activeStudent.id;
     setLeaveLoading(true);
     setLeaveError('');
     try {
-      const list = await fetchStudentLeaveRequests(activeStudent.id);
+      const list = await fetchStudentLeaveRequests(studentId);
+      if (requestId !== leavesRequestIdRef.current) return;
       setLeaveRequests(list);
     } catch (err: any) {
+      if (requestId !== leavesRequestIdRef.current) return;
       setLeaveError(
         extractApiErrorMessage(
           err,
@@ -285,11 +304,13 @@ export default function TuitionsPage() {
         )
       );
     } finally {
-      setLeaveLoading(false);
+      if (requestId === leavesRequestIdRef.current) {
+        setLeaveLoading(false);
+      }
     }
-  }, [activeStudent]);
+  }, [activeStudent?.id]);
 
-  // Đổi học viên ở header -> tự động tải lại cả 2 tab và đóng modal cũ
+  // Đổi học viên ở header -> xóa dữ liệu cũ, đóng modal cũ và tự động tải lại cả 2 tab
   useEffect(() => {
     if (studentsLoading) return;
     setSelectedTuition(null);
@@ -299,6 +320,10 @@ export default function TuitionsPage() {
     setLeaveSubmitError('');
     setCancelActionError('');
     setCancelActionSuccess('');
+    setTuitions([]);
+    setLeaveRequests([]);
+    setTuitionsError('');
+    setLeaveError('');
     loadTuitions();
     loadLeaveRequests();
   }, [studentsLoading, activeStudent?.id, loadTuitions, loadLeaveRequests]);

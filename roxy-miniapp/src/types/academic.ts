@@ -395,7 +395,7 @@ export function getMondayOfWeek(d: Date): Date {
 
 export function formatCurrency(amount?: number | null): string {
   const num = typeof amount === 'number' && !Number.isNaN(amount) ? amount : 0;
-  return `${num.toLocaleString('vi-VN')} đ`;
+  return `${num.toLocaleString('vi-VN')}\u00A0đ`;
 }
 
 export function formatVnd(amount?: number | null): string {
