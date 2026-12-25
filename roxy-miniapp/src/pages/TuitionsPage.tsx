@@ -532,14 +532,14 @@ export default function TuitionsPage() {
             <div className="flex items-start gap-2.5 text-xs text-ink-secondary">
               <PhoneOutlineIcon className="mt-0.5 h-4 w-4 shrink-0 text-teal" />
               <p className="leading-relaxed">
-                Quý phụ huynh vui lòng liên hệ trung tâm để nộp học phí qua
-                Hotline:{' '}
+                Quý phụ huynh vui lòng liên hệ trung tâm qua số Hotline:{' '}
                 <a
                   href={`tel:${HOTLINE_TEL}`}
                   className="font-bold text-teal underline underline-offset-2"
                 >
                   {HOTLINE_DISPLAY}
-                </a>
+                </a>{' '}
+                để được hỗ trợ
               </p>
             </div>
           </Card>
@@ -1108,14 +1108,14 @@ export default function TuitionsPage() {
             <div className="flex items-start gap-2.5 rounded-card border border-gold/40 bg-gold-soft/30 p-3 text-xs text-ink-secondary">
               <PhoneOutlineIcon className="mt-0.5 h-4 w-4 shrink-0 text-teal" />
               <p className="leading-relaxed">
-                Quý phụ huynh vui lòng liên hệ trung tâm để nộp học phí qua
-                Hotline:{' '}
+                Quý phụ huynh vui lòng liên hệ trung tâm qua số Hotline:{' '}
                 <a
                   href={`tel:${HOTLINE_TEL}`}
                   className="font-bold text-teal underline underline-offset-2"
                 >
                   {HOTLINE_DISPLAY}
-                </a>
+                </a>{' '}
+                để được hỗ trợ
               </p>
             </div>
 
