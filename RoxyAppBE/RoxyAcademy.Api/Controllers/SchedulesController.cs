@@ -54,6 +54,8 @@ public class SchedulesController(RoxyDbContext db, ILogger<SchedulesController> 
             .Include(s => s.User) // Substitute Teacher
             .AsQueryable();
 
+        List<EnrollmentWindow>? enrollmentWindows = null;
+
         // 1. Phân quyền theo vai trò (Role-based scope)
         switch (Role)
         {
@@ -72,17 +74,13 @@ public class SchedulesController(RoxyDbContext db, ILogger<SchedulesController> 
                 break;
 
             case "Parent":
-                q = q.Where(s => db.StudentClasses.Any(sc =>
-                    sc.ClassId == s.ClassId &&
-                    sc.Status == "Active" &&
-                    sc.Student.ParentId == UserId));
-                break;
-
             case "Student":
-                q = q.Where(s => db.StudentClasses.Any(sc =>
-                    sc.ClassId == s.ClassId &&
-                    sc.Status == "Active" &&
-                    sc.Student.UserId == UserId));
+                enrollmentWindows = await EnrollmentDateHelper.GetEnrollmentWindowsForUserAsync(db, Role, UserId, classId);
+                if (enrollmentWindows.Count == 0)
+                    return Ok(Array.Empty<ScheduleDto>());
+
+                var allowedClassIds = enrollmentWindows.Select(w => w.ClassId).Distinct().ToList();
+                q = q.Where(s => allowedClassIds.Contains(s.ClassId));
                 break;
 
             default:
@@ -146,6 +144,13 @@ public class SchedulesController(RoxyDbContext db, ILogger<SchedulesController> 
             ))
             .ToListAsync();
 
+        if (enrollmentWindows != null)
+        {
+            list = list
+                .Where(s => enrollmentWindows.Any(w => w.ClassId == s.ClassId && w.ContainsDate(s.StudyDate)))
+                .ToList();
+        }
+
         return Ok(list);
     }
 
@@ -182,19 +187,9 @@ public class SchedulesController(RoxyDbContext db, ILogger<SchedulesController> 
                 break;
 
             case "Parent":
-                var hasStudent = await db.StudentClasses.AnyAsync(sc =>
-                    sc.ClassId == s.ClassId &&
-                    sc.Status == "Active" &&
-                    sc.Student.ParentId == UserId);
-                if (!hasStudent) return Forbid();
-                break;
-
             case "Student":
-                var isStudent = await db.StudentClasses.AnyAsync(sc =>
-                    sc.ClassId == s.ClassId &&
-                    sc.Status == "Active" &&
-                    sc.Student.UserId == UserId);
-                if (!isStudent) return Forbid();
+                var windows = await EnrollmentDateHelper.GetEnrollmentWindowsForUserAsync(db, Role, UserId, s.ClassId);
+                if (!windows.Any(w => w.ContainsDate(s.StudyDate))) return Forbid();
                 break;
 
             default:

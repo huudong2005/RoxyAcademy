@@ -4,6 +4,7 @@ using Microsoft.EntityFrameworkCore;
 using RoxyAcademy.Api.Data;
 using RoxyAcademy.Api.Dtos;
 using RoxyAcademy.Api.Extensions;
+using RoxyAcademy.Api.Services;
 
 namespace RoxyAcademy.Api.Controllers;
 
@@ -48,11 +49,13 @@ public class HomeworkSubmissionsController(RoxyDbContext db) : ControllerBase
                 break;
 
             case "Parent":
-                q = q.Where(s => s.StudentClass.Student.ParentId == UserId);
+                q = q.Where(s => s.StudentClass.Student.ParentId == UserId
+                    && (s.StudentClass.Status == "Active" || s.StudentClass.Status == "Dropped" || s.StudentClass.Status == "Completed"));
                 break;
 
             case "Student":
-                q = q.Where(s => s.StudentClass.Student.UserId == UserId);
+                q = q.Where(s => s.StudentClass.Student.UserId == UserId
+                    && (s.StudentClass.Status == "Active" || s.StudentClass.Status == "Dropped" || s.StudentClass.Status == "Completed"));
                 break;
 
             default:
@@ -79,6 +82,46 @@ public class HomeworkSubmissionsController(RoxyDbContext db) : ControllerBase
         {
             var cleanStatus = status.Trim();
             q = q.Where(s => s.Status == cleanStatus);
+        }
+
+        if (Role is "Parent" or "Student")
+        {
+            var windows = await EnrollmentDateHelper.GetEnrollmentWindowsForUserAsync(db, Role, UserId, classId);
+            if (windows.Count == 0)
+                return Ok(Array.Empty<HomeworkSubmissionDto>());
+
+            var rawList = await q.OrderBy(s => s.StudentClass.Student.FullName)
+                .Select(s => new
+                {
+                    Dto = new HomeworkSubmissionDto(
+                        s.Id,
+                        s.HomeworkId,
+                        s.ClassId,
+                        s.StudentId,
+                        s.StudentClass.Student.FullName,
+                        s.Status,
+                        s.SubmissionUrl,
+                        s.StudentNote,
+                        s.SubmittedAt,
+                        s.TeacherFeedback,
+                        s.ReviewedAt,
+                        s.Homework.Title,
+                        s.Homework.DueDate,
+                        s.Score
+                    ),
+                    HomeworkCreatedAt = s.Homework.CreatedAt
+                })
+                .ToListAsync();
+
+            var filtered = rawList
+                .Where(x => windows.Any(w =>
+                    w.StudentId == x.Dto.StudentId &&
+                    w.ClassId == x.Dto.ClassId &&
+                    w.ContainsDate(EnrollmentDateHelper.GetVnDate(x.HomeworkCreatedAt))))
+                .Select(x => x.Dto)
+                .ToList();
+
+            return Ok(filtered);
         }
 
         var list = await q.OrderBy(s => s.StudentClass.Student.FullName)
@@ -138,12 +181,10 @@ public class HomeworkSubmissionsController(RoxyDbContext db) : ControllerBase
                 break;
 
             case "Parent":
-                if (sub.StudentClass.Student.ParentId != UserId)
-                    return Forbid();
-                break;
-
             case "Student":
-                if (sub.StudentClass.Student.UserId != UserId)
+                var windows = await EnrollmentDateHelper.GetEnrollmentWindowsForUserAsync(db, Role, UserId, sub.ClassId);
+                var assignedDate = EnrollmentDateHelper.GetVnDate(sub.Homework.CreatedAt);
+                if (!windows.Any(w => w.StudentId == sub.StudentId && w.ClassId == sub.ClassId && w.ContainsDate(assignedDate)))
                     return Forbid();
                 break;
 
@@ -176,6 +217,7 @@ public class HomeworkSubmissionsController(RoxyDbContext db) : ControllerBase
     public async Task<IActionResult> SubmitHomework(int id, SubmitHomeworkRequest req)
     {
         var sub = await db.HomeworkSubmissions
+            .Include(s => s.Homework)
             .Include(s => s.StudentClass).ThenInclude(sc => sc.Student)
             .FirstOrDefaultAsync(s => s.Id == id);
 
@@ -190,6 +232,16 @@ public class HomeworkSubmissionsController(RoxyDbContext db) : ControllerBase
         if (Role == "Student" && sub.StudentClass.Student.UserId != UserId)
         {
             return StatusCode(StatusCodes.Status403Forbidden, new { message = "Chỉ được nộp bài tập của chính mình." });
+        }
+
+        if (sub.StudentClass.Status != "Active")
+        {
+            return BadRequest(new { message = "Học viên không còn đang ghi danh trong lớp này, không thể nộp bài." });
+        }
+
+        if (EnrollmentDateHelper.GetVnDate(sub.Homework.CreatedAt) < EnrollmentDateHelper.GetVnDate(sub.StudentClass.RegisteredAt))
+        {
+            return BadRequest(new { message = "Không thể nộp bài cho bài tập được giao trước ngày ghi danh của học viên." });
         }
 
         sub.SubmissionUrl = req.SubmissionUrl?.Trim();

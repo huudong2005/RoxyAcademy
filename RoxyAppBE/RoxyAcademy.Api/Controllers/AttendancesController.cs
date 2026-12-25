@@ -41,21 +41,17 @@ public class AttendancesController(RoxyDbContext db) : ControllerBase
                 (schedule.Class.TeacherId != UserId && schedule.Class.AssistantTeacherId != UserId && schedule.SubstituteTeacherId != UserId))
                 return Forbid();
         }
-        else if (Role == "Parent")
+        else if (Role == "Parent" || Role == "Student")
         {
-            var hasChildInClass = await db.StudentClasses.AnyAsync(sc =>
-                sc.ClassId == schedule.ClassId &&
-                sc.Status == "Active" &&
-                sc.Student.ParentId == UserId);
-            if (!hasChildInClass) return Forbid();
-        }
-        else if (Role == "Student")
-        {
-            var isStudentInClass = await db.StudentClasses.AnyAsync(sc =>
-                sc.ClassId == schedule.ClassId &&
-                sc.Status == "Active" &&
-                sc.Student.UserId == UserId);
-            if (!isStudentInClass) return Forbid();
+            var windows = await EnrollmentDateHelper.GetEnrollmentWindowsForUserAsync(db, Role, UserId, schedule.ClassId);
+            var hasAccess = windows.Any(w => w.ContainsDate(schedule.StudyDate));
+            if (!hasAccess)
+            {
+                hasAccess = Role == "Parent"
+                    ? await db.Attendances.AnyAsync(a => a.ScheduleId == scheduleId && a.StudentClass.Student.ParentId == UserId)
+                    : await db.Attendances.AnyAsync(a => a.ScheduleId == scheduleId && a.StudentClass.Student.UserId == UserId);
+            }
+            if (!hasAccess) return Forbid();
         }
         else if (Role != "SuperAdmin")
         {

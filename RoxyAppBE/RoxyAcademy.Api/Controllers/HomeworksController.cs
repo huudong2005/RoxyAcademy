@@ -5,6 +5,7 @@ using RoxyAcademy.Api.Data;
 using RoxyAcademy.Api.Dtos;
 using RoxyAcademy.Api.Extensions;
 using RoxyAcademy.Api.Models;
+using RoxyAcademy.Api.Services;
 
 namespace RoxyAcademy.Api.Controllers;
 
@@ -33,11 +34,26 @@ public class HomeworksController(RoxyDbContext db) : ControllerBase
         return value.Length <= maxLength ? value : value[..maxLength];
     }
 
+    private static bool IsHomeworkVisibleForEnrollment(
+        EnrollmentWindow window,
+        DateTime homeworkCreatedAt,
+        int homeworkId,
+        HashSet<(int HomeworkId, int StudentId)> endedSubmittedPairs)
+    {
+        var assignedDate = EnrollmentDateHelper.GetVnDate(homeworkCreatedAt);
+        if (assignedDate < window.StartDate) return false;
+        if (window.Status == "Active") return true;
+        return (window.EndDate.HasValue && assignedDate <= window.EndDate.Value)
+            || endedSubmittedPairs.Contains((homeworkId, window.StudentId));
+    }
+
     private async Task<int> CreateSubmissionsAndNotifyAsync(Homework homework, string className)
     {
-        // Tự động tạo "Chỗ nộp bài" (Submission) cho tất cả học viên ĐANG HỌC trong lớp
+        // Tự động tạo "Chỗ nộp bài" (Submission) cho tất cả học viên ĐANG HỌC trong lớp tại thời điểm giao bài
         var enrolledStudents = await db.StudentClasses
-            .Where(sc => sc.ClassId == homework.ClassId && sc.Status == "Active")
+            .Where(sc => sc.ClassId == homework.ClassId
+                && sc.Status == "Active"
+                && sc.RegisteredAt <= homework.CreatedAt)
             .Select(sc => new
             {
                 sc.StudentId,
@@ -123,6 +139,8 @@ public class HomeworksController(RoxyDbContext db) : ControllerBase
             .Include(h => h.HomeworkSubmissions)
             .AsQueryable();
 
+        List<EnrollmentWindow>? enrollmentWindows = null;
+
         // 1. Phân quyền theo vai trò (Role-based scope)
         switch (Role)
         {
@@ -144,17 +162,13 @@ public class HomeworksController(RoxyDbContext db) : ControllerBase
                 break;
 
             case "Parent":
-                q = q.Where(h => db.StudentClasses.Any(sc =>
-                    sc.ClassId == h.ClassId &&
-                    sc.Status == "Active" &&
-                    sc.Student.ParentId == UserId));
-                break;
-
             case "Student":
-                q = q.Where(h => db.StudentClasses.Any(sc =>
-                    sc.ClassId == h.ClassId &&
-                    sc.Status == "Active" &&
-                    sc.Student.UserId == UserId));
+                enrollmentWindows = await EnrollmentDateHelper.GetEnrollmentWindowsForUserAsync(db, Role, UserId, classId);
+                if (enrollmentWindows.Count == 0)
+                    return Ok(Array.Empty<HomeworkDto>());
+
+                var allowedClassIds = enrollmentWindows.Select(w => w.ClassId).Distinct().ToList();
+                q = q.Where(h => allowedClassIds.Contains(h.ClassId));
                 break;
 
             default:
@@ -225,6 +239,29 @@ public class HomeworksController(RoxyDbContext db) : ControllerBase
                 h.ReferenceLink
             ))
             .ToListAsync();
+
+        if (enrollmentWindows != null)
+        {
+            var endedWindows = enrollmentWindows.Where(w => w.Status != "Active").ToList();
+            var endedSubmittedPairs = new HashSet<(int HomeworkId, int StudentId)>();
+            if (endedWindows.Count > 0 && list.Count > 0)
+            {
+                var endedStudentIds = endedWindows.Select(w => w.StudentId).Distinct().ToList();
+                var homeworkIds = list.Select(h => h.Id).ToList();
+                var pairs = await db.HomeworkSubmissions
+                    .AsNoTracking()
+                    .Where(hs => homeworkIds.Contains(hs.HomeworkId) && endedStudentIds.Contains(hs.StudentId))
+                    .Select(hs => new { hs.HomeworkId, hs.StudentId })
+                    .ToListAsync();
+                foreach (var p in pairs)
+                    endedSubmittedPairs.Add((p.HomeworkId, p.StudentId));
+            }
+
+            list = list
+                .Where(h => enrollmentWindows.Any(w => w.ClassId == h.ClassId
+                    && IsHomeworkVisibleForEnrollment(w, h.CreatedAt, h.Id, endedSubmittedPairs)))
+                .ToList();
+        }
 
         return Ok(list);
     }
@@ -341,20 +378,25 @@ public class HomeworksController(RoxyDbContext db) : ControllerBase
                 break;
 
             case "Parent":
-                bool hasChild = await db.StudentClasses.AnyAsync(sc =>
-                    sc.ClassId == h.ClassId &&
-                    sc.Status == "Active" &&
-                    sc.Student.ParentId == UserId);
-                if (!hasChild)
-                    return Forbid();
-                break;
-
             case "Student":
-                bool isEnrolled = await db.StudentClasses.AnyAsync(sc =>
-                    sc.ClassId == h.ClassId &&
-                    sc.Status == "Active" &&
-                    sc.Student.UserId == UserId);
-                if (!isEnrolled)
+                var windows = await EnrollmentDateHelper.GetEnrollmentWindowsForUserAsync(db, Role, UserId, h.ClassId);
+                if (windows.Count == 0)
+                    return Forbid();
+
+                var endedStudentIds = windows.Where(w => w.Status != "Active").Select(w => w.StudentId).Distinct().ToList();
+                var endedSubmittedPairs = new HashSet<(int HomeworkId, int StudentId)>();
+                if (endedStudentIds.Count > 0)
+                {
+                    var submittedIds = await db.HomeworkSubmissions
+                        .AsNoTracking()
+                        .Where(hs => hs.HomeworkId == h.Id && endedStudentIds.Contains(hs.StudentId))
+                        .Select(hs => hs.StudentId)
+                        .ToListAsync();
+                    foreach (var sid in submittedIds)
+                        endedSubmittedPairs.Add((h.Id, sid));
+                }
+
+                if (!windows.Any(w => IsHomeworkVisibleForEnrollment(w, h.CreatedAt, h.Id, endedSubmittedPairs)))
                     return Forbid();
                 break;
 

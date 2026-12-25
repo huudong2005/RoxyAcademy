@@ -5,6 +5,7 @@ using RoxyAcademy.Api.Data;
 using RoxyAcademy.Api.Dtos;
 using RoxyAcademy.Api.Extensions;
 using RoxyAcademy.Api.Models;
+using RoxyAcademy.Api.Services;
 
 namespace RoxyAcademy.Api.Controllers;
 
@@ -129,7 +130,7 @@ public class StudentClassesController(RoxyDbContext db) : ControllerBase
 
 		if (isApproved)
 		{
-			await AssignOpenHomeworksAsync(studentClass.ClassId, studentClass.StudentId);
+			await AssignOpenHomeworksAsync(studentClass.ClassId, studentClass.StudentId, studentClass.RegisteredAt);
 			await db.SaveChangesAsync();
 		}
 
@@ -169,18 +170,21 @@ public class StudentClassesController(RoxyDbContext db) : ControllerBase
 		{
 			sc.ApprovedBy = UserId;
 			sc.ApprovedAt = DateTime.UtcNow;
-			await AssignOpenHomeworksAsync(sc.ClassId, sc.StudentId);
+			await AssignOpenHomeworksAsync(sc.ClassId, sc.StudentId, sc.RegisteredAt);
 		}
 
 		await db.SaveChangesAsync();
 		return NoContent();
 	}
 
-	private async Task AssignOpenHomeworksAsync(int classId, int studentId)
+	private async Task AssignOpenHomeworksAsync(int classId, int studentId, DateTime registeredAt)
 	{
 		var now = DateTime.UtcNow;
+		var minHomeworkCreatedUtc = EnrollmentDateHelper.GetVnDateStartUtc(EnrollmentDateHelper.GetVnDate(registeredAt));
 		var openHomeworkIds = await db.Homeworks
-			.Where(h => h.ClassId == classId && (h.DueDate == null || h.DueDate >= now))
+			.Where(h => h.ClassId == classId
+				&& h.CreatedAt >= minHomeworkCreatedUtc
+				&& (h.DueDate == null || h.DueDate >= now))
 			.Select(h => h.Id)
 			.ToListAsync();
 

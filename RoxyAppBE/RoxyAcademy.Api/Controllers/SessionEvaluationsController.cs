@@ -302,7 +302,7 @@ public class SessionEvaluationsController(RoxyDbContext db) : ControllerBase
         var startDate = new DateOnly(targetYear, targetMonth, 1);
         var endDate = startDate.AddMonths(1).AddDays(-1);
 
-        var evaluations = await db.SessionEvaluations
+        var rawEvaluations = await db.SessionEvaluations
             .AsNoTracking()
             .Where(e =>
                 classIds.Contains(e.Schedule.ClassId) &&
@@ -312,11 +312,21 @@ public class SessionEvaluationsController(RoxyDbContext db) : ControllerBase
             {
                 e.Schedule.ClassId,
                 e.ScheduleId,
+                e.Schedule.StudyDate,
                 e.StudentId,
                 StudentName = e.Student.FullName,
                 e.Stars
             })
             .ToListAsync();
+
+        var evalStudentIds = rawEvaluations.Select(e => e.StudentId).Distinct().ToList();
+        var enrollmentWindows = await EnrollmentDateHelper.GetEnrollmentWindowsForStudentsAsync(db, evalStudentIds);
+        var evaluations = rawEvaluations
+            .Where(e => enrollmentWindows.Any(w =>
+                w.StudentId == e.StudentId &&
+                w.ClassId == e.ClassId &&
+                w.ContainsDate(e.StudyDate)))
+            .ToList();
 
         var evalsByClass = evaluations
             .GroupBy(e => e.ClassId)
@@ -412,19 +422,28 @@ public class SessionEvaluationsController(RoxyDbContext db) : ControllerBase
 
         var startDate = new DateOnly(targetYear, targetMonth, 1);
         var endDate = startDate.AddMonths(1).AddDays(-1);
+        var monthEndCutoffUtc = EnrollmentDateHelper.GetEnrollmentCutoffUtc(endDate);
 
         var activeEnrollments = await db.StudentClasses
             .AsNoTracking()
             .Include(sc => sc.Student)
-            .Where(sc => sc.ClassId == classId && sc.Status == "Active")
+            .Where(sc => sc.ClassId == classId
+                && sc.Status == "Active"
+                && sc.RegisteredAt < monthEndCutoffUtc)
             .ToListAsync();
 
-        var monthEvaluations = await db.SessionEvaluations
+        var rawMonthEvaluations = await db.SessionEvaluations
             .AsNoTracking()
             .Include(e => e.Student)
             .Where(e => e.Schedule.ClassId == classId && e.Schedule.StudyDate >= startDate && e.Schedule.StudyDate <= endDate)
-            .Select(e => new { e.StudentId, StudentName = e.Student.FullName, e.Stars })
+            .Select(e => new { e.StudentId, StudentName = e.Student.FullName, e.Stars, e.Schedule.StudyDate })
             .ToListAsync();
+
+        var evalStudentIds = rawMonthEvaluations.Select(e => e.StudentId).Distinct().ToList();
+        var enrollmentWindows = await EnrollmentDateHelper.GetEnrollmentWindowsForStudentsAsync(db, evalStudentIds, classId);
+        var monthEvaluations = rawMonthEvaluations
+            .Where(e => enrollmentWindows.Any(w => w.StudentId == e.StudentId && w.ContainsDate(e.StudyDate)))
+            .ToList();
 
         var studentsById = new Dictionary<int, string>();
         foreach (var sc in activeEnrollments)
@@ -531,6 +550,11 @@ public class SessionEvaluationsController(RoxyDbContext db) : ControllerBase
             .OrderByDescending(e => e.Schedule.StudyDate)
             .ThenByDescending(e => e.Schedule.StartTime)
             .ToListAsync();
+
+        var enrollmentWindows = await EnrollmentDateHelper.GetEnrollmentWindowsForStudentsAsync(db, [studentId]);
+        rawSessions = rawSessions
+            .Where(e => enrollmentWindows.Any(w => w.ClassId == e.Schedule.ClassId && w.ContainsDate(e.Schedule.StudyDate)))
+            .ToList();
 
         var sessions = rawSessions.Select(e => new StudentSessionEvaluationItemDto(
             e.Id,
