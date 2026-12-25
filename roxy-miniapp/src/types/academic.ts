@@ -654,11 +654,14 @@ export interface PublicCourseDto {
   defaultFee?: number | null;
 }
 
+export type StudentGender = 'Male' | 'Female' | 'Other';
+
 export interface CreateCourseRegistrationPayload {
   parentName: string;
   parentPhone: string;
   studentName: string;
   studentDob?: string | null;
+  studentGender?: StudentGender | null;
   studentGrade?: string | null;
   courseId: number;
   branchId: number;
@@ -672,6 +675,7 @@ export interface CourseRegistrationDto {
   parentPhone: string;
   studentName: string;
   studentDob?: string | null;
+  studentGender?: string | null;
   studentGrade?: string | null;
   courseId: number;
   courseName: string;

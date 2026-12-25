@@ -22,6 +22,7 @@ import {
   hasCourseFee,
   type BranchDto,
   type CourseDto,
+  type StudentGender,
 } from '@/types/academic';
 
 const GRADE_OPTIONS = [
@@ -187,6 +188,7 @@ export default function CourseRegisterPage() {
   const [studentName, setStudentName] = useState('');
   const [studentDobInput, setStudentDobInput] = useState('');
   const [dobTouched, setDobTouched] = useState(false);
+  const [studentGender, setStudentGender] = useState<StudentGender | ''>('');
   const [selectedGrade, setSelectedGrade] = useState('');
   const [customGrade, setCustomGrade] = useState('');
   const [branchId, setBranchId] = useState<string>('');
@@ -321,6 +323,7 @@ export default function CourseRegisterPage() {
         parentPhone: trimmedParentPhone,
         studentName: trimmedStudentName,
         studentDob: dobCheck.isoDate,
+        studentGender: studentGender || null,
         studentGrade: resolvedGrade ? resolvedGrade : null,
         courseId,
         branchId: parsedBranchId,
@@ -590,6 +593,32 @@ export default function CourseRegisterPage() {
                 {dobCheck.error}
               </p>
             )}
+          </div>
+
+          {/* Giới tính của bé */}
+          <div>
+            <label
+              htmlFor="reg-student-gender"
+              className="mb-1 block text-xs font-semibold text-ink-secondary"
+            >
+              Giới tính của bé{' '}
+              <span className="font-normal text-ink-muted">(tùy chọn)</span>
+            </label>
+            <select
+              id="reg-student-gender"
+              value={studentGender}
+              onChange={(e) => {
+                setStudentGender(e.target.value as StudentGender | '');
+                setSubmitError(null);
+              }}
+              disabled={submitting}
+              className="w-full rounded-xl border border-line bg-surface px-3.5 py-2.5 text-sm text-ink outline-none focus:border-teal focus:ring-2 focus:ring-teal/15 disabled:bg-surface-subtle"
+            >
+              <option value="">-- Chọn giới tính --</option>
+              <option value="Male">Nam</option>
+              <option value="Female">Nữ</option>
+              <option value="Other">Khác</option>
+            </select>
           </div>
 
           {/* Khối lớp */}

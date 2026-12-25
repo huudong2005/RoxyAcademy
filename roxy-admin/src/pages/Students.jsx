@@ -1,5 +1,5 @@
-import { useState, useEffect, useRef } from 'react';
-import { useSearchParams } from 'react-router-dom';
+import { useState, useEffect, useRef, useMemo } from 'react';
+import { useLocation, useNavigate, useSearchParams } from 'react-router-dom';
 import axiosClient from '../api/axiosClient';
 import ImageUpload from '../components/ImageUpload';
 import { getStoredUser } from '../utils/authStorage';
@@ -64,6 +64,8 @@ export default function Students() {
 
   // Bộ lọc
   const [searchParams] = useSearchParams();
+  const location = useLocation();
+  const navigate = useNavigate();
   const initialBranchId = searchParams.get('branchId');
   const initialStatus = searchParams.get('status');
   const validStatuses = ['Active', 'Paused', 'Graduated', 'Dropped'];
@@ -660,6 +662,80 @@ export default function Students() {
     setEditingRegError('');
     setDetailModalOpen(true);
   };
+
+  // Mở sẵn chi tiết học viên khi điều hướng từ trang khác (vd: DS đăng ký học -> ?studentId=...)
+  const deepLinkStudentId = useMemo(() => {
+    const raw = searchParams.get('studentId') || location.state?.openStudentId;
+    if (!raw) return null;
+    const parsed = Number(raw);
+    return Number.isInteger(parsed) && parsed > 0 ? parsed : null;
+  }, [searchParams, location.state]);
+
+  const handledDeepLinkStudentIdRef = useRef(null);
+
+  useEffect(() => {
+    if (!deepLinkStudentId || isParent) return;
+    if (handledDeepLinkStudentIdRef.current === deepLinkStudentId) return;
+
+    const clearStudentLink = () => {
+      const nextParams = new URLSearchParams(searchParams);
+      const hadParam = nextParams.has('studentId');
+      if (hadParam) {
+        nextParams.delete('studentId');
+      }
+      if (hadParam || location.state?.openStudentId) {
+        const nextSearch = nextParams.toString();
+        navigate(`${location.pathname}${nextSearch ? `?${nextSearch}` : ''}`, {
+          replace: true,
+          state: null,
+        });
+      }
+    };
+
+    const existing = students.find((s) => Number(s.id) === deepLinkStudentId);
+    if (existing) {
+      handledDeepLinkStudentIdRef.current = deepLinkStudentId;
+      handleOpenDetail(existing);
+      clearStudentLink();
+      return;
+    }
+
+    if (loading) return;
+
+    let ignore = false;
+    handledDeepLinkStudentIdRef.current = deepLinkStudentId;
+
+    axiosClient
+      .get(`/Students/${deepLinkStudentId}`)
+      .then((res) => {
+        if (ignore || !res.data) return;
+        handleOpenDetail(res.data);
+        clearStudentLink();
+      })
+      .catch((err) => {
+        if (ignore) return;
+        console.error('Lỗi tải chi tiết học viên từ liên kết:', err);
+        setError(
+          err.response?.status === 404
+            ? 'Không tìm thấy hồ sơ học viên.'
+            : err.response?.data?.message || 'Không thể mở hồ sơ học viên.'
+        );
+        clearStudentLink();
+      });
+
+    return () => {
+      ignore = true;
+    };
+  }, [
+    deepLinkStudentId,
+    isParent,
+    students,
+    loading,
+    searchParams,
+    location.pathname,
+    location.state,
+    navigate,
+  ]);
 
   const handleRetryStudentClasses = () => {
     setStudentClassesLoading(true);

@@ -40,6 +40,10 @@ public class CourseRegistrationsController(RoxyDbContext db) : ControllerBase
         if (dobError != null)
             return BadRequest(new { message = dobError });
 
+        var (normalizedGender, genderError) = ValidateAndNormalizeGender(req.StudentGender);
+        if (genderError != null)
+            return BadRequest(new { message = genderError });
+
         var course = await db.Courses
             .AsNoTracking()
             .FirstOrDefaultAsync(c => c.Id == req.CourseId && c.IsActive);
@@ -61,6 +65,7 @@ public class CourseRegistrationsController(RoxyDbContext db) : ControllerBase
             StudentName = req.StudentName.Trim(),
             StudentDob = req.StudentDob,
             StudentGrade = string.IsNullOrWhiteSpace(req.StudentGrade) ? null : req.StudentGrade.Trim(),
+            StudentGender = normalizedGender,
             CourseId = course.Id,
             BranchId = branch.Id,
             Note = string.IsNullOrWhiteSpace(req.Note) ? null : req.Note.Trim(),
@@ -126,7 +131,8 @@ public class CourseRegistrationsController(RoxyDbContext db) : ControllerBase
             course.ImageUrl,
             course.Introduction,
             course.Content,
-            entity.StudentGrade
+            entity.StudentGrade,
+            entity.StudentGender
         );
 
         return CreatedAtAction(nameof(GetCourseRegistration), new { id = entity.Id }, dto);
@@ -169,7 +175,7 @@ public class CourseRegistrationsController(RoxyDbContext db) : ControllerBase
             .ThenByDescending(x => x.Id)
             .ToListAsync();
 
-        var items = rawItems.Select(ToDto).ToList();
+        var items = rawItems.Select(x => ToDto(x)).ToList();
         return Ok(items);
     }
 
@@ -211,10 +217,106 @@ public class CourseRegistrationsController(RoxyDbContext db) : ControllerBase
         if (!ValidStatuses.Contains(normalizedStatus))
             return BadRequest(new { message = "Trạng thái không hợp lệ. Chỉ chấp nhận: New, Contacted, Registered." });
 
-        item.Status = normalizedStatus;
-        await db.SaveChangesAsync();
+        if (!string.Equals(normalizedStatus, "Registered", StringComparison.Ordinal))
+        {
+            item.Status = normalizedStatus;
+            await db.SaveChangesAsync();
+            return Ok(ToDto(item));
+        }
 
-        return Ok(ToDto(item));
+        var parentPhone = item.ParentPhone?.Trim() ?? string.Empty;
+        if (string.IsNullOrWhiteSpace(parentPhone))
+            return BadRequest(new { message = "Đơn đăng ký thiếu số điện thoại phụ huynh." });
+
+        if (parentPhone.Length > 15)
+            return BadRequest(new { message = "Số điện thoại phụ huynh vượt quá 15 ký tự, không thể tạo tài khoản phụ huynh." });
+
+        var studentName = item.StudentName?.Trim() ?? string.Empty;
+        if (string.IsNullOrWhiteSpace(studentName))
+            return BadRequest(new { message = "Đơn đăng ký thiếu họ tên học viên." });
+
+        await using var tx = await db.Database.BeginTransactionAsync();
+        try
+        {
+            var parentUser = await db.Users.FirstOrDefaultAsync(u => u.PhoneNumber == parentPhone);
+            if (parentUser != null)
+            {
+                if (parentUser.Role != "Parent")
+                {
+                    await tx.RollbackAsync();
+                    return BadRequest(new
+                    {
+                        message = $"Số điện thoại {parentPhone} đang thuộc tài khoản vai trò {parentUser.Role}, không thể liên kết làm phụ huynh."
+                    });
+                }
+            }
+            else
+            {
+                var parentName = string.IsNullOrWhiteSpace(item.ParentName) ? parentPhone : item.ParentName.Trim();
+                parentUser = new User
+                {
+                    PhoneNumber = parentPhone,
+                    FullName = parentName,
+                    Role = "Parent",
+                    BranchId = item.BranchId,
+                    PreferredLanguage = "vi",
+                    IsActive = true,
+                    CreatedAt = DateTime.UtcNow
+                };
+                db.Users.Add(parentUser);
+                await db.SaveChangesAsync();
+            }
+
+            var parentStudents = await db.Students
+                .Where(s => s.ParentId == parentUser.Id && s.Status != "Dropped")
+                .ToListAsync();
+
+            var existingStudent = parentStudents.FirstOrDefault(s =>
+                string.Equals(s.FullName.Trim(), studentName, StringComparison.OrdinalIgnoreCase) &&
+                s.Dob == item.StudentDob);
+
+            int studentId;
+            bool studentCreated;
+            if (existingStudent != null)
+            {
+                studentId = existingStudent.Id;
+                studentCreated = false;
+            }
+            else
+            {
+                var (studentGender, _) = ValidateAndNormalizeGender(item.StudentGender);
+                var newStudent = new Student
+                {
+                    FullName = studentName,
+                    Dob = item.StudentDob,
+                    Gender = studentGender,
+                    ParentId = parentUser.Id,
+                    BranchId = item.BranchId,
+                    Grade = string.IsNullOrWhiteSpace(item.StudentGrade) ? null : item.StudentGrade.Trim(),
+                    Status = "Active",
+                    CreatedAt = DateTime.UtcNow
+                };
+                db.Students.Add(newStudent);
+                await db.SaveChangesAsync();
+                studentId = newStudent.Id;
+                studentCreated = true;
+            }
+
+            item.Status = normalizedStatus;
+            await db.SaveChangesAsync();
+            await tx.CommitAsync();
+
+            return Ok(ToDto(item, studentId, studentCreated));
+        }
+        catch (Exception ex)
+        {
+            await tx.RollbackAsync();
+            return StatusCode(StatusCodes.Status500InternalServerError, new
+            {
+                message = "Không thể chuyển trạng thái sang Đã đăng ký và tạo hồ sơ học viên.",
+                detail = ex.Message
+            });
+        }
     }
 
     private static string? ValidateStudentDob(DateOnly? dob)
@@ -230,7 +332,25 @@ public class CourseRegistrationsController(RoxyDbContext db) : ControllerBase
         return null;
     }
 
-    private static CourseRegistrationDto ToDto(CourseRegistrationRequest x) => new(
+    private static (string? Gender, string? Error) ValidateAndNormalizeGender(string? rawGender)
+    {
+        if (string.IsNullOrWhiteSpace(rawGender))
+            return (null, null);
+
+        var normalized = rawGender.Trim().ToLowerInvariant();
+        return normalized switch
+        {
+            "male" or "nam" => ("Male", null),
+            "female" or "nữ" or "nu" => ("Female", null),
+            "other" or "khác" or "khac" => ("Other", null),
+            _ => (null, "Giới tính học viên không hợp lệ (chỉ nhận Male, Female, Other hoặc Nam, Nữ, Khác).")
+        };
+    }
+
+    private static CourseRegistrationDto ToDto(
+        CourseRegistrationRequest x,
+        int? studentId = null,
+        bool studentCreated = false) => new(
         x.Id,
         x.ParentUserId,
         x.ParentName,
@@ -247,6 +367,9 @@ public class CourseRegistrationsController(RoxyDbContext db) : ControllerBase
         x.Course.ImageUrl,
         x.Course.Introduction,
         x.Course.Content,
-        x.StudentGrade
+        x.StudentGrade,
+        x.StudentGender,
+        studentId,
+        studentCreated
     );
 }

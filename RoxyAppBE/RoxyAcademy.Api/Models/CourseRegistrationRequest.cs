@@ -20,6 +20,9 @@ public partial class CourseRegistrationRequest
     [StringLength(50)]
     public string? StudentGrade { get; set; }
 
+    [StringLength(20)]
+    public string? StudentGender { get; set; }
+
     public int CourseId { get; set; }
 
     public int BranchId { get; set; }

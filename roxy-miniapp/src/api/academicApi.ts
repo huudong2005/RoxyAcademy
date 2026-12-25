@@ -573,6 +573,7 @@ export async function createCourseRegistration(
       parentPhone: payload.parentPhone.trim(),
       studentName: payload.studentName.trim(),
       studentDob: payload.studentDob?.trim() ? payload.studentDob.trim() : null,
+      studentGender: payload.studentGender ? payload.studentGender : null,
       studentGrade: payload.studentGrade?.trim()
         ? payload.studentGrade.trim()
         : null,

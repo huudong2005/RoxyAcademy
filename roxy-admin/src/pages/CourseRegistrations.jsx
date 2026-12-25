@@ -1,5 +1,5 @@
 import { useState, useEffect, useMemo, useCallback, useRef } from 'react';
-import { Navigate, useSearchParams } from 'react-router-dom';
+import { Navigate, useNavigate, useSearchParams } from 'react-router-dom';
 import axiosClient from '../api/axiosClient';
 import { formatDate, formatDateTime } from '../utils/formatters';
 import { getStoredUser } from '../utils/authStorage';
@@ -43,12 +43,26 @@ function getStatusMeta(status) {
   );
 }
 
+function formatStudentGender(gender) {
+  if (!gender || !String(gender).trim()) return 'Chưa cung cấp';
+  const map = {
+    Male: 'Nam',
+    Female: 'Nữ',
+    Other: 'Khác',
+    Nam: 'Nam',
+    Nữ: 'Nữ',
+    Khác: 'Khác',
+  };
+  return map[String(gender).trim()] || String(gender).trim();
+}
+
 export default function CourseRegistrations() {
   const [currentUser] = useState(() => getStoredUser());
   const role = currentUser?.role || '';
   const isSuperAdmin = role === 'SuperAdmin';
   const isStaff = role === 'SuperAdmin' || role === 'BranchManager';
 
+  const navigate = useNavigate();
   const [searchParams, setSearchParams] = useSearchParams();
   const targetIdParam = searchParams.get('id');
 
@@ -325,7 +339,17 @@ export default function CourseRegistrations() {
     }
 
     const meta = getStatusMeta(updatedItem.status);
-    showToast(`Đã cập nhật trạng thái thành "${meta.label}".`, 'success');
+    if (updatedItem.status === 'Registered' && updatedItem.studentId) {
+      if (updatedItem.studentCreated === true) {
+        showToast('Đã chuyển sang "Đã đăng ký" và tạo hồ sơ học viên mới.', 'success');
+      } else if (updatedItem.studentCreated === false) {
+        showToast('Đã chuyển sang "Đã đăng ký" và liên kết hồ sơ học viên sẵn có.', 'success');
+      } else {
+        showToast(`Đã cập nhật trạng thái thành "${meta.label}".`, 'success');
+      }
+    } else {
+      showToast(`Đã cập nhật trạng thái thành "${meta.label}".`, 'success');
+    }
   };
 
   const handleResetFilters = () => {
@@ -692,20 +716,34 @@ export default function CourseRegistrations() {
       {/* MODAL CHI TIẾT & ĐỔI TRẠNG THÁI */}
       {activeRegistration && (
         <CourseRegistrationDetailModal
-          key={`${activeRegistration.id}-${activeRegistration.status}`}
+          key={activeRegistration.id}
           registration={activeRegistration}
           onClose={handleCloseDetail}
           onStatusUpdated={handleStatusUpdated}
+          onOpenStudent={(studentId) =>
+            navigate(`/students?studentId=${studentId}`, {
+              state: { openStudentId: studentId },
+            })
+          }
         />
       )}
     </div>
   );
 }
 
-function CourseRegistrationDetailModal({ registration, onClose, onStatusUpdated }) {
+function CourseRegistrationDetailModal({
+  registration,
+  onClose,
+  onStatusUpdated,
+  onOpenStudent,
+}) {
   const [selectedStatus, setSelectedStatus] = useState(registration.status || 'New');
   const [saving, setSaving] = useState(false);
   const [submitError, setSubmitError] = useState('');
+
+  useEffect(() => {
+    setSelectedStatus(registration.status || 'New');
+  }, [registration.status]);
 
   // Đóng bằng phím Escape
   useEffect(() => {
@@ -832,6 +870,12 @@ function CourseRegistrationDetailModal({ registration, onClose, onStatusUpdated 
                   </span>
                 </p>
                 <p className="text-xs text-ink-secondary mt-1">
+                  Giới tính:{' '}
+                  <span className="font-medium text-ink">
+                    {formatStudentGender(registration.studentGender)}
+                  </span>
+                </p>
+                <p className="text-xs text-ink-secondary mt-1">
                   Khối lớp:{' '}
                   <span className="font-medium text-ink">
                     {registration.studentGrade?.trim() || '—'}
@@ -918,6 +962,34 @@ function CourseRegistrationDetailModal({ registration, onClose, onStatusUpdated 
               </div>
             )}
           </div>
+
+          {registration.status === 'Registered' && registration.studentId && (
+            <div className="rounded-card border border-emerald-200 bg-emerald-50/80 p-4 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
+              <div className="space-y-0.5">
+                <p className="text-xs font-bold text-emerald-900">
+                  {registration.studentCreated === true
+                    ? 'Đã tạo hồ sơ học viên mới'
+                    : registration.studentCreated === false
+                      ? 'Đã liên kết hồ sơ học viên sẵn có'
+                      : 'Đã liên kết hồ sơ học viên'}
+                </p>
+                <p className="text-xs text-emerald-800">
+                  {registration.studentCreated === true
+                    ? 'Hệ thống đã tự động tạo hồ sơ học viên từ đơn đăng ký này để bạn xếp lớp.'
+                    : registration.studentCreated === false
+                      ? 'Học viên đã có hồ sơ trước đó và đã được liên kết với đơn đăng ký này.'
+                      : 'Bạn có thể mở ngay hồ sơ học viên để kiểm tra thông tin và xếp lớp.'}
+                </p>
+              </div>
+              <PrimaryButton
+                type="button"
+                onClick={() => onOpenStudent(registration.studentId)}
+                className="shrink-0"
+              >
+                Mở hồ sơ học viên
+              </PrimaryButton>
+            </div>
+          )}
         </div>
 
         {/* Footer Modal */}
