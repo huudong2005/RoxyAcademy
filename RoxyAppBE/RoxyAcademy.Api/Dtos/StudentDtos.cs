@@ -111,6 +111,12 @@ public class StudentQuery
     public string? Search { get; set; }    // Tìm theo tên học viên
     public string? BlockCode { get; set; } // Lọc theo nhãn khối (A-E hoặc unassigned)
     public string? Block { get; set; }     // Alias của BlockCode
+    public int? TeacherId { get; set; }    // Lọc học viên đang học theo giáo viên phụ trách
+    public string? ShiftCode { get; set; } // Lọc học viên đang học theo ca (S1, S2, C1, C2, T1, T2)
+    public string? MissingField { get; set; } // parentPhone | dateOfBirth | registrationDate | any
+    public string? TuitionStatus { get; set; } // paid | unpaid (kết hợp với Month)
+    public string? MovementType { get; set; }  // newRegistration | newTrial | convertedToOfficial | reserved | dropped | endOfMonthActive (kết hợp với Month)
+    public string? Month { get; set; }     // YYYY-MM (mặc định tháng hiện tại VN khi dùng TuitionStatus/MovementType)
 
     [Range(1, int.MaxValue)]
     public int Page { get; set; } = 1;

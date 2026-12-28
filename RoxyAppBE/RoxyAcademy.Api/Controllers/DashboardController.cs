@@ -12,7 +12,10 @@ namespace RoxyAcademy.Api.Controllers;
 [Route("api/[controller]")]
 [ApiController]
 [Authorize]
-public class DashboardController(RoxyDbContext db) : ControllerBase
+public class DashboardController(
+    RoxyDbContext db,
+    IMonthlyReportService monthlyReportService,
+    IMonthlyReportPdfService monthlyReportPdfService) : ControllerBase
 {
     private string Role => User.GetRole();
     private int UserId => User.GetUserId();
@@ -238,6 +241,97 @@ public class DashboardController(RoxyDbContext db) : ControllerBase
 
         var movements = await ComputeStudentMovementsAsync(targetMonthStart, branchId);
         return Ok(movements);
+    }
+
+    [HttpGet("monthly-report")]
+    public async Task<ActionResult<MonthlyReportDto>> GetMonthlyReport(
+        [FromQuery] string? month = null,
+        [FromQuery] int? branchId = null)
+    {
+        if (Role is not ("SuperAdmin" or "BranchManager"))
+            return Forbid();
+
+        if (!TryResolveMonthStart(month, out var monthStart, out var monthError))
+            return BadRequest(new { message = monthError });
+
+        if (!TryResolveEffectiveBranchId(branchId, out var effectiveBranchId))
+            return Forbid();
+
+        var (report, errorMessage, errorStatusCode) =
+            await monthlyReportService.BuildMonthlyReportAsync(monthStart, effectiveBranchId);
+
+        if (report == null)
+            return StatusCode(errorStatusCode ?? StatusCodes.Status400BadRequest, new { message = errorMessage });
+
+        return Ok(report);
+    }
+
+    [HttpGet("monthly-report/export-pdf")]
+    public async Task<IActionResult> ExportMonthlyReportPdf(
+        [FromQuery] string? month = null,
+        [FromQuery] int? branchId = null)
+    {
+        if (Role is not ("SuperAdmin" or "BranchManager"))
+            return Forbid();
+
+        if (!TryResolveMonthStart(month, out var monthStart, out var monthError))
+            return BadRequest(new { message = monthError });
+
+        if (!TryResolveEffectiveBranchId(branchId, out var effectiveBranchId))
+            return Forbid();
+
+        var (report, errorMessage, errorStatusCode) =
+            await monthlyReportService.BuildMonthlyReportAsync(monthStart, effectiveBranchId);
+
+        if (report == null)
+            return StatusCode(errorStatusCode ?? StatusCodes.Status400BadRequest, new { message = errorMessage });
+
+        var pdfBytes = monthlyReportPdfService.GenerateMonthlyReportPdf(report);
+        var branchSlug = report.BranchId.HasValue ? $"CoSo_{report.BranchId.Value}" : "TatCaCoSo";
+        var fileName = $"BaoCaoThang_{report.Month}_{branchSlug}.pdf";
+        return File(pdfBytes, "application/pdf", fileName);
+    }
+
+    private static bool TryResolveMonthStart(string? month, out DateOnly monthStart, out string? error)
+    {
+        error = null;
+        if (string.IsNullOrWhiteSpace(month))
+        {
+            var vnNow = DateTime.UtcNow.AddHours(7);
+            monthStart = new DateOnly(vnNow.Year, vnNow.Month, 1);
+            return true;
+        }
+
+        if (!DateOnly.TryParseExact(
+                month.Trim() + "-01",
+                "yyyy-MM-dd",
+                System.Globalization.CultureInfo.InvariantCulture,
+                System.Globalization.DateTimeStyles.None,
+                out monthStart))
+        {
+            error = "Tham số month phải có định dạng YYYY-MM (VD: 2026-12).";
+            return false;
+        }
+
+        return true;
+    }
+
+    private bool TryResolveEffectiveBranchId(int? requestedBranchId, out int? effectiveBranchId)
+    {
+        if (Role == "BranchManager")
+        {
+            if (UserBranchId <= 0)
+            {
+                effectiveBranchId = null;
+                return false;
+            }
+
+            effectiveBranchId = UserBranchId;
+            return true;
+        }
+
+        effectiveBranchId = requestedBranchId;
+        return true;
     }
 
     private async Task<DashboardStudentMovementsDto> ComputeStudentMovementsAsync(

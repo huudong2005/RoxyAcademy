@@ -1,6 +1,7 @@
 import { BrowserRouter, Routes, Route, Navigate } from 'react-router-dom';
 import Login from './pages/Login';
 import Dashboard from './pages/Dashboard';
+import MonthlyReport from './pages/MonthlyReport';
 import Courses from './pages/Courses';
 import Curriculum from './pages/Curriculum';
 import CourseCurriculum from './pages/CourseCurriculum';
@@ -58,6 +59,8 @@ export default function App() {
               </Route>
 
               <Route element={<ProtectedRoute allowedRoles={STAFF_ROLES} />}>
+                <Route path="/reports" element={<MonthlyReport />} />
+                <Route path="/monthly-report" element={<MonthlyReport />} />
                 <Route path="/courses" element={<Courses />} />
                 <Route path="/course-registrations" element={<CourseRegistrations />} />
                 <Route path="/holidays" element={<Holidays />} />

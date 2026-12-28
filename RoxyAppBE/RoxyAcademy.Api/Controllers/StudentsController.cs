@@ -173,6 +173,81 @@ public class StudentsController(RoxyDbContext db, IPasswordHasher<AppUser> hashe
         if (!BlockCatalog.TryParseFilter(rawBlock, out var filterCode, out var isUnassigned, out var filterError))
             return BadRequest(new { message = filterError });
 
+        string? normalizedShift = null;
+        if (!string.IsNullOrWhiteSpace(query.ShiftCode))
+        {
+            if (!ScheduleShifts.TryNormalizeShift(query.ShiftCode, out normalizedShift, out var shiftError))
+                return BadRequest(new { message = shiftError });
+        }
+
+        string? normalizedMissingField = null;
+        if (!string.IsNullOrWhiteSpace(query.MissingField))
+        {
+            normalizedMissingField = query.MissingField.Trim().ToLowerInvariant() switch
+            {
+                "parentphone" => "parentPhone",
+                "dateofbirth" => "dateOfBirth",
+                "registrationdate" => "registrationDate",
+                "any" => "any",
+                _ => null
+            };
+            if (normalizedMissingField == null)
+                return BadRequest(new { message = "Tham số missingField chỉ nhận parentPhone, dateOfBirth, registrationDate hoặc any." });
+        }
+
+        string? normalizedTuitionStatus = null;
+        if (!string.IsNullOrWhiteSpace(query.TuitionStatus))
+        {
+            if (Role == "Teacher")
+                return Forbid();
+
+            normalizedTuitionStatus = query.TuitionStatus.Trim().ToLowerInvariant() switch
+            {
+                "paid" => "paid",
+                "unpaid" => "unpaid",
+                _ => null
+            };
+            if (normalizedTuitionStatus == null)
+                return BadRequest(new { message = "Tham số tuitionStatus chỉ nhận paid hoặc unpaid." });
+        }
+
+        string? normalizedMovementType = null;
+        if (!string.IsNullOrWhiteSpace(query.MovementType))
+        {
+            normalizedMovementType = query.MovementType.Trim().ToLowerInvariant() switch
+            {
+                "newregistration" => "newRegistration",
+                "newtrial" => "newTrial",
+                "convertedtoofficial" => "convertedToOfficial",
+                "reserved" => "reserved",
+                "dropped" => "dropped",
+                "endofmonthactive" => "endOfMonthActive",
+                _ => null
+            };
+            if (normalizedMovementType == null)
+                return BadRequest(new { message = "Tham số movementType không hợp lệ." });
+        }
+
+        DateOnly? monthStart = null;
+        if (!string.IsNullOrWhiteSpace(query.Month))
+        {
+            if (!DateOnly.TryParseExact(
+                    query.Month.Trim() + "-01",
+                    "yyyy-MM-dd",
+                    System.Globalization.CultureInfo.InvariantCulture,
+                    System.Globalization.DateTimeStyles.None,
+                    out var parsedMonthStart))
+            {
+                return BadRequest(new { message = "Tham số month phải có định dạng YYYY-MM (VD: 2026-12)." });
+            }
+            monthStart = parsedMonthStart;
+        }
+        else if (normalizedTuitionStatus != null || normalizedMovementType != null)
+        {
+            var vnNow = DateTime.UtcNow.AddHours(7);
+            monthStart = new DateOnly(vnNow.Year, vnNow.Month, 1);
+        }
+
         var q = VisibleStudents();
 
         if (query.BranchId.HasValue && Role != "Teacher" && Role != "BranchManager") q = q.Where(s => s.BranchId == query.BranchId);
@@ -185,22 +260,167 @@ public class StudentsController(RoxyDbContext db, IPasswordHasher<AppUser> hashe
         if (query.ClassId.HasValue)
             q = q.Where(s => db.StudentClasses.Any(sc =>
                 sc.StudentId == s.Id && sc.ClassId == query.ClassId && sc.Status == "Active"));
-        if (isUnassigned)
+
+        if (monthStart.HasValue)
         {
-            q = q.Where(s => db.StudentClasses.Any(sc =>
-                sc.StudentId == s.Id && sc.Status == "Active" &&
-                db.Classes.Any(c => c.Id == sc.ClassId
-                    && c.Status != "Completed" && c.Status != "Cancelled" && c.Status != "Finished"
-                    && (c.BlockCode == null || c.BlockCode == ""))));
+            var monthEnd = monthStart.Value.AddMonths(1).AddDays(-1);
+            var monthStartUtc = EnrollmentDateHelper.GetVnDateStartUtc(monthStart.Value);
+            var monthEndCutoffUtc = EnrollmentDateHelper.GetEnrollmentCutoffUtc(monthEnd);
+
+            if (isUnassigned)
+            {
+                q = q.Where(s => (s.Status == "Active" || s.Status == "Trial") && db.StudentClasses.Any(sc =>
+                    sc.StudentId == s.Id && sc.Status == "Active" && sc.RegisteredAt < monthEndCutoffUtc &&
+                    db.Classes.Any(c => c.Id == sc.ClassId
+                        && c.Status != "Cancelled"
+                        && (c.StartDate == null || c.StartDate <= monthEnd)
+                        && (c.EndDate == null || c.EndDate >= monthStart.Value)
+                        && (c.BlockCode == null || c.BlockCode == ""))));
+            }
+            else if (filterCode != null)
+            {
+                q = q.Where(s => (s.Status == "Active" || s.Status == "Trial") && db.StudentClasses.Any(sc =>
+                    sc.StudentId == s.Id && sc.Status == "Active" && sc.RegisteredAt < monthEndCutoffUtc &&
+                    db.Classes.Any(c => c.Id == sc.ClassId
+                        && c.Status != "Cancelled"
+                        && (c.StartDate == null || c.StartDate <= monthEnd)
+                        && (c.EndDate == null || c.EndDate >= monthStart.Value)
+                        && c.BlockCode == filterCode)));
+            }
+
+            if (query.TeacherId.HasValue)
+            {
+                var teacherId = query.TeacherId.Value;
+                q = q.Where(s => (s.Status == "Active" || s.Status == "Trial") && db.StudentClasses.Any(sc =>
+                    sc.StudentId == s.Id && sc.Status == "Active" && sc.RegisteredAt < monthEndCutoffUtc &&
+                    db.Classes.Any(c => c.Id == sc.ClassId
+                        && c.Status != "Cancelled"
+                        && (c.StartDate == null || c.StartDate <= monthEnd)
+                        && (c.EndDate == null || c.EndDate >= monthStart.Value)
+                        && c.TeacherId == teacherId)));
+            }
+
+            if (normalizedShift != null)
+            {
+                q = q.Where(s => (s.Status == "Active" || s.Status == "Trial") && db.StudentClasses.Any(sc =>
+                    sc.StudentId == s.Id && sc.Status == "Active" && sc.RegisteredAt < monthEndCutoffUtc &&
+                    db.Classes.Any(c => c.Id == sc.ClassId
+                        && c.Status != "Cancelled"
+                        && (c.StartDate == null || c.StartDate <= monthEnd)
+                        && (c.EndDate == null || c.EndDate >= monthStart.Value)
+                        && (c.ScheduleShift == normalizedShift || c.WeekendShift == normalizedShift))));
+            }
+
+            if (normalizedTuitionStatus != null)
+            {
+                var targetMonth = monthStart.Value.Month;
+                var targetYear = monthStart.Value.Year;
+                var branchFilter = Role == "BranchManager" ? (User.GetBranchId() ?? -1) : query.BranchId;
+
+                if (normalizedTuitionStatus == "unpaid")
+                {
+                    q = q.Where(s => db.Tuitions.Any(t =>
+                        t.StudentId == s.Id
+                        && !t.IsCancelled
+                        && (!branchFilter.HasValue || t.BranchId == branchFilter.Value)
+                        && t.DueDate.Month == targetMonth
+                        && t.DueDate.Year == targetYear
+                        && (t.Payments.Where(p => p.Status == "Confirmed").Sum(p => (decimal?)p.Amount) ?? 0m) < (t.Amount - t.Discount)));
+                }
+                else
+                {
+                    q = q.Where(s =>
+                        db.Tuitions.Any(t =>
+                            t.StudentId == s.Id
+                            && !t.IsCancelled
+                            && (!branchFilter.HasValue || t.BranchId == branchFilter.Value)
+                            && t.DueDate.Month == targetMonth
+                            && t.DueDate.Year == targetYear)
+                        && !db.Tuitions.Any(t =>
+                            t.StudentId == s.Id
+                            && !t.IsCancelled
+                            && (!branchFilter.HasValue || t.BranchId == branchFilter.Value)
+                            && t.DueDate.Month == targetMonth
+                            && t.DueDate.Year == targetYear
+                            && (t.Payments.Where(p => p.Status == "Confirmed").Sum(p => (decimal?)p.Amount) ?? 0m) < (t.Amount - t.Discount)));
+                }
+            }
+
+            if (normalizedMovementType != null)
+            {
+                q = normalizedMovementType switch
+                {
+                    "newRegistration" => q.Where(s => s.CreatedAt >= monthStartUtc && s.CreatedAt < monthEndCutoffUtc),
+                    "newTrial" => q.Where(s => s.TrialStartDate != null && s.TrialStartDate >= monthStart.Value && s.TrialStartDate <= monthEnd),
+                    "convertedToOfficial" => q.Where(s => s.TrialStartDate != null && s.OfficialStartDate != null && s.OfficialStartDate >= monthStart.Value && s.OfficialStartDate <= monthEnd),
+                    "reserved" => q.Where(s => s.ReservedDate != null && s.ReservedDate >= monthStart.Value && s.ReservedDate <= monthEnd),
+                    "dropped" => q.Where(s => s.DroppedDate != null && s.DroppedDate >= monthStart.Value && s.DroppedDate <= monthEnd),
+                    "endOfMonthActive" => q.Where(s =>
+                        s.CreatedAt < monthEndCutoffUtc &&
+                        s.Status != "NotEnrolled" &&
+                        (s.DroppedDate == null || s.DroppedDate > monthEnd) &&
+                        (s.ReservedDate == null || s.ReservedDate > monthEnd)),
+                    _ => q
+                };
+            }
         }
-        else if (filterCode != null)
+        else
         {
-            q = q.Where(s => db.StudentClasses.Any(sc =>
-                sc.StudentId == s.Id && sc.Status == "Active" &&
-                db.Classes.Any(c => c.Id == sc.ClassId
-                    && c.Status != "Completed" && c.Status != "Cancelled" && c.Status != "Finished"
-                    && c.BlockCode == filterCode)));
+            if (isUnassigned)
+            {
+                q = q.Where(s => db.StudentClasses.Any(sc =>
+                    sc.StudentId == s.Id && sc.Status == "Active" &&
+                    db.Classes.Any(c => c.Id == sc.ClassId
+                        && c.Status != "Completed" && c.Status != "Cancelled" && c.Status != "Finished"
+                        && (c.BlockCode == null || c.BlockCode == ""))));
+            }
+            else if (filterCode != null)
+            {
+                q = q.Where(s => db.StudentClasses.Any(sc =>
+                    sc.StudentId == s.Id && sc.Status == "Active" &&
+                    db.Classes.Any(c => c.Id == sc.ClassId
+                        && c.Status != "Completed" && c.Status != "Cancelled" && c.Status != "Finished"
+                        && c.BlockCode == filterCode)));
+            }
+
+            if (query.TeacherId.HasValue)
+            {
+                var teacherId = query.TeacherId.Value;
+                q = q.Where(s => db.StudentClasses.Any(sc =>
+                    sc.StudentId == s.Id && sc.Status == "Active" &&
+                    db.Classes.Any(c => c.Id == sc.ClassId
+                        && c.Status != "Completed" && c.Status != "Cancelled" && c.Status != "Finished"
+                        && c.TeacherId == teacherId)));
+            }
+
+            if (normalizedShift != null)
+            {
+                q = q.Where(s => db.StudentClasses.Any(sc =>
+                    sc.StudentId == s.Id && sc.Status == "Active" &&
+                    db.Classes.Any(c => c.Id == sc.ClassId
+                        && c.Status != "Completed" && c.Status != "Cancelled" && c.Status != "Finished"
+                        && (c.ScheduleShift == normalizedShift || c.WeekendShift == normalizedShift))));
+            }
         }
+
+        if (normalizedMissingField != null)
+        {
+            q = q.Where(s => s.Status != "Dropped");
+            q = normalizedMissingField switch
+            {
+                "parentPhone" => q.Where(s => db.Users.Any(u => u.Id == s.ParentId && (u.PhoneNumber == null || u.PhoneNumber.Trim() == ""))
+                    || !db.Users.Any(u => u.Id == s.ParentId)),
+                "dateOfBirth" => q.Where(s => s.Dob == null),
+                "registrationDate" => q.Where(s => s.OfficialStartDate == null && s.TrialStartDate == null),
+                "any" => q.Where(s =>
+                    s.Dob == null ||
+                    (s.OfficialStartDate == null && s.TrialStartDate == null) ||
+                    db.Users.Any(u => u.Id == s.ParentId && (u.PhoneNumber == null || u.PhoneNumber.Trim() == "")) ||
+                    !db.Users.Any(u => u.Id == s.ParentId)),
+                _ => q
+            };
+        }
+
         if (!string.IsNullOrWhiteSpace(query.Search))
         {
             var kw = query.Search.Trim();

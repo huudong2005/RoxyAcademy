@@ -79,9 +79,11 @@ builder.Services.AddDbContext<RoxyDbContext>(options =>
 builder.Services.AddScoped<ITokenService, TokenService>();
 builder.Services.AddScoped<ITuitionService, TuitionService>();
 builder.Services.AddScoped<IMonthlyBillingService, MonthlyBillingService>();
+builder.Services.AddScoped<IMonthlyReportService, MonthlyReportService>();
 builder.Services.AddSingleton<IAttendancePdfService, AttendancePdfService>();
 builder.Services.AddSingleton<ITuitionPdfService, TuitionPdfService>();
 builder.Services.AddSingleton<IPaymentPdfService, PaymentPdfService>();
+builder.Services.AddSingleton<IMonthlyReportPdfService, MonthlyReportPdfService>();
 builder.Services.AddHostedService<MonthlyBillingBackgroundService>();
 builder.Services.AddSingleton<IPasswordHasher<User>, PasswordHasher<User>>();
 

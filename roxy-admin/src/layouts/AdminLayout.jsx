@@ -156,6 +156,7 @@ export default function AdminLayout() {
     {
       title: 'THƯỜNG XUYÊN',
       items: [
+        { to: '/reports', icon: '📈', label: 'Thống kê tháng', visible: isStaff },
         { to: '/evaluations', icon: '🌟', label: 'Tổng sao học viên', visible: isStaff || isTeacher },
         { to: '/grades', icon: '💯', label: 'Điểm kiểm tra', visible: true },
         { to: '/leave-requests', icon: '📝', label: 'Xin nghỉ phép', visible: true },

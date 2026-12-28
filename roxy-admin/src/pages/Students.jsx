@@ -80,7 +80,7 @@ export default function Students() {
   const [reloadKey, setReloadKey] = useState(0);
 
   // Bộ lọc
-  const [searchParams] = useSearchParams();
+  const [searchParams, setSearchParams] = useSearchParams();
   const location = useLocation();
   const navigate = useNavigate();
   const initialBranchId = searchParams.get('branchId');
@@ -104,6 +104,18 @@ export default function Students() {
   const [blockFilter, setBlockFilter] = useState(normalizedInitialBlock);
   const [statusFilter, setStatusFilter] = useState(
     initialStatus && VALID_STUDENT_STATUS_FILTER_VALUES.has(initialStatus) ? initialStatus : ''
+  );
+  const [monthFilter, setMonthFilter] = useState(() => searchParams.get('month') || '');
+  const [teacherFilter, setTeacherFilter] = useState(() => searchParams.get('teacherId') || '');
+  const [shiftFilter, setShiftFilter] = useState(() => searchParams.get('shiftCode') || '');
+  const [tuitionStatusFilter, setTuitionStatusFilter] = useState(
+    () => searchParams.get('tuitionStatus') || ''
+  );
+  const [movementTypeFilter, setMovementTypeFilter] = useState(
+    () => searchParams.get('movementType') || ''
+  );
+  const [missingFieldFilter, setMissingFieldFilter] = useState(
+    () => searchParams.get('missingField') || ''
   );
 
   // Danh mục phục vụ lọc và form
@@ -320,6 +332,12 @@ export default function Students() {
         if (classFilter) params.classId = classFilter;
         if (blockFilter) params.blockCode = blockFilter;
         if (statusFilter) params.status = statusFilter;
+        if (monthFilter) params.month = monthFilter;
+        if (teacherFilter) params.teacherId = teacherFilter;
+        if (shiftFilter) params.shiftCode = shiftFilter;
+        if (tuitionStatusFilter) params.tuitionStatus = tuitionStatusFilter;
+        if (movementTypeFilter) params.movementType = movementTypeFilter;
+        if (missingFieldFilter) params.missingField = missingFieldFilter;
 
         const response = await axiosClient.get('/Students', { params });
         const data = response.data;
@@ -357,7 +375,22 @@ export default function Students() {
     return () => {
       ignore = true;
     };
-  }, [page, pageSize, reloadKey, search, branchFilter, classFilter, blockFilter, statusFilter]);
+  }, [
+    page,
+    pageSize,
+    reloadKey,
+    search,
+    branchFilter,
+    classFilter,
+    blockFilter,
+    statusFilter,
+    monthFilter,
+    teacherFilter,
+    shiftFilter,
+    tuitionStatusFilter,
+    movementTypeFilter,
+    missingFieldFilter,
+  ]);
 
   // Tải danh sách con và lớp đang mở đăng ký (CHỈ dành cho Phụ huynh)
   useEffect(() => {
@@ -442,6 +475,12 @@ export default function Students() {
     setReloadKey((k) => k + 1);
   };
 
+  const removeUrlQueryParam = (key) => {
+    const next = new URLSearchParams(searchParams);
+    next.delete(key);
+    setSearchParams(next, { replace: true });
+  };
+
   const handleResetFilters = () => {
     setSearch('');
     if ((isBranchManager || isTeacher) && currentUser.branchId) {
@@ -452,9 +491,118 @@ export default function Students() {
     setClassFilter('');
     setBlockFilter('');
     setStatusFilter('');
+    setMonthFilter('');
+    setTeacherFilter('');
+    setShiftFilter('');
+    setTuitionStatusFilter('');
+    setMovementTypeFilter('');
+    setMissingFieldFilter('');
+    setSearchParams({}, { replace: true });
     setPage(1);
     setReloadKey((k) => k + 1);
   };
+
+  const activeReportFilterChips = useMemo(() => {
+    const chips = [];
+    if (monthFilter) {
+      chips.push({
+        key: 'month',
+        label: `Tháng: ${monthFilter}`,
+        onRemove: () => {
+          setMonthFilter('');
+          removeUrlQueryParam('month');
+          setPage(1);
+        },
+      });
+    }
+    if (teacherFilter) {
+      const matchedClass = classes.find((c) => String(c.teacherId) === String(teacherFilter));
+      const teacherLabel = matchedClass?.teacherName || `GV #${teacherFilter}`;
+      chips.push({
+        key: 'teacherId',
+        label: `Giáo viên: ${teacherLabel}`,
+        onRemove: () => {
+          setTeacherFilter('');
+          removeUrlQueryParam('teacherId');
+          setPage(1);
+        },
+      });
+    }
+    if (shiftFilter) {
+      chips.push({
+        key: 'shiftCode',
+        label: `Ca học: ${shiftFilter}`,
+        onRemove: () => {
+          setShiftFilter('');
+          removeUrlQueryParam('shiftCode');
+          setPage(1);
+        },
+      });
+    }
+    if (tuitionStatusFilter) {
+      const label =
+        tuitionStatusFilter === 'paid'
+          ? 'Học phí: Đã đóng'
+          : tuitionStatusFilter === 'unpaid'
+          ? 'Học phí: Chưa đóng'
+          : `Học phí: ${tuitionStatusFilter}`;
+      chips.push({
+        key: 'tuitionStatus',
+        label,
+        onRemove: () => {
+          setTuitionStatusFilter('');
+          removeUrlQueryParam('tuitionStatus');
+          setPage(1);
+        },
+      });
+    }
+    if (movementTypeFilter) {
+      const movementLabels = {
+        newRegistration: 'Đăng ký mới',
+        newTrial: 'Học thử mới',
+        convertedToOfficial: 'Chuyển chính thức',
+        reserved: 'Bảo lưu',
+        dropped: 'Nghỉ học',
+        endOfMonthActive: 'Cuối tháng đang học',
+      };
+      chips.push({
+        key: 'movementType',
+        label: `Biến động: ${movementLabels[movementTypeFilter] || movementTypeFilter}`,
+        onRemove: () => {
+          setMovementTypeFilter('');
+          removeUrlQueryParam('movementType');
+          setPage(1);
+        },
+      });
+    }
+    if (missingFieldFilter) {
+      const missingLabels = {
+        any: 'Thiếu dữ liệu: Bất kỳ',
+        parentPhone: 'Thiếu: SĐT phụ huynh',
+        dateOfBirth: 'Thiếu: Ngày sinh',
+        registrationDate: 'Thiếu: Ngày đăng ký',
+      };
+      chips.push({
+        key: 'missingField',
+        label: missingLabels[missingFieldFilter] || `Thiếu: ${missingFieldFilter}`,
+        onRemove: () => {
+          setMissingFieldFilter('');
+          removeUrlQueryParam('missingField');
+          setPage(1);
+        },
+      });
+    }
+    return chips;
+  }, [
+    monthFilter,
+    teacherFilter,
+    shiftFilter,
+    tuitionStatusFilter,
+    movementTypeFilter,
+    missingFieldFilter,
+    classes,
+    searchParams,
+  ]);
 
   // Tìm kiếm phụ huynh theo từ khóa (debounce 300ms, bỏ qua kết quả cũ)
   useEffect(() => {
@@ -1434,6 +1582,37 @@ export default function Students() {
             Đặt lại
           </SecondaryButton>
         </form>
+
+        {activeReportFilterChips.length > 0 && (
+          <div className="mt-3 pt-3 border-t border-line/70 flex flex-wrap items-center gap-2">
+            <span className="text-xs font-semibold text-ink-secondary">
+              Bộ lọc từ báo cáo:
+            </span>
+            {activeReportFilterChips.map((chip) => (
+              <span
+                key={chip.key}
+                className="inline-flex items-center gap-1.5 rounded-full border border-gold/50 bg-gold-soft px-3 py-1 text-xs font-semibold text-teal"
+              >
+                <span>{chip.label}</span>
+                <button
+                  type="button"
+                  onClick={chip.onRemove}
+                  aria-label={`Bỏ lọc ${chip.label}`}
+                  className="ml-0.5 inline-flex h-4 w-4 items-center justify-center rounded-full hover:bg-gold/30 text-teal cursor-pointer"
+                >
+                  ×
+                </button>
+              </span>
+            ))}
+            <button
+              type="button"
+              onClick={handleResetFilters}
+              className="text-xs font-semibold text-rose-700 hover:underline ml-1 cursor-pointer"
+            >
+              Xóa tất cả bộ lọc
+            </button>
+          </div>
+        )}
       </Card>
 
       {/* Thông báo lỗi nếu có */}
