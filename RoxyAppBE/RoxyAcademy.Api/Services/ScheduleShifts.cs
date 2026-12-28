@@ -11,19 +11,21 @@ public static class ScheduleShifts
 {
     public static readonly IReadOnlyList<ShiftSlot> Weekday =
     [
-        new("Ca1", new TimeOnly(17, 0), new TimeOnly(18, 30)),
-        new("Ca2", new TimeOnly(18, 30), new TimeOnly(20, 0)),
+        new("T1", new TimeOnly(17, 30), new TimeOnly(19, 0)),
+        new("T2", new TimeOnly(19, 0), new TimeOnly(20, 30)),
     ];
 
     public static readonly IReadOnlyList<ShiftSlot> Weekend =
     [
-        new("Ca1", new TimeOnly(9, 0), new TimeOnly(10, 30)),
-        new("Ca2", new TimeOnly(10, 30), new TimeOnly(12, 0)),
-        new("Ca3", new TimeOnly(14, 0), new TimeOnly(15, 30)),
-        new("Ca4", new TimeOnly(15, 30), new TimeOnly(17, 0)),
+        new("S1", new TimeOnly(9, 0), new TimeOnly(10, 30)),
+        new("S2", new TimeOnly(10, 30), new TimeOnly(12, 0)),
+        new("C1", new TimeOnly(14, 0), new TimeOnly(15, 30)),
+        new("C2", new TimeOnly(16, 0), new TimeOnly(17, 30)),
+        new("T1", new TimeOnly(17, 30), new TimeOnly(19, 0)),
+        new("T2", new TimeOnly(19, 0), new TimeOnly(20, 30)),
     ];
 
-    private static readonly string[] ValidShiftCodes = ["Ca1", "Ca2", "Ca3", "Ca4"];
+    private static readonly string[] ValidShiftCodes = ["S1", "S2", "C1", "C2", "T1", "T2"];
 
     public static int ToIsoDayOfWeek(DayOfWeek day) =>
         day == DayOfWeek.Sunday ? 7 : (int)day;
@@ -103,7 +105,7 @@ public static class ScheduleShifts
 
         if (match == null)
         {
-            error = "Ca học không hợp lệ (chỉ nhận Ca1, Ca2, Ca3, Ca4).";
+            error = "Ca học không hợp lệ (chỉ nhận S1, S2, C1, C2, T1, T2).";
             return false;
         }
 
@@ -153,7 +155,7 @@ public static class ScheduleShifts
         {
             if (string.IsNullOrWhiteSpace(scheduleShift))
             {
-                error = "Vui lòng chọn ca học ngày thường (Ca1 hoặc Ca2) khi lớp có lịch từ Thứ 2 đến Thứ 6.";
+                error = "Vui lòng chọn ca học ngày thường (T1 hoặc T2) khi lớp có lịch từ Thứ 2 đến Thứ 6.";
                 return false;
             }
 
@@ -161,7 +163,7 @@ public static class ScheduleShifts
                 string.Equals(s.Code, scheduleShift.Trim(), StringComparison.OrdinalIgnoreCase));
             if (weekdaySlot == null)
             {
-                error = "Ca học ngày thường không hợp lệ (Thứ 2 - Thứ 6 chỉ áp dụng Ca1 hoặc Ca2).";
+                error = "Ca học ngày thường không hợp lệ (Thứ 2 - Thứ 6 chỉ áp dụng T1 hoặc T2).";
                 return false;
             }
 
@@ -172,7 +174,7 @@ public static class ScheduleShifts
         {
             if (string.IsNullOrWhiteSpace(weekendShift))
             {
-                error = "Vui lòng chọn ca học cuối tuần (Ca1, Ca2, Ca3 hoặc Ca4) khi lớp có lịch Thứ 7 hoặc Chủ nhật.";
+                error = "Vui lòng chọn ca học cuối tuần (S1, S2, C1, C2, T1 hoặc T2) khi lớp có lịch Thứ 7 hoặc Chủ nhật.";
                 return false;
             }
 
@@ -180,7 +182,7 @@ public static class ScheduleShifts
                 string.Equals(s.Code, weekendShift.Trim(), StringComparison.OrdinalIgnoreCase));
             if (weekendSlot == null)
             {
-                error = "Ca học cuối tuần không hợp lệ (Thứ 7 - Chủ nhật chỉ áp dụng Ca1, Ca2, Ca3 hoặc Ca4).";
+                error = "Ca học cuối tuần không hợp lệ (Thứ 7 - Chủ nhật chỉ áp dụng S1, S2, C1, C2, T1 hoặc T2).";
                 return false;
             }
 

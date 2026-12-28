@@ -256,6 +256,10 @@ public class ClassesController(RoxyDbContext db) : ControllerBase
             if (conflictMsg != null)
                 return Conflict(new { message = conflictMsg });
 
+            var teacherConflictMsg = await CheckTeacherConflictAsync(req.TeacherId, req.AssistantTeacherId, null, generatedSchedules);
+            if (teacherConflictMsg != null)
+                return Conflict(new { message = teacherConflictMsg });
+
             await using var tx = await db.Database.BeginTransactionAsync();
             try
             {
@@ -463,6 +467,17 @@ public class ClassesController(RoxyDbContext db) : ControllerBase
 
         if (!scheduleConfigChanged)
         {
+            if (cls.TeacherId != req.TeacherId || cls.AssistantTeacherId != req.AssistantTeacherId)
+            {
+                var existingFutureSchedules = await db.Schedules
+                    .AsNoTracking()
+                    .Where(s => s.ClassId == id && s.StudyDate > today && s.Status != "Cancelled")
+                    .ToListAsync();
+                var teacherConflictMsg = await CheckTeacherConflictAsync(req.TeacherId, req.AssistantTeacherId, id, existingFutureSchedules);
+                if (teacherConflictMsg != null)
+                    return Conflict(new { message = teacherConflictMsg });
+            }
+
             ApplyClassUpdates();
             await db.SaveChangesAsync();
             return NoContent();
@@ -529,6 +544,10 @@ public class ClassesController(RoxyDbContext db) : ControllerBase
                 var conflictMsg = await CheckRoomConflictAsync(req.BranchId, id, trimmedRoom, newSchedules);
                 if (conflictMsg != null)
                     return Conflict(new { message = conflictMsg });
+
+                var teacherConflictMsg = await CheckTeacherConflictAsync(req.TeacherId, req.AssistantTeacherId, id, newSchedules);
+                if (teacherConflictMsg != null)
+                    return Conflict(new { message = teacherConflictMsg });
             }
         }
 
@@ -705,6 +724,82 @@ public class ClassesController(RoxyDbContext db) : ControllerBase
             if (conflict != null)
             {
                 return $"Phòng \"{trimmedRoom}\" đã có lịch học trùng vào ngày {session.StudyDate:dd/MM/yyyy} ({conflict.StartTime:HH:mm}-{conflict.EndTime:HH:mm}) với lớp \"{conflict.ClassName}\".";
+            }
+        }
+
+        return null;
+    }
+
+    private async Task<string?> CheckTeacherConflictAsync(
+        int? teacherId,
+        int? assistantTeacherId,
+        int? excludeClassId,
+        IReadOnlyList<Schedule> sessionsToCheck)
+    {
+        var targetTeacherIds = new[] { teacherId, assistantTeacherId }
+            .Where(id => id.HasValue)
+            .Select(id => id!.Value)
+            .Distinct()
+            .ToList();
+
+        if (targetTeacherIds.Count == 0 || sessionsToCheck.Count == 0)
+            return null;
+
+        var minDate = sessionsToCheck.Min(s => s.StudyDate);
+        var maxDate = sessionsToCheck.Max(s => s.StudyDate);
+
+        var existing = await db.Schedules
+            .AsNoTracking()
+            .Include(s => s.Class)
+            .Where(s => (!excludeClassId.HasValue || s.ClassId != excludeClassId.Value)
+                && s.Status != "Cancelled"
+                && s.StudyDate >= minDate
+                && s.StudyDate <= maxDate
+                && (
+                    (s.SubstituteTeacherId.HasValue && targetTeacherIds.Contains(s.SubstituteTeacherId.Value)) ||
+                    (!s.SubstituteTeacherId.HasValue && s.Class.TeacherId.HasValue && targetTeacherIds.Contains(s.Class.TeacherId.Value)) ||
+                    (s.Class.AssistantTeacherId.HasValue && targetTeacherIds.Contains(s.Class.AssistantTeacherId.Value))
+                ))
+            .Select(s => new
+            {
+                s.StudyDate,
+                s.StartTime,
+                s.EndTime,
+                s.Class.ClassName,
+                EffectiveTeacherId = s.SubstituteTeacherId ?? s.Class.TeacherId,
+                s.Class.AssistantTeacherId
+            })
+            .ToListAsync();
+
+        if (existing.Count == 0)
+            return null;
+
+        var teacherNames = await db.Users
+            .AsNoTracking()
+            .Where(u => targetTeacherIds.Contains(u.Id))
+            .ToDictionaryAsync(u => u.Id, u => u.FullName);
+
+        var byDate = existing
+            .GroupBy(e => e.StudyDate)
+            .ToDictionary(g => g.Key, g => g.ToList());
+
+        foreach (var session in sessionsToCheck)
+        {
+            if (!byDate.TryGetValue(session.StudyDate, out var sameDay))
+                continue;
+
+            var conflict = sameDay.FirstOrDefault(other =>
+                session.StartTime < other.EndTime && other.StartTime < session.EndTime);
+
+            if (conflict != null)
+            {
+                var conflictedTeacherId = targetTeacherIds.FirstOrDefault(tid =>
+                    conflict.EffectiveTeacherId == tid || conflict.AssistantTeacherId == tid);
+                var teacherLabel = teacherNames.TryGetValue(conflictedTeacherId, out var name)
+                    ? $"\"{name}\""
+                    : $"ID {conflictedTeacherId}";
+
+                return $"Giáo viên {teacherLabel} đã có lịch dạy trùng vào ngày {session.StudyDate:dd/MM/yyyy} ({conflict.StartTime:HH:mm}-{conflict.EndTime:HH:mm}) với lớp \"{conflict.ClassName}\".";
             }
         }
 

@@ -37,16 +37,27 @@ const SCHEDULE_DAY_OPTIONS = [
 ];
 
 const DEFAULT_WEEKDAY_SHIFTS = [
-  { code: 'Ca1', start: '17:00', end: '18:30' },
-  { code: 'Ca2', start: '18:30', end: '20:00' },
+  { code: 'T1', start: '17:30', end: '19:00', period: 'Tối' },
+  { code: 'T2', start: '19:00', end: '20:30', period: 'Tối' },
 ];
 
 const DEFAULT_WEEKEND_SHIFTS = [
-  { code: 'Ca1', start: '09:00', end: '10:30' },
-  { code: 'Ca2', start: '10:30', end: '12:00' },
-  { code: 'Ca3', start: '14:00', end: '15:30' },
-  { code: 'Ca4', start: '15:30', end: '17:00' },
+  { code: 'S1', start: '09:00', end: '10:30', period: 'Sáng' },
+  { code: 'S2', start: '10:30', end: '12:00', period: 'Sáng' },
+  { code: 'C1', start: '14:00', end: '15:30', period: 'Chiều' },
+  { code: 'C2', start: '16:00', end: '17:30', period: 'Chiều' },
+  { code: 'T1', start: '17:30', end: '19:00', period: 'Tối' },
+  { code: 'T2', start: '19:00', end: '20:30', period: 'Tối' },
 ];
+
+const SHIFT_PERIOD_MAP = {
+  S1: 'Sáng',
+  S2: 'Sáng',
+  C1: 'Chiều',
+  C2: 'Chiều',
+  T1: 'Tối',
+  T2: 'Tối',
+};
 
 function parseScheduleDays(scheduleDaysStr) {
   if (!scheduleDaysStr) return [];
@@ -59,22 +70,23 @@ function parseScheduleDays(scheduleDaysStr) {
 
 function formatShiftCode(code) {
   if (!code) return '';
-  const match = String(code).match(/^Ca(\d+)$/i);
-  return match ? `Ca ${match[1]}` : String(code);
+  return String(code).trim();
 }
 
 function formatShiftTimeShort(t) {
   return t ? String(t).slice(0, 5) : '';
 }
 
-function formatShiftWithTime(code, shiftsList) {
+function formatShiftWithTime(code, shiftsList, includePeriod = false) {
   if (!code) return '';
-  const found = shiftsList.find((s) => s.code === code);
-  const label = formatShiftCode(code);
+  const normalizedCode = formatShiftCode(code);
+  const found = shiftsList.find((s) => s.code === normalizedCode);
+  const period = found?.period || SHIFT_PERIOD_MAP[normalizedCode];
+  const prefix = includePeriod && period ? `${period} · ` : '';
   if (found && found.start && found.end) {
-    return `${label} (${formatShiftTimeShort(found.start)}-${formatShiftTimeShort(found.end)})`;
+    return `${prefix}${normalizedCode} (${formatShiftTimeShort(found.start)}–${formatShiftTimeShort(found.end)})`;
   }
-  return label;
+  return `${prefix}${normalizedCode}`;
 }
 
 function formatScheduleDaysText(scheduleDaysStr) {
@@ -397,8 +409,12 @@ export default function ClassList() {
     const parsedDays = parseScheduleDays(cls.scheduleDays);
     const hasWeekday = parsedDays.some((d) => d >= 1 && d <= 5);
     const hasWeekend = parsedDays.some((d) => d === 6 || d === 7);
-    const initialWeekdayShift = hasWeekday ? (cls.scheduleShift || '') : '';
-    const initialWeekendShift = hasWeekend ? (cls.weekendShift || '') : '';
+    const validWeekdayCodes = new Set(weekdayShifts.map((s) => s.code));
+    const validWeekendCodes = new Set(weekendShifts.map((s) => s.code));
+    const initialWeekdayShift =
+      hasWeekday && validWeekdayCodes.has(cls.scheduleShift) ? cls.scheduleShift : '';
+    const initialWeekendShift =
+      hasWeekend && validWeekendCodes.has(cls.weekendShift) ? cls.weekendShift : '';
     const initialRoom = cls.room || '';
     const initialStartDate = cls.startDate ? cls.startDate.split('T')[0] : '';
     const initialEndDate = cls.endDate ? cls.endDate.split('T')[0] : '';
@@ -438,12 +454,15 @@ export default function ClassList() {
   };
 
   const weekdayShifts = useMemo(() => {
-    const configured = shiftConfig.weekday.filter((s) => s.code === 'Ca1' || s.code === 'Ca2');
+    const allowed = new Set(['T1', 'T2']);
+    const configured = shiftConfig.weekday.filter((s) => allowed.has(s.code));
     return configured.length > 0 ? configured : DEFAULT_WEEKDAY_SHIFTS;
   }, [shiftConfig.weekday]);
 
   const weekendShifts = useMemo(() => {
-    return shiftConfig.weekend.length > 0 ? shiftConfig.weekend : DEFAULT_WEEKEND_SHIFTS;
+    const allowed = new Set(['S1', 'S2', 'C1', 'C2', 'T1', 'T2']);
+    const configured = shiftConfig.weekend.filter((s) => allowed.has(s.code));
+    return configured.length > 0 ? configured : DEFAULT_WEEKEND_SHIFTS;
   }, [shiftConfig.weekend]);
 
   // Xử lý chọn/bỏ chọn thứ trong tuần cho lịch học tự động
@@ -1780,7 +1799,7 @@ export default function ClassList() {
                             { value: '', label: '-- Chọn ca ngày thường --' },
                             ...weekdayShifts.map((s) => ({
                               value: s.code,
-                              label: formatShiftWithTime(s.code, weekdayShifts),
+                              label: formatShiftWithTime(s.code, weekdayShifts, true),
                             })),
                           ]}
                         />
@@ -1801,7 +1820,7 @@ export default function ClassList() {
                             { value: '', label: '-- Chọn ca cuối tuần --' },
                             ...weekendShifts.map((s) => ({
                               value: s.code,
-                              label: formatShiftWithTime(s.code, weekendShifts),
+                              label: formatShiftWithTime(s.code, weekendShifts, true),
                             })),
                           ]}
                         />

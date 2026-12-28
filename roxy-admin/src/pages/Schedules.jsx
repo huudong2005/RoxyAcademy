@@ -167,8 +167,8 @@ export default function Schedules() {
   const [formData, setFormData] = useState({
     classId: '',
     studyDate: todayVnISO,
-    startTime: '08:00',
-    endTime: '09:30',
+    startTime: '17:30',
+    endTime: '19:00',
     room: '',
     substituteTeacherId: '',
     status: 'Scheduled',
@@ -516,8 +516,8 @@ export default function Schedules() {
     setFormData({
       classId: schedule.classId || '',
       studyDate: schedule.studyDate ? schedule.studyDate.split('T')[0] : todayVnISO,
-      startTime: schedule.startTime ? schedule.startTime.slice(0, 5) : '08:00',
-      endTime: schedule.endTime ? schedule.endTime.slice(0, 5) : '09:30',
+      startTime: schedule.startTime ? schedule.startTime.slice(0, 5) : '17:30',
+      endTime: schedule.endTime ? schedule.endTime.slice(0, 5) : '19:00',
       room: schedule.room || '',
       substituteTeacherId: schedule.substituteTeacherId || '',
       status: schedule.status || 'Scheduled',
@@ -549,11 +549,11 @@ export default function Schedules() {
           const normStart =
             item.startTime && item.startTime.length === 5
               ? `${item.startTime}:00`
-              : item.startTime || '08:00:00';
+              : item.startTime || '17:30:00';
           const normEnd =
             item.endTime && item.endTime.length === 5
               ? `${item.endTime}:00`
-              : item.endTime || '09:30:00';
+              : item.endTime || '19:00:00';
 
           await axiosClient.put(`/Schedules/${item.id}`, {
             studyDate: item.studyDate ? item.studyDate.split('T')[0] : selectedDate,
