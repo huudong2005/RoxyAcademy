@@ -124,6 +124,7 @@ public partial class RoxyDbContext : DbContext
                 .HasFilter("([AssistantTeacherId] IS NOT NULL)");
 
             entity.Property(e => e.ClassName).HasMaxLength(200);
+            entity.Property(e => e.BlockCode).HasMaxLength(10);
             entity.Property(e => e.ClassType)
                 .HasMaxLength(100)
                 .HasDefaultValue("Lớp nhóm");
@@ -189,6 +190,7 @@ public partial class RoxyDbContext : DbContext
                 .HasPrecision(0)
                 .HasDefaultValueSql("(sysutcdatetime())");
             entity.Property(e => e.DurationUnit).HasMaxLength(50);
+            entity.Property(e => e.BlockCode).HasMaxLength(10);
             entity.Property(e => e.DefaultFee).HasColumnType("decimal(18, 0)");
             entity.Property(e => e.IsActive).HasDefaultValue(true);
         });

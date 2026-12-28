@@ -27,6 +27,8 @@ public partial class Course
 
     public string? DurationUnit { get; set; }
 
+    public string? BlockCode { get; set; }
+
     public decimal? DefaultFee { get; set; }
 
     public bool IsActive { get; set; }

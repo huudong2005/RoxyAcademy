@@ -3,6 +3,14 @@ import { useLocation, useNavigate, useSearchParams } from 'react-router-dom';
 import axiosClient from '../api/axiosClient';
 import ImageUpload from '../components/ImageUpload';
 import { getStoredUser } from '../utils/authStorage';
+import {
+  BLOCK_FILTER_OPTIONS,
+  UNASSIGNED_BLOCK_CODE,
+  getBlockBadgeVariant,
+  getBlockLabel,
+  getStudentBlockCodes,
+  normalizeBlockCode,
+} from '../constants/blocks';
 import { formatDate, getLocalTodayISO, toVnDateInput } from '../utils/formatters';
 import {
   PrimaryButton,
@@ -68,7 +76,12 @@ export default function Students() {
   const navigate = useNavigate();
   const initialBranchId = searchParams.get('branchId');
   const initialStatus = searchParams.get('status');
+  const initialBlockCode = searchParams.get('blockCode');
   const validStatuses = ['Active', 'Paused', 'Graduated', 'Dropped'];
+  const normalizedInitialBlock =
+    initialBlockCode === UNASSIGNED_BLOCK_CODE
+      ? UNASSIGNED_BLOCK_CODE
+      : normalizeBlockCode(initialBlockCode) || '';
   const [search, setSearch] = useState('');
   const [branchFilter, setBranchFilter] = useState(
     (isBranchManager || isTeacher) && currentUser.branchId
@@ -80,6 +93,7 @@ export default function Students() {
       : ''
   );
   const [classFilter, setClassFilter] = useState('');
+  const [blockFilter, setBlockFilter] = useState(normalizedInitialBlock);
   const [statusFilter, setStatusFilter] = useState(
     initialStatus && validStatuses.includes(initialStatus) ? initialStatus : ''
   );
@@ -291,6 +305,7 @@ export default function Students() {
         if (search.trim()) params.search = search.trim();
         if (effectiveBranchId) params.branchId = effectiveBranchId;
         if (classFilter) params.classId = classFilter;
+        if (blockFilter) params.blockCode = blockFilter;
         if (statusFilter) params.status = statusFilter;
 
         const response = await axiosClient.get('/Students', { params });
@@ -329,7 +344,7 @@ export default function Students() {
     return () => {
       ignore = true;
     };
-  }, [page, pageSize, reloadKey, search, branchFilter, classFilter, statusFilter]);
+  }, [page, pageSize, reloadKey, search, branchFilter, classFilter, blockFilter, statusFilter]);
 
   // Tải danh sách con và lớp đang mở đăng ký (CHỈ dành cho Phụ huynh)
   useEffect(() => {
@@ -422,6 +437,7 @@ export default function Students() {
       setBranchFilter('');
     }
     setClassFilter('');
+    setBlockFilter('');
     setStatusFilter('');
     setPage(1);
     setReloadKey((k) => k + 1);
@@ -1351,6 +1367,18 @@ export default function Students() {
             ]}
           />
 
+          {/* Lọc theo Khối */}
+          <CustomSelect
+            value={blockFilter}
+            onChange={(v) => {
+              setBlockFilter(v);
+              setPage(1);
+            }}
+            wrapperClassName="w-full sm:w-auto sm:min-w-[180px]"
+            aria-label="Lọc theo khối"
+            options={BLOCK_FILTER_OPTIONS}
+          />
+
           {/* Lọc theo Trạng thái */}
           <CustomSelect
             value={statusFilter}
@@ -1411,6 +1439,7 @@ export default function Students() {
                 <th scope="col" className="px-2 py-2.5 text-left">Học viên</th>
                 <th scope="col" className="px-2 py-2.5 text-center whitespace-nowrap">Giới tính / Tuổi</th>
                 <th scope="col" className="px-2 py-2.5 text-center whitespace-nowrap">Khối lớp</th>
+                <th scope="col" className="px-2 py-2.5 text-center whitespace-nowrap">Khối</th>
                 <th scope="col" className="px-2 py-2.5 text-center">Lớp đang học</th>
                 <th scope="col" className="px-2 py-2.5 text-center">Giáo viên phụ trách</th>
                 <th scope="col" className="px-2 py-2.5 text-center">Trạng thái</th>
@@ -1420,7 +1449,7 @@ export default function Students() {
             <tbody className="divide-y divide-line/60 bg-surface">
               {loading ? (
                 <tr>
-                  <td colSpan="7" className="px-6 py-12 text-center text-ink-muted">
+                  <td colSpan="8" className="px-6 py-12 text-center text-ink-muted">
                     <div className="flex items-center justify-center gap-2">
                       <svg className="h-5 w-5 animate-spin text-teal" fill="none" viewBox="0 0 24 24">
                         <circle className="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" strokeWidth="4" />
@@ -1432,7 +1461,7 @@ export default function Students() {
                 </tr>
               ) : students.length === 0 ? (
                 <tr>
-                  <td colSpan="7" className="px-6 py-12 text-center text-ink-muted">
+                  <td colSpan="8" className="px-6 py-12 text-center text-ink-muted">
                     <div className="flex flex-col items-center justify-center gap-2">
                       <span className="text-3xl">🎓</span>
                       <p className="text-sm font-medium text-ink-secondary">Không tìm thấy học viên nào</p>
@@ -1462,6 +1491,25 @@ export default function Students() {
                     {/* Cột 3: Khối lớp */}
                     <td className="px-2 py-2.5 text-center whitespace-nowrap text-xs text-ink-secondary">
                       {stu.grade || '—'}
+                    </td>
+
+                    {/* Cột 4: Khối chương trình (A-E) */}
+                    <td className="px-2 py-2.5 text-center whitespace-nowrap">
+                      {(() => {
+                        const codes = getStudentBlockCodes(stu);
+                        if (codes.length === 0) {
+                          return <span className="text-xs text-ink-muted">Chưa phân khối</span>;
+                        }
+                        return (
+                          <div className="flex flex-wrap items-center justify-center gap-1">
+                            {codes.map((code) => (
+                              <Badge key={code} variant={getBlockBadgeVariant(code)}>
+                                {getBlockLabel(code)}
+                              </Badge>
+                            ))}
+                          </div>
+                        );
+                      })()}
                     </td>
 
                     {/* Cột 4: Lớp đang học */}

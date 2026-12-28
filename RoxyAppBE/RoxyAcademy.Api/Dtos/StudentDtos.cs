@@ -5,7 +5,11 @@ namespace RoxyAcademy.Api.Dtos;
 public record StudentActiveClassDto(
     int ClassId,
     string ClassName,
-    string? TeacherName
+    string CourseName,
+    string? TeacherName,
+    string BranchName,
+    string? BlockCode = null,
+    string? BlockName = null
 );
 
 public record StudentDto(
@@ -28,6 +32,7 @@ public record StudentDto(
 )
 {
     public IReadOnlyList<StudentActiveClassDto> ActiveClasses { get; init; } = [];
+    public IReadOnlyList<string> BlockCodes { get; init; } = [];
 }
 
 public class CreateStudentRequest
@@ -86,6 +91,8 @@ public class StudentQuery
     public int? ClassId { get; set; }      // Lấy học viên đang học (Active) của một lớp
     public string? Status { get; set; }
     public string? Search { get; set; }    // Tìm theo tên học viên
+    public string? BlockCode { get; set; } // Lọc theo nhãn khối (A-E hoặc unassigned)
+    public string? Block { get; set; }     // Alias của BlockCode
 
     [Range(1, int.MaxValue)]
     public int Page { get; set; } = 1;

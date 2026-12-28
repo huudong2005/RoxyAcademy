@@ -4,6 +4,12 @@ import axiosClient from '../api/axiosClient';
 import { formatCurrency, numberToVietnameseWords } from '../utils/formatters';
 import { getStoredUser } from '../utils/authStorage';
 import {
+  BLOCK_SELECT_OPTIONS,
+  getBlockBadgeVariant,
+  getBlockLabel,
+  normalizeBlockCode,
+} from '../constants/blocks';
+import {
   PageHeader,
   Card,
   Badge,
@@ -378,6 +384,7 @@ export default function Courses() {
                   <tr className="border-b border-line bg-surface-subtle text-[11px] font-semibold uppercase tracking-wider text-ink-muted">
                     <th className="px-3 py-2.5 whitespace-nowrap">Mã khóa</th>
                     <th className="px-3 py-2.5">Khóa học</th>
+                    <th className="px-3 py-2.5 whitespace-nowrap">Khối</th>
                     <th className="px-3 py-2.5">Giới thiệu ngắn</th>
                     <th className="px-3 py-2.5 text-center whitespace-nowrap">Thời lượng</th>
                     <th className="px-3 py-2.5 text-right whitespace-nowrap">Học phí chuẩn</th>
@@ -410,6 +417,11 @@ export default function Courses() {
                               {c.courseName}
                             </span>
                           </div>
+                        </td>
+                        <td className="px-3 py-2.5 whitespace-nowrap">
+                          <Badge variant={getBlockBadgeVariant(c.blockCode)}>
+                            {getBlockLabel(c.blockCode, c.blockName)}
+                          </Badge>
                         </td>
                         <td className="px-3 py-2.5 text-ink-secondary max-w-xs" title={summaryText || undefined}>
                           {summaryText ? (
@@ -509,6 +521,11 @@ export default function Courses() {
                               <Badge variant="neutral">Tạm ngưng</Badge>
                             )}
                           </div>
+                        </div>
+                        <div className="mt-1.5">
+                          <Badge variant={getBlockBadgeVariant(c.blockCode)}>
+                            {getBlockLabel(c.blockCode, c.blockName)}
+                          </Badge>
                         </div>
                       </div>
                     </div>
@@ -635,6 +652,7 @@ function CourseFormModal({ mode, course, onClose, onSuccess }) {
 
   const [courseName, setCourseName] = useState(course?.courseName || '');
   const [courseCode, setCourseCode] = useState(course?.courseCode || '');
+  const [blockCode, setBlockCode] = useState(normalizeBlockCode(course?.blockCode) || '');
   const [imageUrl, setImageUrl] = useState(course?.imageUrl || null);
   const [introduction, setIntroduction] = useState(course?.introduction || '');
   const [content, setContent] = useState(course?.content || '');
@@ -770,6 +788,7 @@ function CourseFormModal({ mode, course, onClose, onSuccess }) {
       const payload = {
         courseName: courseName.trim(),
         courseCode: courseCode.trim() || null,
+        blockCode: normalizeBlockCode(blockCode),
         imageUrl: imageUrl && imageUrl.trim() ? imageUrl.trim() : null,
         introduction: introduction.trim() || null,
         content: content.trim() || null,
@@ -1005,6 +1024,19 @@ function CourseFormModal({ mode, course, onClose, onSuccess }) {
                   <div className="flex justify-end mt-1">
                     <span className="text-[11px] text-ink-muted tabular-nums">{courseName.length}/150</span>
                   </div>
+                </div>
+
+                {/* Khối chương trình */}
+                <div>
+                  <label className="block text-xs font-semibold text-ink mb-1.5">
+                    Khối chương trình <span className="text-ink-muted font-normal">(không bắt buộc)</span>
+                  </label>
+                  <CustomSelect
+                    aria-label="Khối chương trình"
+                    value={blockCode}
+                    onChange={(v) => setBlockCode(v)}
+                    options={BLOCK_SELECT_OPTIONS}
+                  />
                 </div>
 
                 {/* Mã khóa học, Số buổi học & Đơn vị */}

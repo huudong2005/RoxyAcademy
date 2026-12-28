@@ -185,12 +185,72 @@ public class DashboardController(RoxyDbContext db) : ControllerBase
             unexcusedAbsent
         );
 
+        var blockStats = await ComputeBlockStatsAsync();
+
         return Ok(new DashboardSummaryDto(
             overview,
             tuition,
             todayAttendance,
-            todaySchedules
+            todaySchedules,
+            blockStats
         ));
+    }
+
+    [HttpGet("block-stats")]
+    public async Task<ActionResult<DashboardBlockStatsResponseDto>> GetBlockStats([FromQuery] int? branchId = null)
+    {
+        if (Role is not ("SuperAdmin" or "BranchManager" or "Teacher" or "Parent" or "Student"))
+            return Forbid();
+
+        var stats = await ComputeBlockStatsAsync(branchId);
+        return Ok(stats);
+    }
+
+    private async Task<DashboardBlockStatsResponseDto> ComputeBlockStatsAsync(int? branchId = null)
+    {
+        var classesQ = VisibleClassesQuery().Where(c => c.Status == "Ongoing");
+        var studentsQ = VisibleStudentsQuery().Where(s => s.Status == "Active");
+
+        if (Role == "SuperAdmin" && branchId.HasValue)
+        {
+            classesQ = classesQ.Where(c => c.BranchId == branchId.Value);
+            studentsQ = studentsQ.Where(s => s.BranchId == branchId.Value);
+        }
+
+        var rows = await (
+            from sc in db.StudentClasses
+            join c in classesQ on sc.ClassId equals c.Id
+            join s in studentsQ on sc.StudentId equals s.Id
+            where sc.Status == "Active"
+            select new
+            {
+                sc.StudentId,
+                c.BlockCode
+            }
+        ).ToListAsync();
+
+        var blocks = BlockCatalog.All
+            .Select(b => new DashboardBlockStatDto(
+                b.Code,
+                b.Name,
+                rows.Where(r => string.Equals(r.BlockCode?.Trim(), b.Code, StringComparison.OrdinalIgnoreCase))
+                    .Select(r => r.StudentId)
+                    .Distinct()
+                    .Count()))
+            .ToList();
+
+        var unassignedCount = rows
+            .Where(r => string.IsNullOrWhiteSpace(r.BlockCode))
+            .Select(r => r.StudentId)
+            .Distinct()
+            .Count();
+
+        var totalDistinct = rows
+            .Select(r => r.StudentId)
+            .Distinct()
+            .Count();
+
+        return new DashboardBlockStatsResponseDto(blocks, unassignedCount, totalDistinct);
     }
 
     private IQueryable<Student> VisibleStudentsQuery()

@@ -14,7 +14,10 @@ public record CourseDto(
     DateTime CreatedAt,
     string? ImageUrl = null,
     string? Introduction = null,
-    string? Content = null
+    string? Content = null,
+    string DurationUnit = "buổi",
+    string? BlockCode = null,
+    string? BlockName = null
 );
 
 // Dùng để trả dữ liệu khóa học công khai (không kèm học phí mặc định hay dữ liệu nội bộ)
@@ -25,7 +28,10 @@ public record PublicCourseDto(
     string? ImageUrl,
     string? Introduction,
     string? Content,
-    int? TotalSessions
+    int? TotalSessions,
+    string DurationUnit = "buổi",
+    string? BlockCode = null,
+    string? BlockName = null
 );
 
 // Dùng để nhận dữ liệu khi Thêm mới (Create)
@@ -51,7 +57,13 @@ public class CreateCourseRequest
     [Range(1, 1000, ErrorMessage = "Số buổi học phải lớn hơn 0")]
     public int? TotalSessions { get; set; }
 
-    [Range(0, double.MaxValue, ErrorMessage = "Học phí không hợp lệ")]
+    [StringLength(50, ErrorMessage = "Đơn vị thời lượng không được vượt quá 50 ký tự")]
+    public string? DurationUnit { get; set; }
+
+    [StringLength(10, ErrorMessage = "Nhãn khối không được vượt quá 10 ký tự")]
+    public string? BlockCode { get; set; }
+
+    [Range(0.01, double.MaxValue, ErrorMessage = "Học phí phải lớn hơn 0")]
     public decimal? DefaultFee { get; set; }
 }
 
@@ -78,7 +90,13 @@ public class UpdateCourseRequest
     [Range(1, 1000, ErrorMessage = "Số buổi học phải lớn hơn 0")]
     public int? TotalSessions { get; set; }
 
-    [Range(0, double.MaxValue, ErrorMessage = "Học phí không hợp lệ")]
+    [StringLength(50, ErrorMessage = "Đơn vị thời lượng không được vượt quá 50 ký tự")]
+    public string? DurationUnit { get; set; }
+
+    [StringLength(10, ErrorMessage = "Nhãn khối không được vượt quá 10 ký tự")]
+    public string? BlockCode { get; set; }
+
+    [Range(0.01, double.MaxValue, ErrorMessage = "Học phí phải lớn hơn 0")]
     public decimal? DefaultFee { get; set; }
 
     public bool IsActive { get; set; }

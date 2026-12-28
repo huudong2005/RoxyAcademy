@@ -27,7 +27,9 @@ public record ClassDto(
     string? Room = null,
     string? WeekendShift = null,
     int? AssistantTeacherId = null,
-    string? AssistantTeacherName = null
+    string? AssistantTeacherName = null,
+    string? BlockCode = null,
+    string? BlockName = null
 );
 
 public class CreateClassRequest
@@ -45,8 +47,11 @@ public class CreateClassRequest
     [Required]
     public int BranchId { get; set; }
 
-    [Required, StringLength(50)]
-    public string ClassType { get; set; } = "Group"; // Khớp CK_Classes_Type IN ('Group','OneToOne')
+    [StringLength(100, ErrorMessage = "Hình thức lớp không được vượt quá 100 ký tự")]
+    public string? ClassType { get; set; }
+
+    [StringLength(10, ErrorMessage = "Nhãn khối không được vượt quá 10 ký tự")]
+    public string? BlockCode { get; set; }
 
     [Range(1, 100, ErrorMessage = "Số học viên tối đa không hợp lệ")]
     public int? MaxStudents { get; set; }

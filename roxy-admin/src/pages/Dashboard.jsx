@@ -4,6 +4,14 @@ import axiosClient from '../api/axiosClient';
 import { formatCurrency } from '../utils/formatters';
 import { getStoredUser } from '../utils/authStorage';
 import {
+  BLOCKS,
+  UNASSIGNED_BLOCK_CODE,
+  UNASSIGNED_BLOCK_LABEL,
+  getBlockBadgeVariant,
+  normalizeBlockCode,
+} from '../constants/blocks';
+import {
+  Badge,
   Card,
   PageHeader,
   PrimaryButton,
@@ -179,6 +187,12 @@ export default function Dashboard() {
   }
 
   const overview = summary.overview || {};
+  const blockStats = !isFamily ? summary.blockStats : null;
+  const blockCountMap = new Map(
+    (Array.isArray(blockStats?.blocks) ? blockStats.blocks : [])
+      .map((item) => [normalizeBlockCode(item?.blockCode), item?.studentCount ?? 0])
+      .filter(([code]) => Boolean(code))
+  );
   const tuition = !isTeacher ? summary.tuition : null;
   const todayAttendance = summary.todayAttendance || {
     totalExpected: 0,
@@ -314,6 +328,63 @@ export default function Dashboard() {
           />
         ))}
       </div>
+
+      {/* Thống kê học viên đang học theo khối A–E */}
+      {blockStats && (
+        <Card large className="p-5 md:p-6">
+          <div className="flex flex-wrap items-center justify-between gap-2 mb-4">
+            <div>
+              <h2 className="text-sm md:text-base font-semibold text-ink">
+                Học viên đang học theo khối
+              </h2>
+              <p className="text-xs text-ink-secondary mt-0.5">
+                Học viên học nhiều lớp cùng khối chỉ tính 1 lần
+              </p>
+            </div>
+            <Badge variant="gold" className="tabular-nums">
+              Tổng: {blockStats.totalDistinctStudents ?? 0} học viên
+            </Badge>
+          </div>
+
+          <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-3">
+            {BLOCKS.map((b) => {
+              const count = blockCountMap.get(b.code) ?? 0;
+              return (
+                <Link
+                  key={b.code}
+                  to={`/students?blockCode=${b.code}`}
+                  className="group rounded-xl border border-line/80 bg-surface-subtle/70 p-3 hover:border-line-strong hover:bg-mint-canvas/60 transition-[border-color,background-color] duration-150"
+                >
+                  <div className="flex items-center justify-between gap-2">
+                    <Badge variant={getBlockBadgeVariant(b.code)}>Khối {b.code}</Badge>
+                    <span className="text-lg font-bold text-teal tabular-nums group-hover:text-gold-active transition-colors">
+                      {count}
+                    </span>
+                  </div>
+                  <p className="mt-2 text-xs font-medium text-ink-secondary line-clamp-1" title={b.name}>
+                    {b.name}
+                  </p>
+                </Link>
+              );
+            })}
+
+            <Link
+              to={`/students?blockCode=${UNASSIGNED_BLOCK_CODE}`}
+              className="group rounded-xl border border-line/80 bg-surface-subtle/70 p-3 hover:border-line-strong hover:bg-mint-canvas/60 transition-[border-color,background-color] duration-150"
+            >
+              <div className="flex items-center justify-between gap-2">
+                <Badge variant="neutral">Khác</Badge>
+                <span className="text-lg font-bold text-ink tabular-nums group-hover:text-teal transition-colors">
+                  {blockStats.unassignedStudentCount ?? 0}
+                </span>
+              </div>
+              <p className="mt-2 text-xs font-medium text-ink-secondary line-clamp-1" title={UNASSIGNED_BLOCK_LABEL}>
+                {UNASSIGNED_BLOCK_LABEL}
+              </p>
+            </Link>
+          </div>
+        </Card>
+      )}
 
       {/* Khối Chi Tiết: Học phí + Điểm danh + Lịch học hôm nay */}
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">

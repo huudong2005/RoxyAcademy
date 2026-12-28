@@ -6,6 +6,7 @@ using Microsoft.EntityFrameworkCore;
 using RoxyAcademy.Api.Data;
 using RoxyAcademy.Api.Dtos;
 using RoxyAcademy.Api.Extensions;
+using RoxyAcademy.Api.Services;
 using AppUser = RoxyAcademy.Api.Models.User;
 using AppStudent = RoxyAcademy.Api.Models.Student;
 
@@ -136,6 +137,10 @@ public class StudentsController(RoxyDbContext db, IPasswordHasher<AppUser> hashe
     [HttpGet]
     public async Task<ActionResult<PagedResult<StudentDto>>> GetStudents([FromQuery] StudentQuery query)
     {
+        var rawBlock = !string.IsNullOrWhiteSpace(query.BlockCode) ? query.BlockCode : query.Block;
+        if (!BlockCatalog.TryParseFilter(rawBlock, out var filterCode, out var isUnassigned, out var filterError))
+            return BadRequest(new { message = filterError });
+
         var q = VisibleStudents();
 
         if (query.BranchId.HasValue && Role != "Teacher" && Role != "BranchManager") q = q.Where(s => s.BranchId == query.BranchId);
@@ -144,6 +149,22 @@ public class StudentsController(RoxyDbContext db, IPasswordHasher<AppUser> hashe
         if (query.ClassId.HasValue)
             q = q.Where(s => db.StudentClasses.Any(sc =>
                 sc.StudentId == s.Id && sc.ClassId == query.ClassId && sc.Status == "Active"));
+        if (isUnassigned)
+        {
+            q = q.Where(s => db.StudentClasses.Any(sc =>
+                sc.StudentId == s.Id && sc.Status == "Active" &&
+                db.Classes.Any(c => c.Id == sc.ClassId
+                    && c.Status != "Completed" && c.Status != "Cancelled" && c.Status != "Finished"
+                    && (c.BlockCode == null || c.BlockCode == ""))));
+        }
+        else if (filterCode != null)
+        {
+            q = q.Where(s => db.StudentClasses.Any(sc =>
+                sc.StudentId == s.Id && sc.Status == "Active" &&
+                db.Classes.Any(c => c.Id == sc.ClassId
+                    && c.Status != "Completed" && c.Status != "Cancelled" && c.Status != "Finished"
+                    && c.BlockCode == filterCode)));
+        }
         if (!string.IsNullOrWhiteSpace(query.Search))
         {
             var kw = query.Search.Trim();
@@ -160,9 +181,21 @@ public class StudentsController(RoxyDbContext db, IPasswordHasher<AppUser> hashe
         var classesByStudent = await LoadActiveClassesByStudentAsync(items.Select(x => x.Id).ToList());
 
         var result = items
-            .Select(item => Mask(item) with
+            .Select(item =>
             {
-                ActiveClasses = classesByStudent.GetValueOrDefault(item.Id) ?? []
+                var activeClasses = classesByStudent.GetValueOrDefault(item.Id) ?? [];
+                var blockCodes = activeClasses
+                    .Where(ac => !string.IsNullOrWhiteSpace(ac.BlockCode))
+                    .Select(ac => ac.BlockCode!)
+                    .Distinct(StringComparer.OrdinalIgnoreCase)
+                    .OrderBy(x => x)
+                    .ToList();
+
+                return Mask(item) with
+                {
+                    ActiveClasses = activeClasses,
+                    BlockCodes = blockCodes
+                };
             })
             .ToList();
 
@@ -185,6 +218,7 @@ public class StudentsController(RoxyDbContext db, IPasswordHasher<AppUser> hashe
                   && sc.Status == "Active"
                   && c.Status != "Completed"
                   && c.Status != "Cancelled"
+                  && c.Status != "Finished"
             orderby c.ClassName
             select new
             {
@@ -193,7 +227,8 @@ public class StudentsController(RoxyDbContext db, IPasswordHasher<AppUser> hashe
                 c.ClassName,
                 course.CourseName,
                 TeacherName = db.Users.Where(u => u.Id == c.TeacherId).Select(u => u.FullName).FirstOrDefault(),
-                branch.BranchName
+                branch.BranchName,
+                c.BlockCode
             }
         ).ToListAsync();
 
@@ -206,7 +241,9 @@ public class StudentsController(RoxyDbContext db, IPasswordHasher<AppUser> hashe
                     x.ClassName,
                     x.CourseName,
                     x.TeacherName ?? (isParent ? "Đang sắp xếp" : null),
-                    x.BranchName
+                    x.BranchName,
+                    x.BlockCode,
+                    BlockCatalog.GetName(x.BlockCode)
                 )).ToList()
             );
     }
@@ -217,9 +254,18 @@ public class StudentsController(RoxyDbContext db, IPasswordHasher<AppUser> hashe
         var dto = await ProjectToDto(VisibleStudents().Where(s => s.Id == id)).FirstOrDefaultAsync();
         if (dto == null) return NotFound(new { message = "Không tìm thấy học viên này." });
         var classesByStudent = await LoadActiveClassesByStudentAsync([id]);
+        var activeClasses = classesByStudent.GetValueOrDefault(id) ?? [];
+        var blockCodes = activeClasses
+            .Where(ac => !string.IsNullOrWhiteSpace(ac.BlockCode))
+            .Select(ac => ac.BlockCode!)
+            .Distinct(StringComparer.OrdinalIgnoreCase)
+            .OrderBy(x => x)
+            .ToList();
+
         return Ok(Mask(dto) with
         {
-            ActiveClasses = classesByStudent.GetValueOrDefault(id) ?? []
+            ActiveClasses = activeClasses,
+            BlockCodes = blockCodes
         });
     }
 

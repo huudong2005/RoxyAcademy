@@ -52,34 +52,79 @@ public class ClassesController(RoxyDbContext db) : ControllerBase
         }
     }
 
-    private Task<List<ClassDto>> ToClassDtosAsync(IQueryable<Class> query)
+    private async Task<List<ClassDto>> ToClassDtosAsync(IQueryable<Class> query)
     {
-        return query
+        var rows = await query
             .Include(c => c.Course)
             .Include(c => c.Branch)
             .Include(c => c.User)
             .Include(c => c.AssistantTeacher)
-            .Select(c => new ClassDto(
+            .Select(c => new
+            {
+                c.Id,
+                c.ClassName,
+                c.CourseId,
+                c.Course.CourseName,
+                c.TeacherId,
+                TeacherName = c.User != null ? c.User.FullName : null,
+                c.BranchId,
+                c.Branch.BranchName,
+                ClassType = c.ClassType == "Group" ? "Lớp nhóm" :
+                    c.ClassType == "OneToOne" ? "Kèm 1-1" :
+                    (c.ClassType == null || c.ClassType.Trim() == "" ? "Lớp nhóm" : c.ClassType),
+                c.MaxStudents,
+                c.StartDate,
+                c.EndDate,
+                c.TuitionFee,
+                c.IsOpenForRegistration,
+                c.Status,
+                c.Note,
+                c.CreatedAt,
+                ActiveStudentsCount = db.StudentClasses.Count(sc => sc.ClassId == c.Id && sc.Status == "Active"),
+                c.ScheduleDays,
+                c.ScheduleShift,
+                c.Room,
+                c.WeekendShift,
+                c.AssistantTeacherId,
+                AssistantTeacherName = c.AssistantTeacher != null ? c.AssistantTeacher.FullName : null,
+                c.BlockCode
+            })
+            .ToListAsync();
+
+        return rows.Select(c => new ClassDto(
                 c.Id, c.ClassName,
-                c.CourseId, c.Course.CourseName,
-                c.TeacherId, c.User != null ? c.User.FullName : null,
-                c.BranchId, c.Branch.BranchName,
-                c.ClassType == "Group" ? "Lớp nhóm" :
-                c.ClassType == "OneToOne" ? "Kèm 1-1" :
-                (c.ClassType == null || c.ClassType.Trim() == "" ? "Lớp nhóm" : c.ClassType),
+                c.CourseId, c.CourseName,
+                c.TeacherId, c.TeacherName,
+                c.BranchId, c.BranchName,
+                c.ClassType,
                 c.MaxStudents, c.StartDate, c.EndDate,
                 c.TuitionFee, c.IsOpenForRegistration, c.Status, c.Note, c.CreatedAt,
-                db.StudentClasses.Count(sc => sc.ClassId == c.Id && sc.Status == "Active"),
+                c.ActiveStudentsCount,
                 c.ScheduleDays, c.ScheduleShift, c.Room, c.WeekendShift,
-                c.AssistantTeacherId, c.AssistantTeacher != null ? c.AssistantTeacher.FullName : null))
-            .ToListAsync();
+                c.AssistantTeacherId, c.AssistantTeacherName,
+                c.BlockCode,
+                BlockCatalog.GetName(c.BlockCode)))
+            .ToList();
     }
 
     [HttpGet]
-    public async Task<ActionResult<IEnumerable<ClassDto>>> GetClasses()
+    public async Task<ActionResult<IEnumerable<ClassDto>>> GetClasses(
+        [FromQuery] string? blockCode = null,
+        [FromQuery] string? block = null)
     {
+        var rawBlock = !string.IsNullOrWhiteSpace(blockCode) ? blockCode : block;
+        if (!BlockCatalog.TryParseFilter(rawBlock, out var filterCode, out var isUnassigned, out var filterError))
+            return BadRequest(new { message = filterError });
+
         await ClassStatusSyncHelper.SyncClassStatusesAsync(db);
-        var classes = await ToClassDtosAsync(VisibleClasses());
+        var q = VisibleClasses();
+
+        if (isUnassigned)
+            q = q.Where(c => c.BlockCode == null || c.BlockCode == "");
+        else if (filterCode != null)
+            q = q.Where(c => c.BlockCode == filterCode);
+
+        var classes = await ToClassDtosAsync(q);
         return Ok(classes);
     }
 
@@ -130,7 +175,9 @@ public class ClassesController(RoxyDbContext db) : ControllerBase
             c.TuitionFee, c.IsOpenForRegistration, c.Status, c.Note, c.CreatedAt,
             activeStudentsCount,
             c.ScheduleDays, c.ScheduleShift, c.Room, c.WeekendShift,
-            c.AssistantTeacherId, c.AssistantTeacher != null ? c.AssistantTeacher.FullName : null));
+            c.AssistantTeacherId, c.AssistantTeacher != null ? c.AssistantTeacher.FullName : null,
+            c.BlockCode,
+            BlockCatalog.GetName(c.BlockCode)));
     }
 
     [HttpPost]
@@ -215,6 +262,11 @@ public class ClassesController(RoxyDbContext db) : ControllerBase
         if (classType.Length > 100)
             return BadRequest(new { message = "Hình thức lớp không được vượt quá 100 ký tự." });
 
+        if (!BlockCatalog.TryNormalize(req.BlockCode, out var requestedBlockCode, out var blockError))
+            return BadRequest(new { message = blockError });
+
+        var effectiveBlockCode = requestedBlockCode ?? BlockCatalog.NormalizeOrNull(course.BlockCode);
+
         var newClass = new Class
         {
             ClassName = trimmedClassName,
@@ -223,6 +275,7 @@ public class ClassesController(RoxyDbContext db) : ControllerBase
             AssistantTeacherId = req.AssistantTeacherId,
             BranchId = req.BranchId,
             ClassType = classType,
+            BlockCode = effectiveBlockCode,
             MaxStudents = req.MaxStudents,
             StartDate = req.StartDate,
             EndDate = req.EndDate,
@@ -443,6 +496,9 @@ public class ClassesController(RoxyDbContext db) : ControllerBase
         if (classType.Length > 100)
             return BadRequest(new { message = "Hình thức lớp không được vượt quá 100 ký tự." });
 
+        if (!BlockCatalog.TryNormalize(req.BlockCode, out var requestedBlockCode, out var blockError))
+            return BadRequest(new { message = blockError });
+
         void ApplyClassUpdates()
         {
             cls.ClassName = trimmedClassName;
@@ -451,6 +507,7 @@ public class ClassesController(RoxyDbContext db) : ControllerBase
             cls.AssistantTeacherId = req.AssistantTeacherId;
             cls.BranchId = req.BranchId;
             cls.ClassType = classType;
+            cls.BlockCode = requestedBlockCode;
             cls.MaxStudents = req.MaxStudents;
             cls.StartDate = req.StartDate;
             cls.EndDate = req.EndDate;

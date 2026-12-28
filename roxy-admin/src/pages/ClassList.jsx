@@ -5,6 +5,14 @@ import { formatClassType, formatDateTime, getLocalTodayISO, toVnDateInput } from
 import ConfirmModal from '../components/ConfirmModal';
 import { getStoredUser } from '../utils/authStorage';
 import {
+  BLOCK_FILTER_OPTIONS,
+  BLOCK_SELECT_OPTIONS,
+  UNASSIGNED_BLOCK_CODE,
+  getBlockBadgeVariant,
+  getBlockLabel,
+  normalizeBlockCode,
+} from '../constants/blocks';
+import {
   PrimaryButton,
   SecondaryButton,
   IconButton,
@@ -173,7 +181,12 @@ export default function ClassList() {
   const [searchParams] = useSearchParams();
   const initialBranchId = searchParams.get('branchId');
   const initialStatus = searchParams.get('status');
+  const initialBlockCode = searchParams.get('blockCode');
   const validStatuses = ['Upcoming', 'Ongoing', 'Finished'];
+  const normalizedInitialBlock =
+    initialBlockCode === UNASSIGNED_BLOCK_CODE
+      ? UNASSIGNED_BLOCK_CODE
+      : normalizeBlockCode(initialBlockCode) || '';
   const [search, setSearch] = useState('');
   const [branchFilter, setBranchFilter] = useState(
     (isBranchManager || isTeacher) && currentUser?.branchId
@@ -185,6 +198,7 @@ export default function ClassList() {
       : ''
   );
   const [courseFilter, setCourseFilter] = useState('');
+  const [blockFilter, setBlockFilter] = useState(normalizedInitialBlock);
   const [statusFilter, setStatusFilter] = useState(
     initialStatus && validStatuses.includes(initialStatus) ? initialStatus : ''
   );
@@ -206,6 +220,7 @@ export default function ClassList() {
   const [formData, setFormData] = useState({
     className: '',
     courseId: '',
+    blockCode: '',
     teacherId: '',
     assistantTeacherId: '',
     branchId: '',
@@ -313,7 +328,8 @@ export default function ClassList() {
       setLoading(true);
       setError('');
       try {
-        const response = await axiosClient.get('/Classes');
+        const params = blockFilter ? { blockCode: blockFilter } : undefined;
+        const response = await axiosClient.get('/Classes', { params });
         if (!ignore) {
           setClasses(response.data || []);
         }
@@ -336,7 +352,7 @@ export default function ClassList() {
     return () => {
       ignore = true;
     };
-  }, [reloadKey]);
+  }, [reloadKey, blockFilter]);
 
   // Lọc dữ liệu lớp học phía Client
   const filteredClasses = useMemo(() => {
@@ -353,10 +369,18 @@ export default function ClassList() {
         isTeacher && currentUser?.branchId ? String(currentUser.branchId) : branchFilter;
       if (effectiveBranchFilter && cls.branchId !== Number(effectiveBranchFilter)) return false;
       if (courseFilter && cls.courseId !== Number(courseFilter)) return false;
+      if (blockFilter) {
+        const clsBlock = normalizeBlockCode(cls.blockCode);
+        if (blockFilter === UNASSIGNED_BLOCK_CODE) {
+          if (clsBlock !== null) return false;
+        } else if (clsBlock !== blockFilter) {
+          return false;
+        }
+      }
       if (statusFilter && cls.status !== statusFilter) return false;
       return true;
     });
-  }, [classes, search, branchFilter, courseFilter, statusFilter, isTeacher, currentUser?.branchId]);
+  }, [classes, search, branchFilter, courseFilter, blockFilter, statusFilter, isTeacher, currentUser?.branchId]);
 
   // Phân trang
   const totalPages = Math.max(1, Math.ceil(filteredClasses.length / pageSize));
@@ -373,6 +397,7 @@ export default function ClassList() {
     setSubmitError('');
     const activeCourses = courses.filter((c) => c.isActive !== false);
     const activeBranches = branches.filter((b) => b.isActive !== false);
+    const defaultCourse = activeCourses.length > 0 ? activeCourses[0] : null;
     const defaultBranchId =
       isBranchManager && currentUser?.branchId
         ? Number(currentUser.branchId)
@@ -381,7 +406,8 @@ export default function ClassList() {
           : '';
     setFormData({
       className: '',
-      courseId: activeCourses.length > 0 ? activeCourses[0].id : '',
+      courseId: defaultCourse ? defaultCourse.id : '',
+      blockCode: normalizeBlockCode(defaultCourse?.blockCode) || '',
       teacherId: '',
       assistantTeacherId: '',
       branchId: defaultBranchId,
@@ -434,6 +460,7 @@ export default function ClassList() {
     setFormData({
       className: cls.className || '',
       courseId: cls.courseId || '',
+      blockCode: normalizeBlockCode(cls.blockCode) || '',
       teacherId: cls.teacherId || '',
       assistantTeacherId: cls.assistantTeacherId || '',
       branchId: lockedBranchId,
@@ -568,6 +595,18 @@ export default function ClassList() {
     });
   };
 
+  // Xử lý đổi khóa học trong form: khi tạo mới, tự động kế thừa nhãn khối từ khóa học
+  const handleCourseChange = (newCourseId) => {
+    const selectedCourse = courses.find((c) => String(c.id) === String(newCourseId));
+    setFormData((prev) => ({
+      ...prev,
+      courseId: newCourseId,
+      blockCode: !editingClass
+        ? normalizeBlockCode(selectedCourse?.blockCode) || ''
+        : prev.blockCode,
+    }));
+  };
+
   // Xử lý đổi giáo viên chính: nếu trùng với phụ giảng đang chọn thì tự xóa phụ giảng
   const handleMainTeacherChange = (newTeacherId) => {
     setFormData((prev) => ({
@@ -689,6 +728,7 @@ export default function ClassList() {
       const payload = {
         className: formData.className.trim(),
         courseId: Number(formData.courseId),
+        blockCode: normalizeBlockCode(formData.blockCode),
         teacherId: formData.teacherId ? Number(formData.teacherId) : null,
         assistantTeacherId: formData.assistantTeacherId
           ? Number(formData.assistantTeacherId)
@@ -1201,6 +1241,18 @@ export default function ClassList() {
             ]}
           />
 
+          {/* Lọc theo Khối */}
+          <CustomSelect
+            value={blockFilter}
+            onChange={(v) => {
+              setBlockFilter(v);
+              setCurrentPage(1);
+            }}
+            wrapperClassName="w-full sm:w-auto sm:min-w-[180px]"
+            aria-label="Lọc theo khối"
+            options={BLOCK_FILTER_OPTIONS}
+          />
+
           {/* Lọc theo Trạng thái */}
           <CustomSelect
             value={statusFilter}
@@ -1228,6 +1280,7 @@ export default function ClassList() {
                   : ''
               );
               setCourseFilter('');
+              setBlockFilter('');
               setStatusFilter('');
               setCurrentPage(1);
             }}
@@ -1255,6 +1308,7 @@ export default function ClassList() {
               <tr>
                 <th scope="col" className="px-2 py-2.5">Tên lớp</th>
                 <th scope="col" className="px-2 py-2.5">Khóa học</th>
+                <th scope="col" className="px-2 py-2.5 whitespace-nowrap">Khối</th>
                 <th scope="col" className="px-2 py-2.5">Giáo viên</th>
                 <th scope="col" className="px-2 py-2.5">Cơ sở</th>
                 <th scope="col" className="px-2 py-2.5">Sĩ số</th>
@@ -1266,7 +1320,7 @@ export default function ClassList() {
             <tbody className="divide-y divide-line/60 bg-surface">
               {loading ? (
                 <tr>
-                  <td colSpan={8} className="px-6 py-12 text-center text-ink-muted">
+                  <td colSpan={9} className="px-6 py-12 text-center text-ink-muted">
                     <div className="flex items-center justify-center gap-2">
                       <svg className="h-5 w-5 animate-spin text-teal" fill="none" viewBox="0 0 24 24">
                         <circle className="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" strokeWidth="4" />
@@ -1278,7 +1332,7 @@ export default function ClassList() {
                 </tr>
               ) : paginatedClasses.length === 0 ? (
                 <tr>
-                  <td colSpan={8} className="px-6 py-12 text-center text-ink-muted">
+                  <td colSpan={9} className="px-6 py-12 text-center text-ink-muted">
                     <div className="flex flex-col items-center justify-center gap-2">
                       <span className="text-3xl">🏫</span>
                       <p className="text-sm font-medium text-ink-secondary">Không tìm thấy lớp học nào</p>
@@ -1304,6 +1358,13 @@ export default function ClassList() {
                     {/* Cột 2: Khóa học */}
                     <td className="px-2 py-2.5 max-w-[130px]">
                       <span className="font-medium text-ink">{cls.courseName || '—'}</span>
+                    </td>
+
+                    {/* Cột 3: Khối */}
+                    <td className="px-2 py-2.5 whitespace-nowrap">
+                      <Badge variant={getBlockBadgeVariant(cls.blockCode)}>
+                        {getBlockLabel(cls.blockCode, cls.blockName)}
+                      </Badge>
                     </td>
 
                     {/* Cột 3: Giáo viên phụ trách */}
@@ -1521,7 +1582,7 @@ export default function ClassList() {
                   </label>
                   <CustomSelect
                     value={formData.courseId}
-                    onChange={(v) => handleChange({ target: { name: 'courseId', value: v } })}
+                    onChange={handleCourseChange}
                     options={[
                       { value: '', label: '-- Chọn khóa học --' },
                       ...courses
@@ -1533,6 +1594,40 @@ export default function ClassList() {
                         })),
                     ]}
                   />
+                </div>
+
+                {/* Khối chương trình */}
+                <div className="md:col-span-2">
+                  <label className="block text-xs font-semibold text-ink-secondary mb-1">
+                    Khối chương trình{' '}
+                    <span className="text-ink-muted font-normal">(kế thừa từ khóa học, có thể sửa riêng)</span>
+                  </label>
+                  <CustomSelect
+                    aria-label="Khối chương trình"
+                    value={formData.blockCode}
+                    onChange={(v) => handleChange({ target: { name: 'blockCode', value: v } })}
+                    options={BLOCK_SELECT_OPTIONS}
+                  />
+                  {(() => {
+                    const selectedCourse = courses.find((c) => String(c.id) === String(formData.courseId));
+                    if (!editingClass && selectedCourse) {
+                      return (
+                        <p className="mt-1 text-[11px] text-ink-muted">
+                          {selectedCourse.blockCode
+                            ? `Mặc định kế thừa từ khóa học: ${getBlockLabel(selectedCourse.blockCode, selectedCourse.blockName)}.`
+                            : 'Khóa học đang chọn chưa phân khối.'}
+                        </p>
+                      );
+                    }
+                    if (editingClass) {
+                      return (
+                        <p className="mt-1 text-[11px] text-ink-muted">
+                          Chỉnh sửa khối riêng cho lớp này sẽ không làm thay đổi khối của khóa học.
+                        </p>
+                      );
+                    }
+                    return null;
+                  })()}
                 </div>
 
                 {/* Cơ sở */}

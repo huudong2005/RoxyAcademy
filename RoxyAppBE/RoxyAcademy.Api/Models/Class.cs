@@ -19,6 +19,8 @@ public partial class Class
 
     public string ClassType { get; set; } = null!;
 
+    public string? BlockCode { get; set; }
+
     public int? MaxStudents { get; set; }
 
     public DateOnly? StartDate { get; set; }

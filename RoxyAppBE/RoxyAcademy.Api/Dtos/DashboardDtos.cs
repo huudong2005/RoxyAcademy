@@ -4,7 +4,8 @@ public record DashboardSummaryDto(
     DashboardOverviewDto Overview,
     DashboardTuitionDto? Tuition,
     DashboardTodayAttendanceDto TodayAttendance,
-    List<DashboardTodayScheduleDto> TodaySchedules
+    List<DashboardTodayScheduleDto> TodaySchedules,
+    DashboardBlockStatsResponseDto? BlockStats = null
 );
 
 public record DashboardOverviewDto(
@@ -47,4 +48,16 @@ public record DashboardTodayScheduleDto(
     string? TeacherName,
     bool IsSubstitute,
     string Status
+);
+
+public record DashboardBlockStatDto(
+    string BlockCode,
+    string BlockName,
+    int StudentCount
+);
+
+public record DashboardBlockStatsResponseDto(
+    IReadOnlyList<DashboardBlockStatDto> Blocks,
+    int UnassignedStudentCount,
+    int TotalDistinctStudents
 );

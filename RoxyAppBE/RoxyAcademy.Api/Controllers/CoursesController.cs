@@ -5,6 +5,7 @@ using RoxyAcademy.Api.Data;
 using RoxyAcademy.Api.Dtos;
 using RoxyAcademy.Api.Extensions;
 using RoxyAcademy.Api.Models;
+using RoxyAcademy.Api.Services;
 
 namespace RoxyAcademy.Api.Controllers;
 
@@ -29,7 +30,24 @@ public class CoursesController(RoxyDbContext db) : ControllerBase
             query = query.Where(c => c.IsActive);
         }
 
-        var courses = await query
+        var courses = (await query
+            .Select(c => new
+            {
+                c.Id,
+                c.CourseCode,
+                c.CourseName,
+                c.Description,
+                c.TotalSessions,
+                c.DefaultFee,
+                c.IsActive,
+                c.CreatedAt,
+                c.ImageUrl,
+                c.Introduction,
+                c.Content,
+                DurationUnit = c.DurationUnit == null || c.DurationUnit.Trim() == "" ? "buổi" : c.DurationUnit.Trim(),
+                c.BlockCode
+            })
+            .ToListAsync())
             .Select(c => new CourseDto(
                 c.Id,
                 c.CourseCode,
@@ -42,8 +60,10 @@ public class CoursesController(RoxyDbContext db) : ControllerBase
                 c.ImageUrl,
                 c.Introduction,
                 c.Content,
-                c.DurationUnit == null || c.DurationUnit.Trim() == "" ? "buổi" : c.DurationUnit.Trim()))
-            .ToListAsync();
+                c.DurationUnit,
+                c.BlockCode,
+                BlockCatalog.GetName(c.BlockCode)))
+            .ToList();
 
         return Ok(courses);
     }
@@ -52,10 +72,23 @@ public class CoursesController(RoxyDbContext db) : ControllerBase
     [AllowAnonymous]
     public async Task<ActionResult<IEnumerable<PublicCourseDto>>> GetPublicCourses()
     {
-        var courses = await db.Courses
+        var courses = (await db.Courses
             .AsNoTracking()
             .Where(c => c.IsActive)
             .OrderBy(c => c.Id)
+            .Select(c => new
+            {
+                c.Id,
+                c.CourseName,
+                c.Description,
+                c.ImageUrl,
+                c.Introduction,
+                c.Content,
+                c.TotalSessions,
+                DurationUnit = c.DurationUnit == null || c.DurationUnit.Trim() == "" ? "buổi" : c.DurationUnit.Trim(),
+                c.BlockCode
+            })
+            .ToListAsync())
             .Select(c => new PublicCourseDto(
                 c.Id,
                 c.CourseName,
@@ -64,8 +97,10 @@ public class CoursesController(RoxyDbContext db) : ControllerBase
                 c.Introduction,
                 c.Content,
                 c.TotalSessions,
-                c.DurationUnit == null || c.DurationUnit.Trim() == "" ? "buổi" : c.DurationUnit.Trim()))
-            .ToListAsync();
+                c.DurationUnit,
+                c.BlockCode,
+                BlockCatalog.GetName(c.BlockCode)))
+            .ToList();
 
         return Ok(courses);
     }
@@ -94,7 +129,9 @@ public class CoursesController(RoxyDbContext db) : ControllerBase
             c.ImageUrl,
             c.Introduction,
             c.Content,
-            NormalizeDurationUnitForRead(c.DurationUnit)));
+            NormalizeDurationUnitForRead(c.DurationUnit),
+            c.BlockCode,
+            BlockCatalog.GetName(c.BlockCode)));
     }
 
     [HttpPost]
@@ -103,6 +140,9 @@ public class CoursesController(RoxyDbContext db) : ControllerBase
     {
         if (req.DefaultFee.HasValue && req.DefaultFee.Value <= 0)
             return BadRequest(new { message = "Học phí phải lớn hơn 0." });
+
+        if (!BlockCatalog.TryNormalize(req.BlockCode, out var blockCode, out var blockError))
+            return BadRequest(new { message = blockError });
 
         if (!string.IsNullOrEmpty(req.CourseCode))
         {
@@ -119,6 +159,7 @@ public class CoursesController(RoxyDbContext db) : ControllerBase
             Content = NormalizeOptional(req.Content),
             TotalSessions = req.TotalSessions,
             DurationUnit = NormalizeOptional(req.DurationUnit),
+            BlockCode = blockCode,
             DefaultFee = req.DefaultFee,
             IsActive = true,
             CreatedAt = DateTime.UtcNow
@@ -139,7 +180,9 @@ public class CoursesController(RoxyDbContext db) : ControllerBase
             course.ImageUrl,
             course.Introduction,
             course.Content,
-            NormalizeDurationUnitForRead(course.DurationUnit));
+            NormalizeDurationUnitForRead(course.DurationUnit),
+            course.BlockCode,
+            BlockCatalog.GetName(course.BlockCode));
         return CreatedAtAction(nameof(GetCourse), new { id = course.Id }, dto);
     }
 
@@ -149,6 +192,9 @@ public class CoursesController(RoxyDbContext db) : ControllerBase
     {
         if (req.DefaultFee.HasValue && req.DefaultFee.Value <= 0)
             return BadRequest(new { message = "Học phí phải lớn hơn 0." });
+
+        if (!BlockCatalog.TryNormalize(req.BlockCode, out var blockCode, out var blockError))
+            return BadRequest(new { message = blockError });
 
         var course = await db.Courses.FindAsync(id);
         if (course == null) return NotFound(new { message = "Không tìm thấy khóa học này." });
@@ -166,6 +212,7 @@ public class CoursesController(RoxyDbContext db) : ControllerBase
         course.Content = NormalizeOptional(req.Content);
         course.TotalSessions = req.TotalSessions;
         course.DurationUnit = NormalizeOptional(req.DurationUnit);
+        course.BlockCode = blockCode;
         course.DefaultFee = req.DefaultFee;
         course.IsActive = req.IsActive;
 
