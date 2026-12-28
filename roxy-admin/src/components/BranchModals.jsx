@@ -63,6 +63,11 @@ export function CreateEditBranchModal({ branch, onClose, onSuccess }) {
   const [branchName, setBranchName] = useState(branch?.branchName || '');
   const [address, setAddress] = useState(branch?.address || '');
   const [phone, setPhone] = useState(branch?.phone || '');
+  const [tuitionDueDay, setTuitionDueDay] = useState(
+    branch?.tuitionDueDay !== undefined && branch?.tuitionDueDay !== null
+      ? String(branch.tuitionDueDay)
+      : '10'
+  );
   const [isActive, setIsActive] = useState(branch ? Boolean(branch.isActive) : true);
 
   // Thông tin quản lý hiện tại của chi nhánh (chỉ đọc khi sửa)
@@ -149,6 +154,16 @@ export function CreateEditBranchModal({ branch, onClose, onSuccess }) {
       }
     }
 
+    const parsedDueDay = Number(tuitionDueDay);
+    if (
+      tuitionDueDay === '' ||
+      !Number.isInteger(parsedDueDay) ||
+      parsedDueDay < 1 ||
+      parsedDueDay > 31
+    ) {
+      errors.tuitionDueDay = 'Ngày hạn đóng học phí phải là số nguyên từ 1 đến 31.';
+    }
+
     setFieldErrors(errors);
     return Object.keys(errors).length === 0;
   };
@@ -164,6 +179,7 @@ export function CreateEditBranchModal({ branch, onClose, onSuccess }) {
     if (!validate()) return;
 
     const trimmedPhone = phone.trim();
+    const parsedDueDay = Number(tuitionDueDay) || 10;
 
     setIsSubmitting(true);
     try {
@@ -173,12 +189,14 @@ export function CreateEditBranchModal({ branch, onClose, onSuccess }) {
           address: address.trim(),
           phone: trimmedPhone || null,
           isActive,
+          tuitionDueDay: parsedDueDay,
         });
       } else {
         await axiosClient.post('/Branches', {
           branchName: branchName.trim(),
           address: address.trim(),
           phone: trimmedPhone || null,
+          tuitionDueDay: parsedDueDay,
         });
       }
 
@@ -352,6 +370,38 @@ export function CreateEditBranchModal({ branch, onClose, onSuccess }) {
             />
             {fieldErrors.phone && (
               <p className="mt-1 text-xs text-rose-600">{fieldErrors.phone}</p>
+            )}
+          </div>
+
+          {/* Ngày hạn đóng học phí hằng tháng */}
+          <div>
+            <label className="block text-xs font-semibold text-ink mb-1.5">
+              Ngày hạn đóng học phí hằng tháng <span className="text-rose-500">*</span>
+            </label>
+            <InputPill
+              type="number"
+              min={1}
+              max={31}
+              step={1}
+              value={tuitionDueDay}
+              onChange={(e) => {
+                setTuitionDueDay(e.target.value);
+                if (fieldErrors.tuitionDueDay) {
+                  setFieldErrors((prev) => ({ ...prev, tuitionDueDay: '' }));
+                }
+              }}
+              placeholder="10"
+              className={
+                fieldErrors.tuitionDueDay
+                  ? '!border-rose-400 bg-rose-50/40 focus:!border-rose-500 focus:!ring-rose-500/20'
+                  : ''
+              }
+            />
+            <p className="mt-1 text-[11px] text-ink-muted">
+              Nhập từ 1 đến 31 (mặc định ngày 10). Áp dụng tự động khi tạo khoản thu không nhập hạn đóng riêng.
+            </p>
+            {fieldErrors.tuitionDueDay && (
+              <p className="mt-1 text-xs text-rose-600">{fieldErrors.tuitionDueDay}</p>
             )}
           </div>
 

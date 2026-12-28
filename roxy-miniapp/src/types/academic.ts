@@ -165,6 +165,13 @@ export interface TuitionDto {
   note?: string | null;
   createdAt?: string | null;
   pendingAmount?: number;
+  feeType?: string | null;
+  feeTypeName?: string | null;
+  actualSessions?: number | null;
+  standardSessions?: number | null;
+  calculationNote?: string | null;
+  prepaidGroupId?: string | null;
+  prepaidMonths?: number | null;
 }
 
 export type PaymentStatus =
@@ -527,6 +534,26 @@ export function getExamTypeLabel(examType?: string | null): string {
       return 'Khác';
     default:
       return examType || 'Khác';
+  }
+}
+
+export function getTuitionFeeTypeMeta(
+  feeType?: string | null,
+  feeTypeName?: string | null
+): {
+  label: string;
+  variant: BadgeVariant;
+} {
+  switch (feeType) {
+    case 'Material':
+      return { label: feeTypeName || 'Tài liệu', variant: 'blue' };
+    case 'Uniform':
+      return { label: feeTypeName || 'Trang phục', variant: 'amber' };
+    case 'Other':
+      return { label: feeTypeName || 'Khác', variant: 'neutral' };
+    case 'Tuition':
+    default:
+      return { label: feeTypeName || 'Học phí', variant: 'teal' };
   }
 }
 

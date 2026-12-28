@@ -14,7 +14,8 @@ public sealed record TuitionPdfReportModel(
     string BranchScopeLabel,
     bool GroupByBranch,
     DateTime GeneratedAtVn,
-    IReadOnlyList<TuitionPdfBranchGroup> BranchGroups);
+    IReadOnlyList<TuitionPdfBranchGroup> BranchGroups,
+    string? FeeTypeLabel = null);
 
 public sealed record TuitionPdfBranchGroup(
     int BranchId,
@@ -24,6 +25,8 @@ public sealed record TuitionPdfBranchGroup(
 public sealed record TuitionPdfItem(
     string StudentName,
     string Title,
+    string FeeType,
+    string FeeTypeName,
     string ClassName,
     decimal NetAmount,
     decimal PaidAmount,
@@ -83,11 +86,14 @@ public class TuitionPdfService : ITuitionPdfService
 
                 row.RelativeItem(1.6f).AlignRight().Column(right =>
                 {
-                    right.Item().AlignRight().Text("DANH SÁCH KHOẢN THU HỌC PHÍ")
+                    right.Item().AlignRight().Text("DANH SÁCH KHOẢN THU")
                         .FontSize(13)
                         .Bold()
                         .FontColor(PrimaryColor);
-                    right.Item().AlignRight().Text($"Kỳ: {model.PeriodLabel}  |  Cơ sở: {model.BranchScopeLabel}")
+                    var filterLine = string.IsNullOrWhiteSpace(model.FeeTypeLabel)
+                        ? $"Kỳ: {model.PeriodLabel}  |  Cơ sở: {model.BranchScopeLabel}"
+                        : $"Kỳ: {model.PeriodLabel}  |  Cơ sở: {model.BranchScopeLabel}  |  Loại: {model.FeeTypeLabel}";
+                    right.Item().AlignRight().Text(filterLine)
                         .FontSize(9)
                         .Bold()
                         .FontColor("#334155");
@@ -125,6 +131,11 @@ public class TuitionPdfService : ITuitionPdfService
                     group.Items,
                     "Tổng cộng",
                     "Không có khoản thu nào phù hợp."));
+
+                col.Item().Element(c => ComposeFeeTypeSummary(
+                    c,
+                    group.Items,
+                    $"TỔNG HỢP THEO LOẠI KHOẢN ({group.BranchName})"));
                 return;
             }
 
@@ -159,43 +170,78 @@ public class TuitionPdfService : ITuitionPdfService
             }
 
             var allItems = model.BranchGroups.SelectMany(g => g.Items).ToList();
-            var grandNet = allItems.Sum(x => x.NetAmount);
-            var grandPaid = allItems.Sum(x => x.PaidAmount);
-            var grandRemaining = allItems.Sum(x => x.RemainingAmount);
+            col.Item().Element(c => ComposeFeeTypeSummary(
+                c,
+                allItems,
+                "TỔNG CỘNG TOÀN BỘ THEO LOẠI KHOẢN (TẤT CẢ CƠ SỞ)"));
+        });
+    }
 
-            col.Item().ShowEntire().Background(TotalBgColor).Border(0.9f).BorderColor(PrimaryColor).Padding(8).Row(row =>
+    private static void ComposeFeeTypeSummary(
+        IContainer container,
+        IReadOnlyList<TuitionPdfItem> items,
+        string summaryTitle)
+    {
+        var grandNet = items.Sum(x => x.NetAmount);
+        var grandPaid = items.Sum(x => x.PaidAmount);
+        var grandRemaining = items.Sum(x => x.RemainingAmount);
+
+        container.ShowEntire().Background(TotalBgColor).Border(0.9f).BorderColor(PrimaryColor).Padding(8).Column(col =>
+        {
+            col.Spacing(6);
+            col.Item().Row(row =>
             {
-                row.RelativeItem(1.6f).Column(left =>
+                row.RelativeItem().Text(summaryTitle)
+                    .FontSize(9.5f)
+                    .Bold()
+                    .FontColor(PrimaryColor);
+                row.AutoItem().Text($"Tổng số khoản thu: {items.Count}")
+                    .FontSize(8.5f)
+                    .Bold()
+                    .FontColor("#475569");
+            });
+
+            col.Item().Table(table =>
+            {
+                table.ColumnsDefinition(columns =>
                 {
-                    left.Item().Text("TỔNG CỘNG TOÀN BỘ (TẤT CẢ CƠ SỞ)")
-                        .FontSize(10)
-                        .Bold()
-                        .FontColor(PrimaryColor);
-                    left.Item().Text($"Tổng số khoản thu: {allItems.Count}")
-                        .FontSize(8.5f)
-                        .FontColor("#475569");
+                    columns.RelativeColumn(1.5f);
+                    columns.ConstantColumn(70);
+                    columns.ConstantColumn(110);
+                    columns.ConstantColumn(110);
+                    columns.ConstantColumn(110);
                 });
 
-                row.RelativeItem().AlignRight().Column(c =>
+                table.Header(header =>
                 {
-                    c.Item().AlignRight().Text("Phải thu").FontSize(8).FontColor("#64748B");
-                    c.Item().AlignRight().Text(FormatCurrency(grandNet)).FontSize(10).Bold().FontColor("#1E293B");
+                    header.Cell().Element(HeaderCellStyle).Text("Loại khoản").Bold();
+                    header.Cell().Element(HeaderCellStyle).AlignCenter().Text("Số khoản").Bold();
+                    header.Cell().Element(HeaderCellStyle).AlignRight().Text("Phải thu").Bold();
+                    header.Cell().Element(HeaderCellStyle).AlignRight().Text("Đã thu").Bold();
+                    header.Cell().Element(HeaderCellStyle).AlignRight().Text("Còn lại").Bold();
                 });
 
-                row.RelativeItem().AlignRight().Column(c =>
+                foreach (var feeType in TuitionFeeTypes.All)
                 {
-                    c.Item().AlignRight().Text("Đã đóng").FontSize(8).FontColor("#64748B");
-                    c.Item().AlignRight().Text(FormatCurrency(grandPaid)).FontSize(10).Bold().FontColor("#15803D");
-                });
+                    var matched = items.Where(x => string.Equals(x.FeeType, feeType, StringComparison.OrdinalIgnoreCase)).ToList();
+                    var typeNet = matched.Sum(x => x.NetAmount);
+                    var typePaid = matched.Sum(x => x.PaidAmount);
+                    var typeRemaining = matched.Sum(x => x.RemainingAmount);
 
-                row.RelativeItem().AlignRight().Column(c =>
-                {
-                    c.Item().AlignRight().Text("Còn nợ").FontSize(8).FontColor("#64748B");
-                    c.Item().AlignRight().Text(FormatCurrency(grandRemaining))
-                        .FontSize(10)
-                        .Bold()
-                        .FontColor(grandRemaining > 0m ? "#B91C1C" : "#15803D");
-                });
+                    table.Cell().Element(BodyCellStyle).Background("#FFFFFF").Text(TuitionFeeTypes.GetDisplayName(feeType)).Bold();
+                    table.Cell().Element(BodyCellStyle).Background("#FFFFFF").AlignCenter().Text(matched.Count.ToString());
+                    table.Cell().Element(BodyCellStyle).Background("#FFFFFF").AlignRight().Text(FormatCurrency(typeNet));
+                    table.Cell().Element(BodyCellStyle).Background("#FFFFFF").AlignRight().Text(FormatCurrency(typePaid)).FontColor("#15803D");
+                    table.Cell().Element(BodyCellStyle).Background("#FFFFFF").AlignRight().Text(FormatCurrency(typeRemaining))
+                        .FontColor(typeRemaining > 0m ? "#B91C1C" : "#15803D");
+                }
+
+                table.Cell().Element(TotalCellStyle).Text("Tổng cộng").Bold().FontColor(PrimaryColor);
+                table.Cell().Element(TotalCellStyle).AlignCenter().Text(items.Count.ToString()).Bold();
+                table.Cell().Element(TotalCellStyle).AlignRight().Text(FormatCurrency(grandNet)).Bold();
+                table.Cell().Element(TotalCellStyle).AlignRight().Text(FormatCurrency(grandPaid)).Bold().FontColor("#15803D");
+                table.Cell().Element(TotalCellStyle).AlignRight().Text(FormatCurrency(grandRemaining)).Bold()
+                    .FontColor(grandRemaining > 0m ? "#B91C1C" : "#15803D");
             });
         });
     }
@@ -215,14 +261,15 @@ public class TuitionPdfService : ITuitionPdfService
             table.ColumnsDefinition(columns =>
             {
                 columns.ConstantColumn(28);
-                columns.RelativeColumn(1.5f);
-                columns.RelativeColumn(1.8f);
-                columns.RelativeColumn(1.2f);
-                columns.ConstantColumn(80);
-                columns.ConstantColumn(80);
-                columns.ConstantColumn(80);
-                columns.ConstantColumn(64);
+                columns.RelativeColumn(1.4f);
+                columns.RelativeColumn(1.7f);
+                columns.ConstantColumn(66);
+                columns.RelativeColumn(1.1f);
                 columns.ConstantColumn(78);
+                columns.ConstantColumn(78);
+                columns.ConstantColumn(78);
+                columns.ConstantColumn(62);
+                columns.ConstantColumn(76);
             });
 
             table.Header(header =>
@@ -230,6 +277,7 @@ public class TuitionPdfService : ITuitionPdfService
                 header.Cell().Element(HeaderCellStyle).AlignCenter().Text("STT").Bold();
                 header.Cell().Element(HeaderCellStyle).Text("Học viên").Bold();
                 header.Cell().Element(HeaderCellStyle).Text("Khoản thu").Bold();
+                header.Cell().Element(HeaderCellStyle).AlignCenter().Text("Loại khoản").Bold();
                 header.Cell().Element(HeaderCellStyle).Text("Lớp").Bold();
                 header.Cell().Element(HeaderCellStyle).AlignRight().Text("Phải thu").Bold();
                 header.Cell().Element(HeaderCellStyle).AlignRight().Text("Đã đóng").Bold();
@@ -240,7 +288,7 @@ public class TuitionPdfService : ITuitionPdfService
 
             if (items.Count == 0)
             {
-                table.Cell().ColumnSpan(9).Element(BodyCellStyle).AlignCenter()
+                table.Cell().ColumnSpan(10).Element(BodyCellStyle).AlignCenter()
                     .Text(emptyMessage)
                     .Italic()
                     .FontColor("#64748B");
@@ -250,9 +298,14 @@ public class TuitionPdfService : ITuitionPdfService
                 for (var i = 0; i < items.Count; i++)
                 {
                     var item = items[i];
+                    var feeTypeName = string.IsNullOrWhiteSpace(item.FeeTypeName)
+                        ? TuitionFeeTypes.GetDisplayName(item.FeeType)
+                        : item.FeeTypeName;
+
                     table.Cell().Element(BodyCellStyle).AlignCenter().Text((i + 1).ToString());
                     table.Cell().Element(BodyCellStyle).Text(item.StudentName);
                     table.Cell().Element(BodyCellStyle).Text(item.Title);
+                    table.Cell().Element(BodyCellStyle).AlignCenter().Text(feeTypeName);
                     table.Cell().Element(BodyCellStyle).Text(string.IsNullOrWhiteSpace(item.ClassName) ? "Ngoài lớp" : item.ClassName);
                     table.Cell().Element(BodyCellStyle).AlignRight().Text(FormatCurrency(item.NetAmount));
                     table.Cell().Element(BodyCellStyle).AlignRight().Text(FormatCurrency(item.PaidAmount));
@@ -264,7 +317,7 @@ public class TuitionPdfService : ITuitionPdfService
                 }
             }
 
-            table.Cell().ColumnSpan(4).Element(TotalCellStyle).AlignRight().Text(totalLabel).Bold().FontColor(PrimaryColor);
+            table.Cell().ColumnSpan(5).Element(TotalCellStyle).AlignRight().Text(totalLabel).Bold().FontColor(PrimaryColor);
             table.Cell().Element(TotalCellStyle).AlignRight().Text(FormatCurrency(totalNet)).Bold();
             table.Cell().Element(TotalCellStyle).AlignRight().Text(FormatCurrency(totalPaid)).Bold().FontColor("#15803D");
             table.Cell().Element(TotalCellStyle).AlignRight().Text(FormatCurrency(totalRemaining)).Bold()

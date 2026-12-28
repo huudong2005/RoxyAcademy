@@ -16,6 +16,22 @@ import {
   Badge,
 } from '../components/ui';
 
+const FEE_TYPE_OPTIONS = [
+  { value: 'Tuition', label: 'Học phí', variant: 'teal' },
+  { value: 'Material', label: 'Tài liệu', variant: 'blue' },
+  { value: 'Uniform', label: 'Trang phục', variant: 'amber' },
+  { value: 'Other', label: 'Khác', variant: 'neutral' },
+];
+
+function getFeeTypeMeta(feeType, feeTypeName) {
+  const found = FEE_TYPE_OPTIONS.find((item) => item.value === feeType);
+  return {
+    value: found?.value || feeType || 'Tuition',
+    label: feeTypeName || found?.label || 'Học phí',
+    variant: found?.variant || 'neutral',
+  };
+}
+
 function getVnCurrentYearMonth() {
   const parts = new Intl.DateTimeFormat('en-CA', {
     timeZone: 'Asia/Ho_Chi_Minh',
@@ -84,6 +100,7 @@ export default function Tuitions() {
 
   // Dữ liệu danh sách khoản thu
   const [tuitions, setTuitions] = useState([]);
+  const [summary, setSummary] = useState(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
   const [reloadKey, setReloadKey] = useState(0);
@@ -95,6 +112,7 @@ export default function Tuitions() {
   const [searchTerm, setSearchTerm] = useState('');
   const [debouncedSearchTerm, setDebouncedSearchTerm] = useState('');
   const [classFilter, setClassFilter] = useState('');
+  const [feeTypeFilter, setFeeTypeFilter] = useState('');
   const [branchFilter, setBranchFilter] = useState(() => {
     if (isBranchManager && currentUser.branchId) {
       return String(currentUser.branchId);
@@ -147,6 +165,7 @@ export default function Tuitions() {
   const [loadingPayments, setLoadingPayments] = useState(false);
 
   const [createModalOpen, setCreateModalOpen] = useState(false);
+  const [prepaidModalOpen, setPrepaidModalOpen] = useState(false);
   const [editModalOpen, setEditModalOpen] = useState(false);
   const [editingTuition, setEditingTuition] = useState(null);
 
@@ -204,9 +223,10 @@ export default function Tuitions() {
       setLoading(true);
       setError('');
       try {
-        const params = {};
+        const params = { includeSummary: true };
         if (debouncedSearchTerm.trim()) params.search = debouncedSearchTerm.trim();
         if (classFilter) params.classId = classFilter;
+        if (feeTypeFilter) params.feeType = feeTypeFilter;
         if (branchFilter) params.branchId = branchFilter;
         if (statusFilter) params.status = statusFilter;
         if (monthFilter) {
@@ -216,7 +236,14 @@ export default function Tuitions() {
 
         const res = await axiosClient.get('/Tuitions', { params });
         if (!ignore) {
-          setTuitions(res.data || []);
+          const data = res.data;
+          if (Array.isArray(data)) {
+            setTuitions(data);
+            setSummary(null);
+          } else {
+            setTuitions(data?.items || []);
+            setSummary(data?.summary || null);
+          }
         }
       } catch (err) {
         if (!ignore) {
@@ -232,7 +259,7 @@ export default function Tuitions() {
     return () => {
       ignore = true;
     };
-  }, [isTeacher, reloadKey, debouncedSearchTerm, classFilter, branchFilter, statusFilter, monthFilter, yearFilter]);
+  }, [isTeacher, reloadKey, debouncedSearchTerm, classFilter, feeTypeFilter, branchFilter, statusFilter, monthFilter, yearFilter]);
 
   // 3. Tải lịch sử thanh toán của 1 khoản thu khi mở detail modal
   const fetchTuitionPayments = useCallback(async (tuitionId) => {
@@ -307,6 +334,9 @@ export default function Tuitions() {
       if (branchFilter) {
         params.branchId = Number(branchFilter);
       }
+      if (feeTypeFilter) {
+        params.feeType = feeTypeFilter;
+      }
 
       const res = await axiosClient.get('/Tuitions/export-pdf', {
         params,
@@ -373,6 +403,11 @@ export default function Tuitions() {
     const progressPercent = totalNet > 0 ? Math.min(100, Math.round((totalPaid / totalNet) * 100)) : 0;
     const debtCount = valid.filter((t) => (t.remainingAmount || 0) > 0).length;
 
+    const sumByType = (type) =>
+      valid
+        .filter((t) => (t.feeType || 'Tuition') === type)
+        .reduce((sum, t) => sum + (t.finalAmount ?? (t.amount - t.discount)), 0);
+
     return {
       totalNet,
       totalPaid,
@@ -382,8 +417,12 @@ export default function Tuitions() {
       overdueCount: overdueList.length,
       totalOverdueAmount,
       totalCount: tuitions.length,
+      tuitionTotal: summary?.tuitionTotal ?? sumByType('Tuition'),
+      materialTotal: summary?.materialTotal ?? sumByType('Material'),
+      uniformTotal: summary?.uniformTotal ?? sumByType('Uniform'),
+      otherTotal: summary?.otherTotal ?? sumByType('Other'),
     };
-  }, [tuitions]);
+  }, [tuitions, summary]);
 
   // Xử lý phím Escape để đóng Lightbox
   useEffect(() => {
@@ -489,12 +528,20 @@ export default function Tuitions() {
                 )}
               </SecondaryButton>
               {canManage && (
-                <PrimaryButton onClick={() => setCreateModalOpen(true)}>
-                  <svg className="h-4 w-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={2.2}>
-                    <path strokeLinecap="round" strokeLinejoin="round" d="M12 4v16m8-8H4" />
-                  </svg>
-                  <span>Tạo khoản thu</span>
-                </PrimaryButton>
+                <>
+                  <SecondaryButton onClick={() => setPrepaidModalOpen(true)}>
+                    <svg className="h-4 w-4 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={2}>
+                      <path strokeLinecap="round" strokeLinejoin="round" d="M6.75 3v2.25M17.25 3v2.25M3 18.75V7.5a2.25 2.25 0 012.25-2.25h13.5A2.25 2.25 0 0121 7.5v11.25m-18 0A2.25 2.25 0 005.25 21h13.5A2.25 2.25 0 0021 18.75m-18 0v-7.5A2.25 2.25 0 015.25 9h13.5A2.25 2.25 0 0121 11.25v7.5" />
+                    </svg>
+                    <span>Đóng trước nhiều tháng</span>
+                  </SecondaryButton>
+                  <PrimaryButton onClick={() => setCreateModalOpen(true)}>
+                    <svg className="h-4 w-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={2.2}>
+                      <path strokeLinecap="round" strokeLinejoin="round" d="M12 4v16m8-8H4" />
+                    </svg>
+                    <span>Tạo khoản thu</span>
+                  </PrimaryButton>
+                </>
               )}
             </>
           )
@@ -653,6 +700,28 @@ export default function Tuitions() {
         </div>
       )}
 
+      {/* TỔNG HỢP TÁCH RIÊNG THEO LOẠI KHOẢN THU */}
+      {!isParent && !isStudent && (
+        <div className="grid grid-cols-2 lg:grid-cols-4 gap-2.5 md:gap-3">
+          {[
+            { key: 'Tuition', label: 'Học phí', amount: stats.tuitionTotal, accent: 'border-teal/30 bg-teal/5 text-teal' },
+            { key: 'Material', label: 'Tài liệu', amount: stats.materialTotal, accent: 'border-blue-200 bg-blue-50/70 text-blue-800' },
+            { key: 'Uniform', label: 'Trang phục', amount: stats.uniformTotal, accent: 'border-amber-200 bg-amber-50/70 text-amber-800' },
+            { key: 'Other', label: 'Khác', amount: stats.otherTotal, accent: 'border-line bg-surface-subtle text-ink-secondary' },
+          ].map((item) => (
+            <div
+              key={item.key}
+              className={`rounded-card border px-3.5 py-2.5 flex items-center justify-between gap-2 ${item.accent}`}
+            >
+              <span className="text-xs font-semibold truncate">{item.label}</span>
+              <span className="font-mono font-bold text-xs sm:text-sm tabular-nums whitespace-nowrap">
+                {formatCurrency(item.amount)}
+              </span>
+            </div>
+          ))}
+        </div>
+      )}
+
       {/* THANH CÔNG CỤ & BỘ LỌC ĐA CHIỀU */}
       <Card className="p-4 space-y-3">
         <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-12 gap-3">
@@ -725,32 +794,59 @@ export default function Tuitions() {
           </div>
         </div>
 
-        {/* Thanh lọc trạng thái (Segmented Pill Filter) */}
-        <div className="flex items-center gap-1.5 overflow-x-auto pt-1 pb-0.5 no-scrollbar">
-          {[
-            { id: '', label: 'Tất cả' },
-            { id: 'Unpaid', label: 'Chưa thanh toán' },
-            { id: 'PartiallyPaid', label: 'Đóng một phần' },
-            { id: 'Paid', label: 'Đã hoàn thành' },
-            { id: 'Overdue', label: 'Quá hạn' },
-            { id: 'Cancelled', label: 'Đã hủy' },
-          ].map((tab) => {
-            const active = statusFilter === tab.id;
-            return (
-              <button
-                key={tab.id}
-                type="button"
-                onClick={() => setStatusFilter(tab.id)}
-                className={`px-3.5 py-1.5 rounded-full text-xs whitespace-nowrap active:scale-95 transition-[transform,background-color,border-color,color,box-shadow] duration-150 ease-out cursor-pointer ${
-                  active
-                    ? 'bg-teal text-gold shadow-xs font-semibold'
-                    : 'bg-surface-subtle text-ink-secondary font-medium hover:bg-mint-canvas hover:text-ink'
-                }`}
-              >
-                {tab.label}
-              </button>
-            );
-          })}
+        {/* Thanh lọc trạng thái & loại khoản (Segmented Pill Filter) */}
+        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 pt-1 pb-0.5">
+          <div className="flex items-center gap-1.5 overflow-x-auto no-scrollbar">
+            {[
+              { id: '', label: 'Tất cả' },
+              { id: 'Unpaid', label: 'Chưa thanh toán' },
+              { id: 'PartiallyPaid', label: 'Đóng một phần' },
+              { id: 'Paid', label: 'Đã hoàn thành' },
+              { id: 'Overdue', label: 'Quá hạn' },
+              { id: 'Cancelled', label: 'Đã hủy' },
+            ].map((tab) => {
+              const active = statusFilter === tab.id;
+              return (
+                <button
+                  key={tab.id}
+                  type="button"
+                  onClick={() => setStatusFilter(tab.id)}
+                  className={`px-3.5 py-1.5 rounded-full text-xs whitespace-nowrap active:scale-95 transition-[transform,background-color,border-color,color,box-shadow] duration-150 ease-out cursor-pointer ${
+                    active
+                      ? 'bg-teal text-gold shadow-xs font-semibold'
+                      : 'bg-surface-subtle text-ink-secondary font-medium hover:bg-mint-canvas hover:text-ink'
+                  }`}
+                >
+                  {tab.label}
+                </button>
+              );
+            })}
+          </div>
+
+          {/* Lọc theo loại khoản */}
+          <div className="flex items-center gap-1.5 overflow-x-auto no-scrollbar">
+            <span className="text-[11px] font-semibold text-ink-muted whitespace-nowrap mr-0.5">Loại:</span>
+            {[
+              { id: '', label: 'Tất cả' },
+              ...FEE_TYPE_OPTIONS.map((f) => ({ id: f.value, label: f.label })),
+            ].map((tab) => {
+              const active = feeTypeFilter === tab.id;
+              return (
+                <button
+                  key={tab.id || 'all-types'}
+                  type="button"
+                  onClick={() => setFeeTypeFilter(tab.id)}
+                  className={`px-3 py-1 rounded-full text-xs whitespace-nowrap active:scale-95 transition-[transform,background-color,border-color,color,box-shadow] duration-150 ease-out cursor-pointer ${
+                    active
+                      ? 'bg-gold text-teal shadow-xs font-semibold'
+                      : 'bg-surface-subtle text-ink-secondary font-medium hover:bg-mint-canvas hover:text-ink'
+                  }`}
+                >
+                  {tab.label}
+                </button>
+              );
+            })}
+          </div>
         </div>
       </Card>
 
@@ -822,7 +918,22 @@ export default function Tuitions() {
                         </td>
 
                         {/* Khoản thu & Lớp */}
-                        <td className="px-1.5 py-2.5 max-w-[175px]">
+                        <td className="px-1.5 py-2.5 max-w-[210px]">
+                          <div className="flex items-center gap-1.5 flex-wrap mb-0.5">
+                            {(() => {
+                              const ft = getFeeTypeMeta(t.feeType, t.feeTypeName);
+                              return (
+                                <Badge variant={ft.variant} className="!text-[10px] !px-2 !py-0">
+                                  {ft.label}
+                                </Badge>
+                              );
+                            })()}
+                            {t.prepaidMonths > 1 && (
+                              <Badge variant="gold" className="!text-[10px] !px-2 !py-0">
+                                Đóng trước {t.prepaidMonths} tháng
+                              </Badge>
+                            )}
+                          </div>
                           <div className="font-medium text-ink break-words" title={t.title}>
                             {t.title}
                           </div>
@@ -834,6 +945,11 @@ export default function Tuitions() {
                             <span className="inline-block mt-0.5 px-2 py-0.5 text-[11px] bg-surface-subtle text-ink-muted rounded-full border border-line/70 whitespace-nowrap">
                               Thu ngoài lớp
                             </span>
+                          )}
+                          {t.calculationNote && (
+                            <div className="mt-1 text-[11px] text-teal font-medium break-words leading-snug">
+                              {t.calculationNote}
+                            </div>
                           )}
                         </td>
 
@@ -1001,10 +1117,30 @@ export default function Tuitions() {
                           <span>{t.studentName}</span>
                           <span className="text-[11px] font-normal text-ink-muted font-mono">#STU-{t.studentId}</span>
                         </div>
-                        <div className="text-xs text-ink-secondary font-medium mt-0.5">{t.title}</div>
+                        <div className="flex items-center gap-1.5 flex-wrap mt-1">
+                          {(() => {
+                            const ft = getFeeTypeMeta(t.feeType, t.feeTypeName);
+                            return (
+                              <Badge variant={ft.variant} className="!text-[10px] !px-2 !py-0">
+                                {ft.label}
+                              </Badge>
+                            );
+                          })()}
+                          {t.prepaidMonths > 1 && (
+                            <Badge variant="gold" className="!text-[10px] !px-2 !py-0">
+                              Đóng trước {t.prepaidMonths} tháng
+                            </Badge>
+                          )}
+                        </div>
+                        <div className="text-xs text-ink-secondary font-medium mt-1">{t.title}</div>
                         {t.className && (
                           <div className="text-[11px] text-ink-muted mt-0.5">
                             {t.className} • {t.branchName}
+                          </div>
+                        )}
+                        {t.calculationNote && (
+                          <div className="text-[11px] text-teal font-medium mt-1 leading-snug">
+                            {t.calculationNote}
                           </div>
                         )}
                       </div>
@@ -1183,6 +1319,21 @@ export default function Tuitions() {
           onSuccess={(msg) => {
             setCreateModalOpen(false);
             showToast(msg || 'Tạo khoản thu học phí thành công!');
+            setReloadKey((k) => k + 1);
+          }}
+        />
+      )}
+
+      {/* ==================== 2.1. MODAL ĐÓNG TRƯỚC NHIỀU THÁNG ==================== */}
+      {prepaidModalOpen && (
+        <PrepaidTuitionModal
+          branches={branches}
+          currentUser={currentUser}
+          isBranchManager={isBranchManager}
+          onClose={() => setPrepaidModalOpen(false)}
+          onSuccess={(msg) => {
+            setPrepaidModalOpen(false);
+            showToast(msg || 'Đã tạo và thanh toán khoản đóng trước nhiều tháng!');
             setReloadKey((k) => k + 1);
           }}
         />
@@ -1460,13 +1611,23 @@ function TuitionDetailModal({
         {/* Modal Header */}
         <div className="flex items-center justify-between px-6 py-4 border-b border-line/60 bg-surface-subtle">
           <div>
-            <div className="flex items-center gap-2">
+            <div className="flex items-center gap-2 flex-wrap">
               <span className="text-base font-bold text-ink">Chi tiết khoản thu</span>
               <Badge variant="gold" className="font-mono">
                 #TUI-{tuition.id}
               </Badge>
+              {(() => {
+                const ft = getFeeTypeMeta(tuition.feeType, tuition.feeTypeName);
+                return <Badge variant={ft.variant}>{ft.label}</Badge>;
+              })()}
+              {tuition.prepaidMonths > 1 && (
+                <Badge variant="gold">Đóng trước {tuition.prepaidMonths} tháng</Badge>
+              )}
             </div>
             <p className="text-xs text-ink-muted mt-0.5">{tuition.title}</p>
+            {tuition.calculationNote && (
+              <p className="text-xs text-teal font-medium mt-1">{tuition.calculationNote}</p>
+            )}
           </div>
           <button
             type="button"
@@ -1798,22 +1959,27 @@ function CreateTuitionModal({
   const [loadingStudentClasses, setLoadingStudentClasses] = useState(false);
 
   const [title, setTitle] = useState('');
+  const [feeType, setFeeType] = useState('Tuition');
   const [amount, setAmount] = useState('');
   const [discount, setDiscount] = useState('0');
 
-  // Hạn đóng: Gợi ý 7 ngày sau
-  const [dueDate, setDueDate] = useState(() => {
-    const d = new Date();
-    d.setDate(d.getDate() + 7);
-    const y = d.getFullYear();
-    const m = String(d.getMonth() + 1).padStart(2, '0');
-    const day = String(d.getDate()).padStart(2, '0');
-    return `${y}-${m}-${day}`;
-  });
+  // Tính tháng đầu theo số buổi (chỉ áp dụng khi feeType === 'Tuition')
+  const [useSessionProration, setUseSessionProration] = useState(false);
+  const [actualSessions, setActualSessions] = useState('');
+  const [standardSessions, setStandardSessions] = useState('');
+
+  // Hạn đóng: để trống sẽ tự động lấy ngày hạn đóng của cơ sở (mặc định ngày 10)
+  const [dueDate, setDueDate] = useState('');
 
   const [note, setNote] = useState('');
   const [submitting, setSubmitting] = useState(false);
   const [formError, setFormError] = useState('');
+
+  const selectedBranch = useMemo(
+    () => branches.find((b) => String(b.id) === String(branchId)) || null,
+    [branches, branchId]
+  );
+  const branchDueDay = selectedBranch?.tuitionDueDay ?? 10;
 
   // Đóng danh sách gợi ý khi click ra ngoài
   useEffect(() => {
@@ -1978,10 +2144,21 @@ function CreateTuitionModal({
   // Tính số tiền thực thu và phiên âm
   const numAmount = Number(amount) || 0;
   const numDiscount = Number(discount) || 0;
-  const netAmount = Math.max(0, numAmount - numDiscount);
+  const parsedActual = actualSessions !== '' ? Number(actualSessions) : null;
+  const parsedStandard = standardSessions !== '' ? Number(standardSessions) : null;
+  const isProrating = feeType === 'Tuition' && useSessionProration;
 
-  // Validate discount <= amount
-  const isDiscountInvalid = numDiscount > numAmount;
+  const estimatedBaseAmount = useMemo(() => {
+    if (isProrating && parsedActual !== null && parsedStandard !== null && parsedStandard > 0) {
+      return Math.round((numAmount * parsedActual) / parsedStandard);
+    }
+    return numAmount;
+  }, [isProrating, parsedActual, parsedStandard, numAmount]);
+
+  const netAmount = Math.max(0, estimatedBaseAmount - numDiscount);
+
+  // Validate discount <= estimatedBaseAmount
+  const isDiscountInvalid = numDiscount > estimatedBaseAmount;
 
   const handleSubmit = async (e) => {
     e.preventDefault();
@@ -2007,12 +2184,18 @@ function CreateTuitionModal({
       setFormError('Số tiền học phí và giảm giá phải lớn hơn hoặc bằng 0.');
       return;
     }
-    if (isDiscountInvalid) {
-      setFormError('Số tiền giảm giá không được lớn hơn học phí gốc!');
-      return;
+    if (isProrating) {
+      if (parsedActual === null || !Number.isInteger(parsedActual) || parsedActual < 0) {
+        setFormError('Vui lòng nhập số buổi thực học hợp lệ (>= 0).');
+        return;
+      }
+      if (parsedStandard !== null && (!Number.isInteger(parsedStandard) || parsedStandard <= 0)) {
+        setFormError('Số buổi chuẩn phải là số nguyên lớn hơn 0.');
+        return;
+      }
     }
-    if (!dueDate) {
-      setFormError('Vui lòng chọn hạn nộp học phí.');
+    if (isDiscountInvalid) {
+      setFormError('Số tiền giảm giá không được lớn hơn học phí!');
       return;
     }
 
@@ -2022,12 +2205,20 @@ function CreateTuitionModal({
         branchId: Number(branchId),
         studentId: Number(studentId),
         classId: classId ? Number(classId) : null,
+        feeType,
         title: title.trim(),
         amount: numAmount,
         discount: numDiscount,
-        dueDate,
+        dueDate: dueDate || null,
         note: note.trim() || null,
       };
+
+      if (isProrating && parsedActual !== null) {
+        payload.actualSessions = parsedActual;
+        if (parsedStandard !== null) {
+          payload.standardSessions = parsedStandard;
+        }
+      }
 
       const res = await axiosClient.post('/Tuitions', payload);
       onSuccess(res.data?.message || 'Tạo khoản thu học phí thành công!');
@@ -2210,6 +2401,37 @@ function CreateTuitionModal({
               </p>
             </div>
 
+            {/* Loại khoản thu */}
+            <div>
+              <label className="block font-semibold text-ink-secondary mb-1.5">
+                Loại khoản thu <span className="text-rose-500">*</span>
+              </label>
+              <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
+                {FEE_TYPE_OPTIONS.map((opt) => {
+                  const active = feeType === opt.value;
+                  return (
+                    <button
+                      key={opt.value}
+                      type="button"
+                      onClick={() => {
+                        setFeeType(opt.value);
+                        if (opt.value !== 'Tuition') {
+                          setUseSessionProration(false);
+                        }
+                      }}
+                      className={`px-3 py-2 rounded-full text-xs font-semibold border transition-colors duration-150 cursor-pointer ${
+                        active
+                          ? 'bg-teal text-gold border-teal shadow-xs'
+                          : 'bg-surface-subtle text-ink-secondary border-line hover:bg-mint-canvas'
+                      }`}
+                    >
+                      {opt.label}
+                    </button>
+                  );
+                })}
+              </div>
+            </div>
+
             {/* Tiêu đề khoản thu */}
             <div>
               <label className="block font-semibold text-ink-secondary mb-1">
@@ -2217,13 +2439,91 @@ function CreateTuitionModal({
               </label>
               <InputPill
                 type="text"
-                placeholder="VD: Học phí Tháng 11/2026 - Khóa Tiền tiểu học Họa Mi 1"
+                placeholder={
+                  feeType === 'Tuition'
+                    ? 'VD: Học phí Tháng 11/2026 - Khóa Tiền tiểu học'
+                    : feeType === 'Material'
+                    ? 'VD: Bộ giáo trình Tiền tiểu học'
+                    : feeType === 'Uniform'
+                    ? 'VD: Đồng phục áo thun Roxy'
+                    : 'VD: Phụ phí hoạt động ngoại khóa'
+                }
                 value={title}
                 onChange={(e) => setTitle(e.target.value)}
                 required
                 className="!h-10 !py-0 text-xs"
               />
             </div>
+
+            {/* Tính tháng đầu theo số buổi (chỉ khi là Học phí) */}
+            {feeType === 'Tuition' && (
+              <div className="p-3.5 bg-surface-subtle border border-line rounded-card space-y-3">
+                <label className="flex items-center gap-2 cursor-pointer select-none">
+                  <input
+                    type="checkbox"
+                    checked={useSessionProration}
+                    onChange={(e) => setUseSessionProration(e.target.checked)}
+                    className="w-4 h-4 text-teal rounded border-line focus:ring-gold/40 cursor-pointer"
+                  />
+                  <span className="font-semibold text-ink">
+                    Tính tháng đầu theo số buổi thực học
+                  </span>
+                </label>
+
+                {useSessionProration && (
+                  <div className="space-y-2.5 pt-1">
+                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                      <div>
+                        <label className="block font-semibold text-ink-secondary mb-1">
+                          Số buổi thực học <span className="text-rose-500">*</span>
+                        </label>
+                        <InputPill
+                          type="number"
+                          min="0"
+                          max="100"
+                          step="1"
+                          placeholder="VD: 5"
+                          value={actualSessions}
+                          onChange={(e) => setActualSessions(e.target.value)}
+                          className="!h-10 !py-0 font-mono text-xs"
+                        />
+                      </div>
+                      <div>
+                        <label className="block font-semibold text-ink-secondary mb-1">
+                          Số buổi chuẩn/tháng <span className="text-ink-muted font-normal">(Tùy chọn)</span>
+                        </label>
+                        <InputPill
+                          type="number"
+                          min="1"
+                          max="100"
+                          step="1"
+                          placeholder="Tự động theo lịch lớp"
+                          value={standardSessions}
+                          onChange={(e) => setStandardSessions(e.target.value)}
+                          className="!h-10 !py-0 font-mono text-xs"
+                        />
+                      </div>
+                    </div>
+
+                    <div className="p-2.5 rounded-card bg-teal/5 border border-teal/20 text-[11px] text-teal space-y-0.5">
+                      {parsedActual !== null && parsedStandard !== null && parsedStandard > 0 && numAmount > 0 ? (
+                        <div>
+                          Dự kiến:{' '}
+                          <span className="font-mono font-bold">
+                            {parsedActual}/{parsedStandard} buổi × {formatCurrency(numAmount)} ={' '}
+                            {formatCurrency(estimatedBaseAmount)}
+                          </span>
+                        </div>
+                      ) : (
+                        <div>
+                          Nếu để trống số buổi chuẩn, hệ thống tự tính theo lịch học của lớp trong tháng và lưu ghi chú cách tính.
+                        </div>
+                      )}
+                    </div>
+                  </div>
+                )}
+              </div>
+            )}
 
             {/* Học phí gốc & Miễn giảm */}
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
@@ -2292,18 +2592,31 @@ function CreateTuitionModal({
               </p>
             </div>
 
-            {/* Hạn nộp */}
+            {/* Hạn nộp (Tùy chọn — bỏ trống dùng hạn mặc định của cơ sở) */}
             <div>
-              <label className="block font-semibold text-ink-secondary mb-1">
-                Hạn đóng học phí <span className="text-rose-500">*</span>
-              </label>
+              <div className="flex items-center justify-between mb-1">
+                <label className="block font-semibold text-ink-secondary">
+                  Hạn đóng khoản thu <span className="text-ink-muted font-normal">(Tùy chọn)</span>
+                </label>
+                {dueDate && (
+                  <button
+                    type="button"
+                    onClick={() => setDueDate('')}
+                    className="text-[11px] text-teal hover:underline cursor-pointer"
+                  >
+                    Dùng ngày {branchDueDay} của cơ sở
+                  </button>
+                )}
+              </div>
               <InputPill
                 type="date"
                 value={dueDate}
                 onChange={(e) => setDueDate(e.target.value)}
-                required
                 className="!h-10 !py-0 text-xs"
               />
+              <p className="text-[11px] text-ink-muted mt-1">
+                Để trống hệ thống sẽ tự động lấy hạn đóng của cơ sở (ngày <strong>{branchDueDay}</strong> hằng tháng).
+              </p>
             </div>
 
             {/* Ghi chú */}
@@ -2342,6 +2655,7 @@ function CreateTuitionModal({
 // ==================== 3. MODAL CHỈNH SỬA KHOẢN THU ====================
 function EditTuitionModal({ tuition, onClose, onSuccess }) {
   const [title, setTitle] = useState(tuition.title || '');
+  const [feeType, setFeeType] = useState(tuition.feeType || 'Tuition');
   const [amount, setAmount] = useState(String(tuition.amount || 0));
   const [discount, setDiscount] = useState(String(tuition.discount || 0));
   const [dueDate, setDueDate] = useState(() => {
@@ -2397,6 +2711,7 @@ function EditTuitionModal({ tuition, onClose, onSuccess }) {
     try {
       const payload = {
         title: title.trim(),
+        feeType,
         amount: numAmount,
         discount: numDiscount,
         dueDate,
@@ -2451,6 +2766,24 @@ function EditTuitionModal({ tuition, onClose, onSuccess }) {
             {formError && (
               <div className="p-3 bg-rose-50 border border-rose-200 rounded-card text-rose-700 font-medium">
                 {formError}
+              </div>
+            )}
+
+            <div>
+              <label className="block font-semibold text-ink-secondary mb-1">
+                Loại khoản thu <span className="text-rose-500">*</span>
+              </label>
+              <CustomSelect
+                value={feeType}
+                onChange={(v) => setFeeType(v)}
+                options={FEE_TYPE_OPTIONS.map((o) => ({ value: o.value, label: o.label }))}
+              />
+            </div>
+
+            {tuition.calculationNote && (
+              <div className="p-2.5 bg-teal/5 border border-teal/20 rounded-card text-xs text-teal">
+                <span className="font-semibold">Cách tính: </span>
+                {tuition.calculationNote}
               </div>
             )}
 
@@ -3256,4 +3589,539 @@ function renderPaymentStatusBadge(status) {
         </span>
       );
   }
+}
+
+
+// ==================== 6. MODAL ĐÓNG TRƯỚC NHIỀU THÁNG ====================
+function PrepaidTuitionModal({
+  branches,
+  currentUser,
+  isBranchManager,
+  onClose,
+  onSuccess,
+}) {
+  const vnNow = useMemo(() => getVnCurrentYearMonth(), []);
+  const [branchId, setBranchId] = useState(() => {
+    if (isBranchManager && currentUser.branchId) return String(currentUser.branchId);
+    return branches[0]?.id ? String(branches[0].id) : '';
+  });
+
+  const [studentId, setStudentId] = useState('');
+  const [studentQuery, setStudentQuery] = useState('');
+  const [studentSuggestions, setStudentSuggestions] = useState([]);
+  const [showSuggestions, setShowSuggestions] = useState(false);
+  const [searchingStudents, setSearchingStudents] = useState(false);
+  const autocompleteRef = useRef(null);
+  const searchSeqRef = useRef(0);
+  const abortControllerRef = useRef(null);
+
+  const [classId, setClassId] = useState('');
+  const [studentEnrolledClasses, setStudentEnrolledClasses] = useState([]);
+  const [loadingStudentClasses, setLoadingStudentClasses] = useState(false);
+
+  const [startMonth, setStartMonth] = useState(String(vnNow.month));
+  const [startYear, setStartYear] = useState(String(vnNow.year));
+  const [prepaidMonths, setPrepaidMonths] = useState('3');
+  const [monthlyAmount, setMonthlyAmount] = useState('');
+  const [discountPerMonth, setDiscountPerMonth] = useState('0');
+  const [paymentMethod, setPaymentMethod] = useState('Cash');
+  const [transactionCode, setTransactionCode] = useState('');
+  const [titlePrefix, setTitlePrefix] = useState('');
+  const [note, setNote] = useState('');
+
+  const [submitting, setSubmitting] = useState(false);
+  const [formError, setFormError] = useState('');
+
+  useEffect(() => {
+    const handleClickOutside = (e) => {
+      if (autocompleteRef.current && !autocompleteRef.current.contains(e.target)) {
+        setShowSuggestions(false);
+      }
+    };
+    document.addEventListener('mousedown', handleClickOutside);
+    return () => document.removeEventListener('mousedown', handleClickOutside);
+  }, []);
+
+  useEffect(() => {
+    if (studentId) return;
+    const keyword = studentQuery.trim();
+    if (!keyword) {
+      if (abortControllerRef.current) abortControllerRef.current.abort();
+      searchSeqRef.current += 1;
+      setStudentSuggestions([]);
+      setSearchingStudents(false);
+      return;
+    }
+
+    const seq = ++searchSeqRef.current;
+    const timer = setTimeout(async () => {
+      if (abortControllerRef.current) abortControllerRef.current.abort();
+      const controller = new AbortController();
+      abortControllerRef.current = controller;
+      setSearchingStudents(true);
+      try {
+        const params = { search: keyword, pageSize: 20 };
+        if (branchId) params.branchId = branchId;
+        const res = await axiosClient.get('/Students', { params, signal: controller.signal });
+        if (seq !== searchSeqRef.current) return;
+        const raw = res.data;
+        const list = Array.isArray(raw) ? raw : Array.isArray(raw?.items) ? raw.items : [];
+        setStudentSuggestions(list);
+        setShowSuggestions(true);
+      } catch (err) {
+        if (err?.name === 'CanceledError' || err?.code === 'ERR_CANCELED') return;
+        if (seq === searchSeqRef.current) setStudentSuggestions([]);
+      } finally {
+        if (seq === searchSeqRef.current) setSearchingStudents(false);
+      }
+    }, 300);
+
+    return () => {
+      clearTimeout(timer);
+      if (abortControllerRef.current) abortControllerRef.current.abort();
+    };
+  }, [studentQuery, branchId, studentId]);
+
+  useEffect(() => {
+    if (!studentId) return;
+    let ignore = false;
+    const fetchEnrolled = async () => {
+      setLoadingStudentClasses(true);
+      try {
+        const res = await axiosClient.get('/StudentClasses', { params: { studentId } });
+        if (!ignore) {
+          const activeClasses = (res.data || []).filter(
+            (sc) => sc.status === 'Active' || sc.status === 'Pending'
+          );
+          setStudentEnrolledClasses(activeClasses);
+        }
+      } catch {
+        if (!ignore) setStudentEnrolledClasses([]);
+      } finally {
+        if (!ignore) setLoadingStudentClasses(false);
+      }
+    };
+    fetchEnrolled();
+    return () => {
+      ignore = true;
+    };
+  }, [studentId]);
+
+  const handleSelectStudent = (st) => {
+    searchSeqRef.current += 1;
+    setStudentId(String(st.id));
+    setStudentQuery(st.fullName || '');
+    setStudentSuggestions([]);
+    setShowSuggestions(false);
+    setClassId('');
+    setStudentEnrolledClasses([]);
+    setFormError('');
+  };
+
+  const handleClearStudent = () => {
+    setStudentId('');
+    setStudentQuery('');
+    setStudentSuggestions([]);
+    setShowSuggestions(false);
+    setClassId('');
+    setStudentEnrolledClasses([]);
+  };
+
+  const numMonths = Number(prepaidMonths) || 0;
+  const numMonthly = Number(monthlyAmount) || 0;
+  const numDiscountPerMonth = Number(discountPerMonth) || 0;
+  const netPerMonth = Math.max(0, numMonthly - numDiscountPerMonth);
+  const totalPayable = netPerMonth * numMonths;
+  const isDiscountInvalid = numDiscountPerMonth > numMonthly;
+
+  const selectedBranch = branches.find((b) => String(b.id) === String(branchId));
+  const branchDueDay = selectedBranch?.tuitionDueDay ?? 10;
+
+  const handleSubmit = async (e) => {
+    e.preventDefault();
+    setFormError('');
+
+    if (!branchId) {
+      setFormError('Vui lòng chọn cơ sở.');
+      return;
+    }
+    if (!studentId) {
+      setFormError('Vui lòng tìm và chọn học viên.');
+      return;
+    }
+    if (!Number.isInteger(numMonths) || numMonths < 1 || numMonths > 36) {
+      setFormError('Số tháng đóng trước phải từ 1 đến 36.');
+      return;
+    }
+    if (monthlyAmount === '' || numMonthly <= 0) {
+      setFormError('Vui lòng nhập học phí mỗi tháng (> 0).');
+      return;
+    }
+    if (numDiscountPerMonth < 0 || isDiscountInvalid) {
+      setFormError('Giảm giá mỗi tháng không được âm hoặc lớn hơn học phí mỗi tháng.');
+      return;
+    }
+
+    setSubmitting(true);
+    try {
+      const payload = {
+        studentId: Number(studentId),
+        classId: classId ? Number(classId) : null,
+        branchId: Number(branchId),
+        startMonth: Number(startMonth),
+        startYear: Number(startYear),
+        prepaidMonths: numMonths,
+        monthlyAmount: numMonthly,
+        discountPerMonth: numDiscountPerMonth,
+        paymentMethod,
+        transactionCode: transactionCode.trim() || null,
+        titlePrefix: titlePrefix.trim() || null,
+        note: note.trim() || null,
+      };
+      const res = await axiosClient.post('/Tuitions/prepaid', payload);
+      onSuccess(
+        res.data?.message || `Đã tạo và thu tiền đóng trước ${numMonths} tháng thành công!`
+      );
+    } catch (err) {
+      console.error('Lỗi khi đóng trước nhiều tháng:', err);
+      setFormError(
+        err.response?.data?.message || 'Không thể tạo khoản đóng trước nhiều tháng. Vui lòng thử lại.'
+      );
+    } finally {
+      setSubmitting(false);
+    }
+  };
+
+  return (
+    <div className="fixed inset-0 z-50 flex items-center justify-center p-4 overflow-y-auto">
+      <div
+        className="modal-backdrop fixed inset-0 bg-teal-deep/40 backdrop-blur-[2px]"
+        onClick={onClose}
+        aria-hidden="true"
+      />
+      <div className="modal-panel relative z-10 w-full max-w-xl bg-surface rounded-card-lg shadow-modal border border-line/80 overflow-hidden my-8">
+        <form onSubmit={handleSubmit}>
+          <div className="flex items-center justify-between px-6 py-4 border-b border-line/60 bg-surface-subtle">
+            <div>
+              <h2 className="text-base font-bold text-ink">Đóng trước học phí nhiều tháng</h2>
+              <p className="text-xs text-ink-muted mt-0.5">
+                Tạo hàng loạt khoản thu các tháng liên tiếp (hạn ngày {branchDueDay} hằng tháng) và ghi nhận thanh toán ngay.
+              </p>
+            </div>
+            <button
+              type="button"
+              onClick={onClose}
+              aria-label="Đóng"
+              className="w-8 h-8 rounded-full flex items-center justify-center text-ink-muted hover:bg-mint-canvas hover:text-ink transition-colors duration-150 ease-out cursor-pointer"
+            >
+              <svg className="h-4 w-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={2}>
+                <path strokeLinecap="round" strokeLinejoin="round" d="M6 18L18 6M6 6l12 12" />
+              </svg>
+            </button>
+          </div>
+
+          <div className="p-6 space-y-4 max-h-[75vh] overflow-y-auto text-xs">
+            {formError && (
+              <div className="p-3 bg-rose-50 border border-rose-200 rounded-card text-rose-700 font-medium">
+                {formError}
+              </div>
+            )}
+
+            {/* Cơ sở */}
+            <div>
+              <label className="block font-semibold text-ink-secondary mb-1">
+                Cơ sở áp dụng <span className="text-rose-500">*</span>
+              </label>
+              <CustomSelect
+                value={branchId}
+                disabled={isBranchManager}
+                onChange={(v) => {
+                  setBranchId(v);
+                  handleClearStudent();
+                }}
+                options={branches.map((b) => ({ value: b.id, label: b.branchName }))}
+              />
+            </div>
+
+            {/* Học viên */}
+            <div ref={autocompleteRef} className="relative">
+              <label className="block font-semibold text-ink-secondary mb-1">
+                Chọn học viên <span className="text-rose-500">*</span>
+              </label>
+              <div className="relative">
+                <InputPill
+                  type="text"
+                  placeholder="Gõ tên hoặc mã học viên để tìm..."
+                  value={studentQuery}
+                  onChange={(e) => {
+                    setStudentQuery(e.target.value);
+                    if (studentId) {
+                      setStudentId('');
+                      setClassId('');
+                      setStudentEnrolledClasses([]);
+                    }
+                    setShowSuggestions(e.target.value.trim().length > 0);
+                  }}
+                  autoComplete="off"
+                  className="!h-10 !py-0 pr-9 text-xs"
+                />
+                {(studentId || studentQuery) && (
+                  <button
+                    type="button"
+                    onClick={handleClearStudent}
+                    aria-label="Xóa học viên đã chọn"
+                    className="absolute right-2.5 top-1/2 -translate-y-1/2 w-5 h-5 rounded-full flex items-center justify-center text-ink-muted hover:bg-mint-canvas hover:text-ink cursor-pointer"
+                  >
+                    ×
+                  </button>
+                )}
+              </div>
+              {showSuggestions && !studentId && studentQuery.trim().length > 0 && (
+                <div className="absolute left-0 right-0 z-30 mt-1 max-h-52 overflow-y-auto rounded-card border border-line bg-surface shadow-modal">
+                  {searchingStudents ? (
+                    <div className="px-3 py-2 text-xs text-ink-muted">Đang tìm học viên...</div>
+                  ) : studentSuggestions.length === 0 ? (
+                    <div className="px-3 py-2 text-xs text-ink-muted">Không tìm thấy học viên phù hợp.</div>
+                  ) : (
+                    <ul className="divide-y divide-line/50">
+                      {studentSuggestions.map((st) => (
+                        <li key={st.id}>
+                          <button
+                            type="button"
+                            onClick={() => handleSelectStudent(st)}
+                            className="w-full text-left px-3 py-2 hover:bg-mint-canvas/70 cursor-pointer flex items-center justify-between gap-2"
+                          >
+                            <span className="font-semibold text-ink truncate">{st.fullName}</span>
+                            <span className="font-mono text-[11px] text-ink-muted">
+                              {st.studentCode ? `${st.studentCode} • ` : ''}#STU-{st.id}
+                            </span>
+                          </button>
+                        </li>
+                      ))}
+                    </ul>
+                  )}
+                </div>
+              )}
+            </div>
+
+            {/* Lớp học */}
+            <div>
+              <label className="block font-semibold text-ink-secondary mb-1">
+                Lớp học <span className="text-ink-muted font-normal">(Tùy chọn)</span>
+              </label>
+              {loadingStudentClasses ? (
+                <div className="text-ink-muted py-2">Đang nạp lớp học viên đã ghi danh...</div>
+              ) : (
+                <CustomSelect
+                  value={classId}
+                  onChange={(v) => {
+                    setClassId(v);
+                    const matched = studentEnrolledClasses.find(
+                      (sc) => String(sc.classId) === String(v)
+                    );
+                    if (matched?.tuitionFee && !monthlyAmount) {
+                      setMonthlyAmount(String(matched.tuitionFee));
+                    }
+                  }}
+                  options={[
+                    { value: '', label: '-- Không gắn lớp cụ thể --' },
+                    ...studentEnrolledClasses.map((sc) => ({
+                      value: sc.classId,
+                      label: `${sc.className} (${sc.status === 'Active' ? 'Đang học' : 'Chờ duyệt'})`,
+                    })),
+                  ]}
+                />
+              )}
+            </div>
+
+            {/* Tháng bắt đầu & Số tháng đóng trước */}
+            <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+              <div>
+                <label className="block font-semibold text-ink-secondary mb-1">
+                  Tháng bắt đầu <span className="text-rose-500">*</span>
+                </label>
+                <CustomSelect
+                  value={startMonth}
+                  onChange={(v) => setStartMonth(v)}
+                  options={Array.from({ length: 12 }, (_, idx) => ({
+                    value: String(idx + 1),
+                    label: `Tháng ${idx + 1}`,
+                  }))}
+                />
+              </div>
+              <div>
+                <label className="block font-semibold text-ink-secondary mb-1">
+                  Năm bắt đầu <span className="text-rose-500">*</span>
+                </label>
+                <CustomSelect
+                  value={startYear}
+                  onChange={(v) => setStartYear(v)}
+                  options={[vnNow.year - 1, vnNow.year, vnNow.year + 1].map((y) => ({
+                    value: String(y),
+                    label: `Năm ${y}`,
+                  }))}
+                />
+              </div>
+              <div>
+                <label className="block font-semibold text-ink-secondary mb-1">
+                  Số tháng đóng trước <span className="text-rose-500">*</span>
+                </label>
+                <InputPill
+                  type="number"
+                  min="1"
+                  max="36"
+                  step="1"
+                  value={prepaidMonths}
+                  onChange={(e) => setPrepaidMonths(e.target.value)}
+                  className="!h-10 !py-0 font-mono text-xs"
+                />
+              </div>
+            </div>
+
+            {/* Chọn nhanh số tháng */}
+            <div className="flex items-center gap-1.5 flex-wrap">
+              <span className="text-[11px] text-ink-muted mr-1">Chọn nhanh:</span>
+              {[2, 3, 6, 12].map((m) => (
+                <button
+                  key={m}
+                  type="button"
+                  onClick={() => setPrepaidMonths(String(m))}
+                  className={`px-3 py-1 rounded-full text-xs font-semibold border cursor-pointer transition-colors ${
+                    Number(prepaidMonths) === m
+                      ? 'bg-teal text-gold border-teal'
+                      : 'bg-surface-subtle text-ink-secondary border-line hover:bg-mint-canvas'
+                  }`}
+                >
+                  {m} tháng
+                </button>
+              ))}
+            </div>
+
+            {/* Học phí mỗi tháng & Giảm giá mỗi tháng */}
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+              <div>
+                <label className="block font-semibold text-ink-secondary mb-1">
+                  Học phí mỗi tháng (VNĐ) <span className="text-rose-500">*</span>
+                </label>
+                <InputPill
+                  type="number"
+                  min="0"
+                  step="1"
+                  placeholder="VD: 1500000"
+                  value={monthlyAmount}
+                  onChange={(e) => setMonthlyAmount(e.target.value)}
+                  required
+                  className="!h-10 !py-0 font-mono text-xs"
+                />
+              </div>
+              <div>
+                <label className="block font-semibold text-ink-secondary mb-1">
+                  Giảm giá mỗi tháng (VNĐ)
+                </label>
+                <InputPill
+                  type="number"
+                  min="0"
+                  step="1"
+                  placeholder="0"
+                  value={discountPerMonth}
+                  onChange={(e) => setDiscountPerMonth(e.target.value)}
+                  className="!h-10 !py-0 font-mono text-xs"
+                />
+              </div>
+            </div>
+
+            {/* Tổng tiền thanh toán */}
+            <div className="p-3.5 bg-gold-soft/60 border border-gold/40 rounded-card space-y-1">
+              <div className="flex items-center justify-between text-xs text-ink-secondary">
+                <span>Thực thu mỗi tháng:</span>
+                <span className="font-mono font-semibold text-ink">{formatCurrency(netPerMonth)}</span>
+              </div>
+              <div className="flex items-center justify-between pt-1 border-t border-gold/30">
+                <span className="font-semibold text-teal">
+                  TỔNG THANH TOÁN ({numMonths} tháng):
+                </span>
+                <span className="font-mono font-bold text-base text-teal">
+                  {formatCurrency(totalPayable)}
+                </span>
+              </div>
+              <p className="text-[11px] text-ink-secondary italic">
+                {numberToVietnameseWords(totalPayable)}
+              </p>
+            </div>
+
+            {/* Phương thức thanh toán & Mã giao dịch */}
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+              <div>
+                <label className="block font-semibold text-ink-secondary mb-1">
+                  Phương thức thanh toán <span className="text-rose-500">*</span>
+                </label>
+                <CustomSelect
+                  value={paymentMethod}
+                  onChange={(v) => setPaymentMethod(v)}
+                  options={[
+                    { value: 'Cash', label: 'Tiền mặt' },
+                    { value: 'BankTransfer', label: 'Chuyển khoản ngân hàng' },
+                    { value: 'ZaloPay', label: 'ZaloPay' },
+                    { value: 'Card', label: 'Quẹt thẻ' },
+                  ]}
+                />
+              </div>
+              <div>
+                <label className="block font-semibold text-ink-secondary mb-1">
+                  Mã giao dịch <span className="text-ink-muted font-normal">(Tùy chọn)</span>
+                </label>
+                <InputPill
+                  type="text"
+                  placeholder="VD: FT2611..."
+                  value={transactionCode}
+                  onChange={(e) => setTransactionCode(e.target.value)}
+                  className="!h-10 !py-0 font-mono text-xs"
+                />
+              </div>
+            </div>
+
+            {/* Tiêu đề tiền tố & Ghi chú */}
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+              <div>
+                <label className="block font-semibold text-ink-secondary mb-1">
+                  Tiền tố tiêu đề <span className="text-ink-muted font-normal">(Tùy chọn)</span>
+                </label>
+                <InputPill
+                  type="text"
+                  placeholder="Mặc định: Học phí"
+                  value={titlePrefix}
+                  onChange={(e) => setTitlePrefix(e.target.value)}
+                  className="!h-10 !py-0 text-xs"
+                />
+              </div>
+              <div>
+                <label className="block font-semibold text-ink-secondary mb-1">
+                  Ghi chú <span className="text-ink-muted font-normal">(Tùy chọn)</span>
+                </label>
+                <InputPill
+                  type="text"
+                  placeholder="VD: Phụ huynh đóng gói 3 tháng"
+                  value={note}
+                  onChange={(e) => setNote(e.target.value)}
+                  className="!h-10 !py-0 text-xs"
+                />
+              </div>
+            </div>
+          </div>
+
+          <div className="flex items-center justify-end gap-2.5 px-6 py-4 border-t border-line/60 bg-surface-subtle">
+            <SecondaryButton onClick={onClose} disabled={submitting}>
+              Hủy bỏ
+            </SecondaryButton>
+            <PrimaryButton type="submit" disabled={submitting || isDiscountInvalid || totalPayable <= 0}>
+              {submitting && (
+                <div className="w-3.5 h-3.5 border-2 border-teal border-t-transparent rounded-full animate-spin" />
+              )}
+              <span>Xác nhận đóng trước</span>
+            </PrimaryButton>
+          </div>
+        </form>
+      </div>
+    </div>
+  );
 }

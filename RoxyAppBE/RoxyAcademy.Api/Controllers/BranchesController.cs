@@ -34,7 +34,8 @@ public class BranchesController(RoxyDbContext db) : ControllerBase
 				b.CreatedAt,
 				db.Classes.Count(c => c.BranchId == b.Id && c.Status != "Finished"),
 				db.Students.Count(s => s.BranchId == b.Id && s.Status == "Active"),
-				db.Users.Count(u => u.BranchId == b.Id && u.Role == "Teacher" && u.IsActive)
+				db.Users.Count(u => u.BranchId == b.Id && u.Role == "Teacher" && u.IsActive),
+				b.TuitionDueDay
 			))
 			.ToListAsync();
 
@@ -61,7 +62,8 @@ public class BranchesController(RoxyDbContext db) : ControllerBase
 				b.CreatedAt,
 				db.Classes.Count(c => c.BranchId == b.Id && c.Status != "Finished"),
 				db.Students.Count(s => s.BranchId == b.Id && s.Status == "Active"),
-				db.Users.Count(u => u.BranchId == b.Id && u.Role == "Teacher" && u.IsActive)
+				db.Users.Count(u => u.BranchId == b.Id && u.Role == "Teacher" && u.IsActive),
+				b.TuitionDueDay
 			))
 			.FirstOrDefaultAsync();
 
@@ -81,13 +83,14 @@ public class BranchesController(RoxyDbContext db) : ControllerBase
 			Address = req.Address,
 			Phone = req.Phone,
 			IsActive = true,
+			TuitionDueDay = req.TuitionDueDay,
 			CreatedAt = DateTime.UtcNow
 		};
 
 		db.Branches.Add(branch);
 		await db.SaveChangesAsync();
 
-		var dto = new BranchDto(branch.Id, branch.BranchName, branch.Address, branch.Phone, branch.IsActive, branch.CreatedAt, 0, 0, 0);
+		var dto = new BranchDto(branch.Id, branch.BranchName, branch.Address, branch.Phone, branch.IsActive, branch.CreatedAt, 0, 0, 0, branch.TuitionDueDay);
 		return CreatedAtAction(nameof(GetBranch), new { id = branch.Id }, dto);
 	}
 
@@ -109,6 +112,7 @@ public class BranchesController(RoxyDbContext db) : ControllerBase
 		branch.Address = req.Address;
 		branch.Phone = req.Phone;
 		branch.IsActive = req.IsActive;
+		branch.TuitionDueDay = req.TuitionDueDay;
 
 		await db.SaveChangesAsync();
 		return NoContent(); // 204: Thành công nhưng không cần trả về body

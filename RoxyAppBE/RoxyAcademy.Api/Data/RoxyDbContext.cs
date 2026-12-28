@@ -107,6 +107,7 @@ public partial class RoxyDbContext : DbContext
                 .HasPrecision(0)
                 .HasDefaultValueSql("(sysutcdatetime())");
             entity.Property(e => e.IsActive).HasDefaultValue(true);
+            entity.Property(e => e.TuitionDueDay).HasDefaultValue(10);
             entity.Property(e => e.Phone)
                 .HasMaxLength(20)
                 .IsUnicode(false);
@@ -689,6 +690,10 @@ public partial class RoxyDbContext : DbContext
             entity.Property(e => e.Discount).HasColumnType("decimal(18, 0)");
             entity.Property(e => e.Note).HasMaxLength(500);
             entity.Property(e => e.Title).HasMaxLength(200);
+            entity.Property(e => e.FeeType)
+                .HasMaxLength(30)
+                .HasDefaultValue("Tuition");
+            entity.Property(e => e.CalculationNote).HasMaxLength(500);
 
             entity.HasOne(d => d.Branch).WithMany(p => p.Tuitions)
                 .HasForeignKey(d => d.BranchId)

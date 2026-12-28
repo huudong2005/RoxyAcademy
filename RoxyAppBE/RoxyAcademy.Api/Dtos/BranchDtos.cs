@@ -12,7 +12,8 @@ public record BranchDto(
 	DateTime CreatedAt,
 	int ClassCount = 0,
 	int StudentCount = 0,
-	int TeacherCount = 0
+	int TeacherCount = 0,
+	int TuitionDueDay = 10
 );
 
 // Class dùng để nhận dữ liệu khi Thêm mới (Create)
@@ -26,6 +27,9 @@ public class CreateBranchRequest
 
 	[StringLength(20)]
 	public string? Phone { get; set; }
+
+	[Range(1, 31, ErrorMessage = "Ngày hạn đóng học phí phải từ 1 đến 31")]
+	public int TuitionDueDay { get; set; } = 10;
 }
 
 // Class dùng để nhận dữ liệu khi Cập nhật (Update)
@@ -41,4 +45,7 @@ public class UpdateBranchRequest
 	public string? Phone { get; set; }
 
 	public bool IsActive { get; set; }
+
+	[Range(1, 31, ErrorMessage = "Ngày hạn đóng học phí phải từ 1 đến 31")]
+	public int TuitionDueDay { get; set; } = 10;
 }

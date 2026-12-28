@@ -31,6 +31,18 @@ public partial class Tuition
 
     public DateTime? OverdueReminderSentAt { get; set; }
 
+    public string FeeType { get; set; } = "Tuition";
+
+    public int? ActualSessions { get; set; }
+
+    public int? StandardSessions { get; set; }
+
+    public string? CalculationNote { get; set; }
+
+    public Guid? PrepaidGroupId { get; set; }
+
+    public int? PrepaidMonths { get; set; }
+
     public virtual Branch Branch { get; set; } = null!;
 
     public virtual ICollection<Payment> Payments { get; set; } = new List<Payment>();

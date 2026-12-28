@@ -15,6 +15,8 @@ public partial class Branch
 
     public bool IsActive { get; set; }
 
+    public int TuitionDueDay { get; set; } = 10;
+
     public DateTime CreatedAt { get; set; }
 
     public virtual ICollection<Class> Classes { get; set; } = new List<Class>();

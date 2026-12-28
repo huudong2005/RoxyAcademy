@@ -37,6 +37,7 @@ import {
   formatDateTimeLocalVn,
   getLeaveRequestStatusMeta,
   getPaymentStatusMeta,
+  getTuitionFeeTypeMeta,
   getTuitionStatusMeta,
   toLocalYyyyMmDd,
   type LeaveRequestDto,
@@ -616,6 +617,7 @@ export default function TuitionsPage() {
             <div className="space-y-3">
               {filteredTuitions.map((t) => {
                 const statusMeta = getTuitionStatusMeta(t.status);
+                const feeTypeMeta = getTuitionFeeTypeMeta(t.feeType, t.feeTypeName);
                 return (
                   <Card
                     key={t.id}
@@ -633,12 +635,27 @@ export default function TuitionsPage() {
                   >
                     <div className="flex items-start justify-between gap-2.5">
                       <div className="min-w-0 flex-1 space-y-1">
+                        <div className="flex flex-wrap items-center gap-1.5">
+                          <Badge variant={feeTypeMeta.variant}>
+                            {feeTypeMeta.label}
+                          </Badge>
+                          {t.prepaidMonths && t.prepaidMonths > 1 && (
+                            <Badge variant="gold">
+                              Đóng trước {t.prepaidMonths} tháng
+                            </Badge>
+                          )}
+                        </div>
                         <p className="text-sm font-bold text-ink leading-snug">
                           {t.title}
                         </p>
                         <p className="text-xs font-medium text-teal truncate">
                           {t.className || 'Khoản thu chung'}
                         </p>
+                        {t.calculationNote && (
+                          <p className="text-[11px] text-ink-secondary leading-snug">
+                            {t.calculationNote}
+                          </p>
+                        )}
                       </div>
                       <div className="flex shrink-0 flex-wrap items-center justify-end gap-1">
                         <Badge variant={statusMeta.variant}>
@@ -1045,12 +1062,29 @@ export default function TuitionsPage() {
             {/* Header Modal */}
             <div className="flex items-start justify-between gap-3 border-b border-line/70 pb-3">
               <div className="min-w-0">
-                <p className="text-[11px] font-semibold uppercase tracking-wider text-ink-muted">
-                  CHI TIẾT KHOẢN THU
-                </p>
+                <div className="flex flex-wrap items-center gap-1.5">
+                  <p className="text-[11px] font-semibold uppercase tracking-wider text-ink-muted">
+                    CHI TIẾT KHOẢN THU
+                  </p>
+                  <Badge
+                    variant={
+                      getTuitionFeeTypeMeta(
+                        selectedTuition.feeType,
+                        selectedTuition.feeTypeName
+                      ).variant
+                    }
+                  >
+                    {
+                      getTuitionFeeTypeMeta(
+                        selectedTuition.feeType,
+                        selectedTuition.feeTypeName
+                      ).label
+                    }
+                  </Badge>
+                </div>
                 <h3
                   id="tuition-detail-title"
-                  className="mt-0.5 text-base font-bold text-teal leading-snug"
+                  className="mt-1 text-base font-bold text-teal leading-snug"
                 >
                   {selectedTuition.title}
                 </h3>
@@ -1058,6 +1092,11 @@ export default function TuitionsPage() {
                   {selectedTuition.className || 'Khoản thu chung'} &middot; Hạn:{' '}
                   {formatDateDdMmYyyy(selectedTuition.dueDate)}
                 </p>
+                {selectedTuition.calculationNote && (
+                  <p className="mt-1 text-xs font-medium text-teal">
+                    {selectedTuition.calculationNote}
+                  </p>
+                )}
               </div>
               <button
                 type="button"

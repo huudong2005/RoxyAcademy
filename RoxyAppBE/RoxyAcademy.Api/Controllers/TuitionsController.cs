@@ -24,14 +24,16 @@ public class TuitionsController(
     private int UserId => User.GetUserId();
 
     [HttpGet]
-    public async Task<ActionResult<IEnumerable<TuitionDto>>> GetTuitions(
+    public async Task<ActionResult> GetTuitions(
         [FromQuery] string? search,
         [FromQuery] int? studentId,
         [FromQuery] int? classId,
         [FromQuery] int? branchId,
         [FromQuery] string? status,
         [FromQuery] int? month,
-        [FromQuery] int? year)
+        [FromQuery] int? year,
+        [FromQuery] string? feeType = null,
+        [FromQuery] bool includeSummary = false)
     {
         // Giáo viên không được xem học phí
         if (Role == "Teacher")
@@ -43,80 +45,20 @@ public class TuitionsController(
         if (year.HasValue && year.Value is < 2000 or > 2100)
             return BadRequest(new { message = "Năm phải nằm trong khoảng từ 2000 đến 2100." });
 
-        var q = db.Tuitions
-            .Include(t => t.Student)
-            .Include(t => t.Branch)
-            .Include(t => t.StudentClass)
-                .ThenInclude(sc => sc!.Class)
-            .AsQueryable();
-
-        switch (Role)
+        string? normalizedFeeType = null;
+        if (!string.IsNullOrWhiteSpace(feeType))
         {
-            case "SuperAdmin":
-                if (branchId.HasValue) q = q.Where(t => t.BranchId == branchId.Value);
-                break;
-            case "BranchManager":
-                var bId = User.GetBranchId() ?? -1;
-                q = q.Where(t => t.BranchId == bId);
-                break;
-            case "Parent":
-                q = q.Where(t => t.Student.ParentId == UserId);
-                if (branchId.HasValue) q = q.Where(t => t.BranchId == branchId.Value);
-                break;
-            case "Student":
-                q = q.Where(t => t.Student.UserId == UserId);
-                if (branchId.HasValue) q = q.Where(t => t.BranchId == branchId.Value);
-                break;
-            default:
-                return Forbid();
-        }
-
-        if (studentId.HasValue) q = q.Where(t => t.StudentId == studentId.Value);
-        if (classId.HasValue) q = q.Where(t => t.ClassId == classId.Value);
-        if (year.HasValue) q = q.Where(t => t.DueDate.Year == year.Value);
-        if (month.HasValue) q = q.Where(t => t.DueDate.Month == month.Value);
-
-        if (!string.IsNullOrWhiteSpace(search))
-        {
-            var term = search.Trim();
-            q = q.Where(t => t.Title.Contains(term)
-                          || t.Student.FullName.Contains(term)
-                          || t.StudentId.ToString().Contains(term)
-                          || (t.StudentClass != null && t.StudentClass.Class.ClassName.Contains(term)));
+            if (!TuitionFeeTypes.TryNormalize(feeType, out var parsedFeeType))
+                return BadRequest(new { message = "Loại khoản thu không hợp lệ (chỉ nhận Tuition, Material, Uniform, Other)." });
+            normalizedFeeType = parsedFeeType;
         }
 
         // Tính ngày hiện tại theo giờ Việt Nam (UTC+7)
         var today = DateOnly.FromDateTime(DateTime.UtcNow.AddHours(7));
 
-        if (!string.IsNullOrWhiteSpace(status))
-        {
-            var s = status.Trim().ToLowerInvariant();
-            switch (s)
-            {
-                case "paid":
-                    q = q.Where(t => !t.IsCancelled &&
-                        t.Payments.Where(p => p.Status == "Confirmed").Sum(p => (decimal?)p.Amount ?? 0m) >= (t.Amount - t.Discount));
-                    break;
-                case "partial":
-                case "partiallypaid":
-                    q = q.Where(t => !t.IsCancelled &&
-                        (t.Payments.Where(p => p.Status == "Confirmed").Sum(p => (decimal?)p.Amount) ?? 0m) > 0m &&
-                        (t.Payments.Where(p => p.Status == "Confirmed").Sum(p => (decimal?)p.Amount) ?? 0m) < (t.Amount - t.Discount));
-                    break;
-                case "unpaid":
-                    q = q.Where(t => !t.IsCancelled &&
-                        t.Payments.Where(p => p.Status == "Confirmed").Sum(p => (decimal?)p.Amount ?? 0m) == 0m);
-                    break;
-                case "overdue":
-                    q = q.Where(t => !t.IsCancelled &&
-                        t.Payments.Where(p => p.Status == "Confirmed").Sum(p => (decimal?)p.Amount ?? 0m) < (t.Amount - t.Discount) &&
-                        t.DueDate < today);
-                    break;
-                case "cancelled":
-                    q = q.Where(t => t.IsCancelled);
-                    break;
-            }
-        }
+        var q = BuildFilteredTuitionsQuery(search, studentId, classId, branchId, status, month, year, normalizedFeeType, today);
+        if (q == null)
+            return Forbid();
 
         var items = await q.OrderByDescending(t => t.CreatedAt)
             .Select(t => new
@@ -135,6 +77,12 @@ public class TuitionsController(
                 t.IsCancelled,
                 t.Note,
                 t.CreatedAt,
+                t.FeeType,
+                t.ActualSessions,
+                t.StandardSessions,
+                t.CalculationNote,
+                t.PrepaidGroupId,
+                t.PrepaidMonths,
                 PaidAmount = t.Payments.Where(p => p.Status == "Confirmed").Sum(p => (decimal?)p.Amount) ?? 0m,
                 PendingAmount = t.Payments.Where(p => p.Status == "PendingConfirm").Sum(p => (decimal?)p.Amount) ?? 0m
             })
@@ -172,11 +120,206 @@ public class TuitionsController(
                 t.IsCancelled,
                 t.Note,
                 t.CreatedAt,
-                t.PendingAmount
+                t.PendingAmount,
+                t.FeeType,
+                TuitionFeeTypes.GetDisplayName(t.FeeType),
+                t.ActualSessions,
+                t.StandardSessions,
+                t.CalculationNote,
+                t.PrepaidGroupId,
+                t.PrepaidMonths
             );
         }).ToList();
 
+        if (includeSummary)
+        {
+            var summary = BuildTuitionSummary(list);
+            return Ok(new TuitionListWithSummaryDto(list, summary));
+        }
+
         return Ok(list);
+    }
+
+    [HttpGet("summary")]
+    public async Task<ActionResult<TuitionSummaryDto>> GetTuitionsSummary(
+        [FromQuery] string? search,
+        [FromQuery] int? studentId,
+        [FromQuery] int? classId,
+        [FromQuery] int? branchId,
+        [FromQuery] string? status,
+        [FromQuery] int? month,
+        [FromQuery] int? year,
+        [FromQuery] string? feeType = null)
+    {
+        if (Role == "Teacher")
+            return Forbid();
+
+        if (month.HasValue && month.Value is < 1 or > 12)
+            return BadRequest(new { message = "Tháng phải nằm trong khoảng từ 1 đến 12." });
+
+        if (year.HasValue && year.Value is < 2000 or > 2100)
+            return BadRequest(new { message = "Năm phải nằm trong khoảng từ 2000 đến 2100." });
+
+        string? normalizedFeeType = null;
+        if (!string.IsNullOrWhiteSpace(feeType))
+        {
+            if (!TuitionFeeTypes.TryNormalize(feeType, out var parsedFeeType))
+                return BadRequest(new { message = "Loại khoản thu không hợp lệ (chỉ nhận Tuition, Material, Uniform, Other)." });
+            normalizedFeeType = parsedFeeType;
+        }
+
+        var today = DateOnly.FromDateTime(DateTime.UtcNow.AddHours(7));
+        var q = BuildFilteredTuitionsQuery(search, studentId, classId, branchId, status, month, year, normalizedFeeType, today);
+        if (q == null)
+            return Forbid();
+
+        var rows = await q
+            .Where(t => !t.IsCancelled)
+            .Select(t => new
+            {
+                t.FeeType,
+                NetAmount = t.Amount - t.Discount,
+                PaidAmount = t.Payments.Where(p => p.Status == "Confirmed").Sum(p => (decimal?)p.Amount) ?? 0m
+            })
+            .ToListAsync();
+
+        var totalsByType = TuitionFeeTypes.All
+            .Select(ft =>
+            {
+                var matched = rows.Where(r => r.FeeType == ft).ToList();
+                var total = matched.Sum(r => r.NetAmount);
+                var paid = matched.Sum(r => r.PaidAmount);
+                var remaining = Math.Max(0m, total - paid);
+                return new TuitionFeeTypeTotalDto(ft, TuitionFeeTypes.GetDisplayName(ft), matched.Count, total, paid, remaining);
+            })
+            .ToList();
+
+        return Ok(new TuitionSummaryDto(
+            totalsByType.First(x => x.FeeType == TuitionFeeTypes.Tuition).TotalAmount,
+            totalsByType.First(x => x.FeeType == TuitionFeeTypes.Material).TotalAmount,
+            totalsByType.First(x => x.FeeType == TuitionFeeTypes.Uniform).TotalAmount,
+            totalsByType.First(x => x.FeeType == TuitionFeeTypes.Other).TotalAmount,
+            totalsByType.Sum(x => x.TotalAmount),
+            totalsByType.Sum(x => x.PaidAmount),
+            totalsByType.Sum(x => x.RemainingAmount),
+            totalsByType
+        ));
+    }
+
+    private IQueryable<Tuition>? BuildFilteredTuitionsQuery(
+        string? search,
+        int? studentId,
+        int? classId,
+        int? branchId,
+        string? status,
+        int? month,
+        int? year,
+        string? normalizedFeeType,
+        DateOnly today)
+    {
+        var q = db.Tuitions
+            .Include(t => t.Student)
+            .Include(t => t.Branch)
+            .Include(t => t.StudentClass)
+                .ThenInclude(sc => sc!.Class)
+            .AsQueryable();
+
+        switch (Role)
+        {
+            case "SuperAdmin":
+                if (branchId.HasValue) q = q.Where(t => t.BranchId == branchId.Value);
+                break;
+            case "BranchManager":
+                var bId = User.GetBranchId() ?? -1;
+                q = q.Where(t => t.BranchId == bId);
+                break;
+            case "Parent":
+                q = q.Where(t => t.Student.ParentId == UserId);
+                if (branchId.HasValue) q = q.Where(t => t.BranchId == branchId.Value);
+                break;
+            case "Student":
+                q = q.Where(t => t.Student.UserId == UserId);
+                if (branchId.HasValue) q = q.Where(t => t.BranchId == branchId.Value);
+                break;
+            default:
+                return null;
+        }
+
+        if (studentId.HasValue) q = q.Where(t => t.StudentId == studentId.Value);
+        if (classId.HasValue) q = q.Where(t => t.ClassId == classId.Value);
+        if (year.HasValue) q = q.Where(t => t.DueDate.Year == year.Value);
+        if (month.HasValue) q = q.Where(t => t.DueDate.Month == month.Value);
+        if (!string.IsNullOrEmpty(normalizedFeeType)) q = q.Where(t => t.FeeType == normalizedFeeType);
+
+        if (!string.IsNullOrWhiteSpace(search))
+        {
+            var term = search.Trim();
+            q = q.Where(t => t.Title.Contains(term)
+                          || t.Student.FullName.Contains(term)
+                          || t.StudentId.ToString().Contains(term)
+                          || (t.StudentClass != null && t.StudentClass.Class.ClassName.Contains(term)));
+        }
+
+        if (!string.IsNullOrWhiteSpace(status))
+        {
+            var s = status.Trim().ToLowerInvariant();
+            switch (s)
+            {
+                case "paid":
+                    q = q.Where(t => !t.IsCancelled &&
+                        t.Payments.Where(p => p.Status == "Confirmed").Sum(p => (decimal?)p.Amount ?? 0m) >= (t.Amount - t.Discount));
+                    break;
+                case "partial":
+                case "partiallypaid":
+                    q = q.Where(t => !t.IsCancelled &&
+                        (t.Payments.Where(p => p.Status == "Confirmed").Sum(p => (decimal?)p.Amount) ?? 0m) > 0m &&
+                        (t.Payments.Where(p => p.Status == "Confirmed").Sum(p => (decimal?)p.Amount) ?? 0m) < (t.Amount - t.Discount));
+                    break;
+                case "unpaid":
+                    q = q.Where(t => !t.IsCancelled &&
+                        t.Payments.Where(p => p.Status == "Confirmed").Sum(p => (decimal?)p.Amount ?? 0m) == 0m);
+                    break;
+                case "overdue":
+                    q = q.Where(t => !t.IsCancelled &&
+                        t.Payments.Where(p => p.Status == "Confirmed").Sum(p => (decimal?)p.Amount ?? 0m) < (t.Amount - t.Discount) &&
+                        t.DueDate < today);
+                    break;
+                case "cancelled":
+                    q = q.Where(t => t.IsCancelled);
+                    break;
+            }
+        }
+
+        return q;
+    }
+
+    private static TuitionSummaryDto BuildTuitionSummary(IReadOnlyList<TuitionDto> items)
+    {
+        var activeItems = items.Where(x => !x.IsCancelled).ToList();
+        var totalsByType = TuitionFeeTypes.All
+            .Select(ft =>
+            {
+                var matched = activeItems.Where(x => x.FeeType == ft).ToList();
+                return new TuitionFeeTypeTotalDto(
+                    ft,
+                    TuitionFeeTypes.GetDisplayName(ft),
+                    matched.Count,
+                    matched.Sum(x => x.FinalAmount),
+                    matched.Sum(x => x.PaidAmount),
+                    matched.Sum(x => x.RemainingAmount));
+            })
+            .ToList();
+
+        return new TuitionSummaryDto(
+            totalsByType.First(x => x.FeeType == TuitionFeeTypes.Tuition).TotalAmount,
+            totalsByType.First(x => x.FeeType == TuitionFeeTypes.Material).TotalAmount,
+            totalsByType.First(x => x.FeeType == TuitionFeeTypes.Uniform).TotalAmount,
+            totalsByType.First(x => x.FeeType == TuitionFeeTypes.Other).TotalAmount,
+            totalsByType.Sum(x => x.TotalAmount),
+            totalsByType.Sum(x => x.PaidAmount),
+            totalsByType.Sum(x => x.RemainingAmount),
+            totalsByType
+        );
     }
 
     [HttpGet("{id}")]
@@ -209,6 +352,12 @@ public class TuitionsController(
                 t.IsCancelled,
                 t.Note,
                 t.CreatedAt,
+                t.FeeType,
+                t.ActualSessions,
+                t.StandardSessions,
+                t.CalculationNote,
+                t.PrepaidGroupId,
+                t.PrepaidMonths,
                 PaidAmount = t.Payments.Where(p => p.Status == "Confirmed").Sum(p => (decimal?)p.Amount) ?? 0m,
                 PendingAmount = t.Payments.Where(p => p.Status == "PendingConfirm").Sum(p => (decimal?)p.Amount) ?? 0m
             })
@@ -259,7 +408,14 @@ public class TuitionsController(
             t.IsCancelled,
             t.Note,
             t.CreatedAt,
-            t.PendingAmount
+            t.PendingAmount,
+            t.FeeType,
+            TuitionFeeTypes.GetDisplayName(t.FeeType),
+            t.ActualSessions,
+            t.StandardSessions,
+            t.CalculationNote,
+            t.PrepaidGroupId,
+            t.PrepaidMonths
         ));
     }
 
@@ -267,6 +423,39 @@ public class TuitionsController(
     [Authorize(Roles = "BranchManager")]
     public async Task<ActionResult> CreateTuition(CreateTuitionRequest req)
     {
+        if (req.PrepaidMonths is > 1)
+        {
+            if (!TuitionFeeTypes.TryNormalize(req.FeeType, out var ft) || ft != TuitionFeeTypes.Tuition)
+                return BadRequest(new { message = "Đóng trước nhiều tháng chỉ áp dụng cho khoản thu loại Học phí (Tuition)." });
+
+            var vnNow = DateTime.UtcNow.AddHours(7);
+            var prepaidReq = new CreatePrepaidTuitionRequest
+            {
+                StudentId = req.StudentId,
+                ClassId = req.ClassId,
+                BranchId = req.BranchId,
+                StartMonth = req.BillingMonth ?? req.DueDate?.Month ?? vnNow.Month,
+                StartYear = req.BillingYear ?? req.DueDate?.Year ?? vnNow.Year,
+                PrepaidMonths = req.PrepaidMonths.Value,
+                MonthlyAmount = req.Amount > 0 ? req.Amount : null,
+                DiscountPerMonth = req.Discount,
+                PaymentMethod = string.IsNullOrWhiteSpace(req.PaymentMethod) ? "Cash" : req.PaymentMethod,
+                TransactionCode = req.TransactionCode,
+                PaidAt = req.PaidAt,
+                Note = req.Note
+            };
+
+            var prepaidResult = await tuitionService.CreatePrepaidTuitionsAsync(prepaidReq, UserId, Role, User.GetBranchId());
+            if (!prepaidResult.Success)
+            {
+                return prepaidResult.StatusCode == StatusCodes.Status403Forbidden
+                    ? StatusCode(StatusCodes.Status403Forbidden, new { message = prepaidResult.ErrorMessage })
+                    : BadRequest(new { message = prepaidResult.ErrorMessage });
+            }
+
+            return StatusCode(StatusCodes.Status201Created, prepaidResult.Result);
+        }
+
         var result = await tuitionService.CreateTuitionAsync(req, Role, User.GetBranchId());
         if (!result.Success)
         {
@@ -275,9 +464,9 @@ public class TuitionsController(
                 : BadRequest(new { message = result.ErrorMessage });
         }
 
+        var tuition = result.Tuition!;
         try
         {
-            var tuition = result.Tuition!;
             var student = await db.Students
                 .AsNoTracking()
                 .Where(s => s.Id == tuition.StudentId)
@@ -305,11 +494,37 @@ public class TuitionsController(
             logger.LogWarning(
                 ex,
                 "Không thể tạo thông báo khoản thu thủ công (TuitionId={TuitionId}, StudentId={StudentId}).",
-                result.Tuition!.Id,
-                result.Tuition.StudentId);
+                tuition.Id,
+                tuition.StudentId);
         }
 
-        return CreatedAtAction(nameof(GetTuition), new { id = result.Tuition!.Id }, new { id = result.Tuition.Id, message = "Tạo khoản thu học phí thành công!" });
+        return CreatedAtAction(nameof(GetTuition), new { id = tuition.Id }, new
+        {
+            id = tuition.Id,
+            amount = tuition.Amount,
+            dueDate = tuition.DueDate,
+            feeType = tuition.FeeType,
+            feeTypeName = TuitionFeeTypes.GetDisplayName(tuition.FeeType),
+            actualSessions = tuition.ActualSessions,
+            standardSessions = tuition.StandardSessions,
+            calculationNote = tuition.CalculationNote,
+            message = "Tạo khoản thu thành công!"
+        });
+    }
+
+    [HttpPost("prepaid")]
+    [Authorize(Roles = "BranchManager")]
+    public async Task<ActionResult<PrepaidTuitionResultDto>> CreatePrepaidTuitions(CreatePrepaidTuitionRequest req)
+    {
+        var result = await tuitionService.CreatePrepaidTuitionsAsync(req, UserId, Role, User.GetBranchId());
+        if (!result.Success)
+        {
+            return result.StatusCode == StatusCodes.Status403Forbidden
+                ? StatusCode(StatusCodes.Status403Forbidden, new { message = result.ErrorMessage })
+                : BadRequest(new { message = result.ErrorMessage });
+        }
+
+        return StatusCode(StatusCodes.Status201Created, result.Result);
     }
 
     [HttpPut("{id}")]
@@ -365,12 +580,22 @@ public class TuitionsController(
 
         var dueDateChanged = req.DueDate != tuition.DueDate;
 
+        if (!string.IsNullOrWhiteSpace(req.FeeType))
+        {
+            if (!TuitionFeeTypes.TryNormalize(req.FeeType, out var normalizedFeeType))
+                return BadRequest(new { message = "Loại khoản thu không hợp lệ (chỉ nhận Tuition, Material, Uniform, Other)." });
+            tuition.FeeType = normalizedFeeType;
+        }
+
         tuition.Title = req.Title.Trim();
         tuition.Amount = req.Amount;
         tuition.Discount = req.Discount;
         tuition.DueDate = req.DueDate;
         tuition.IsCancelled = req.IsCancelled;
         tuition.Note = req.Note?.Trim();
+        if (req.ActualSessions.HasValue) tuition.ActualSessions = req.ActualSessions;
+        if (req.StandardSessions.HasValue) tuition.StandardSessions = req.StandardSessions;
+        if (req.CalculationNote != null) tuition.CalculationNote = string.IsNullOrWhiteSpace(req.CalculationNote) ? null : req.CalculationNote.Trim();
 
         if (dueDateChanged)
         {
@@ -415,13 +640,22 @@ public class TuitionsController(
     public async Task<IActionResult> ExportPdf(
         [FromQuery] int? month = null,
         [FromQuery] int? year = null,
-        [FromQuery] int? branchId = null)
+        [FromQuery] int? branchId = null,
+        [FromQuery] string? feeType = null)
     {
         if (month.HasValue && month.Value is < 1 or > 12)
             return BadRequest(new { message = "Tháng phải nằm trong khoảng từ 1 đến 12." });
 
         if (year.HasValue && year.Value is < 2000 or > 2100)
             return BadRequest(new { message = "Năm phải nằm trong khoảng từ 2000 đến 2100." });
+
+        string? normalizedFeeType = null;
+        if (!string.IsNullOrWhiteSpace(feeType))
+        {
+            if (!TuitionFeeTypes.TryNormalize(feeType, out var parsedFeeType))
+                return BadRequest(new { message = "Loại khoản thu không hợp lệ (chỉ nhận Tuition, Material, Uniform, Other)." });
+            normalizedFeeType = parsedFeeType;
+        }
 
         int? effectiveBranchId = branchId;
         if (Role == "BranchManager")
@@ -453,6 +687,9 @@ public class TuitionsController(
         if (month.HasValue)
             q = q.Where(t => t.DueDate.Month == month.Value);
 
+        if (!string.IsNullOrEmpty(normalizedFeeType))
+            q = q.Where(t => t.FeeType == normalizedFeeType);
+
         var rawItems = await q
             .OrderBy(t => t.Branch.BranchName)
             .ThenBy(t => t.BranchId)
@@ -465,6 +702,7 @@ public class TuitionsController(
                 BranchName = t.Branch.BranchName,
                 StudentName = t.Student.FullName,
                 t.Title,
+                t.FeeType,
                 ClassName = t.StudentClass != null ? t.StudentClass.Class.ClassName : null,
                 t.Amount,
                 t.Discount,
@@ -491,10 +729,16 @@ public class TuitionsController(
                             : isOverdue
                                 ? "Overdue"
                                 : (t.PaidAmount > 0m ? "PartiallyPaid" : "Unpaid");
+                        var feeTypeCode = string.IsNullOrWhiteSpace(t.FeeType)
+                            ? TuitionFeeTypes.Tuition
+                            : t.FeeType;
+                        var feeTypeName = TuitionFeeTypes.GetDisplayName(feeTypeCode);
 
                         return new TuitionPdfItem(
                             t.StudentName,
                             t.Title,
+                            feeTypeCode,
+                            feeTypeName,
                             t.ClassName ?? "Ngoài lớp",
                             netAmount,
                             t.PaidAmount,
@@ -565,13 +809,17 @@ public class TuitionsController(
         }
 
         var (periodLabel, periodSlug) = FormatPeriodLabels(month, year);
+        var feeTypeLabel = !string.IsNullOrEmpty(normalizedFeeType)
+            ? TuitionFeeTypes.GetDisplayName(normalizedFeeType)
+            : null;
 
         var reportModel = new TuitionPdfReportModel(
             periodLabel,
             branchScopeLabel,
             groupByBranch,
             vnNow,
-            branchGroups);
+            branchGroups,
+            feeTypeLabel);
 
         var pdfBytes = tuitionPdfService.GenerateTuitionsPdf(reportModel);
         var fileName = $"KhoanThu-{periodSlug}-{branchSlug}.pdf";

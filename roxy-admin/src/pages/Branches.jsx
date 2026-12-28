@@ -504,6 +504,16 @@ function BranchCard({ branch, onViewDetail, onEdit, onDeactivate, onReactivate }
             <span>📅</span>
             <span>Ngày tạo: {formatDate(branch.createdAt)}</span>
           </p>
+
+          <p className="text-xs text-ink-secondary flex items-center gap-2">
+            <span>💳</span>
+            <span>
+              Hạn đóng học phí:{' '}
+              <strong className="font-semibold text-ink">
+                Ngày {branch.tuitionDueDay ?? 10} hằng tháng
+              </strong>
+            </span>
+          </p>
         </div>
 
         {/* Cụm 3 thẻ chỉ số KPI thời gian thực */}

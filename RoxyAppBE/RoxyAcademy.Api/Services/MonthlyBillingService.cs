@@ -37,16 +37,28 @@ public class MonthlyBillingService(
         if (targetYear is < 2000 or > 2100)
             throw new ArgumentException("Năm tính học phí phải nằm trong khoảng từ 2000 đến 2100.");
 
-        var dueDate = new DateOnly(targetYear, targetMonth, DateTime.DaysInMonth(targetYear, targetMonth));
+        var monthEndDate = new DateOnly(targetYear, targetMonth, DateTime.DaysInMonth(targetYear, targetMonth));
+        var defaultDueDate = TuitionFeeTypes.ComputeDueDate(targetYear, targetMonth, 10);
+        if (actorRole == "BranchManager" && actorBranchId.HasValue)
+        {
+            var managerDueDay = await db.Branches
+                .AsNoTracking()
+                .Where(b => b.Id == actorBranchId.Value)
+                .Select(b => (int?)b.TuitionDueDay)
+                .FirstOrDefaultAsync(cancellationToken) ?? 10;
+            defaultDueDate = TuitionFeeTypes.ComputeDueDate(targetYear, targetMonth, managerDueDay);
+        }
 
         var enrollmentsQuery = db.StudentClasses
             .Include(sc => sc.Student)
             .Include(sc => sc.Class)
                 .ThenInclude(c => c.Course)
+            .Include(sc => sc.Class)
+                .ThenInclude(c => c.Branch)
             .Where(sc => sc.Status == "Active"
                 && sc.Class.Status != "Finished"
                 && sc.Student.Status == "Active"
-                && (sc.Student.OfficialStartDate == null || sc.Student.OfficialStartDate <= dueDate));
+                && (sc.Student.OfficialStartDate == null || sc.Student.OfficialStartDate <= monthEndDate));
 
         if (actorRole == "BranchManager")
         {
@@ -60,9 +72,13 @@ public class MonthlyBillingService(
             .ThenBy(sc => sc.StudentId)
             .ToListAsync(cancellationToken);
 
-        // Chống tạo trùng: bất kỳ khoản thu nào (kể cả IsCancelled == true) có DueDate cùng tháng/năm
+        // Chống tạo trùng: chỉ kiểm tra khoản thu loại Tuition (không tính Material/Uniform/Other)
+        // có DueDate cùng tháng/năm (bao gồm cả khoản đã đóng trước hoặc đã hủy)
         var existingPairs = await db.Tuitions
-            .Where(t => t.ClassId.HasValue && t.DueDate.Year == targetYear && t.DueDate.Month == targetMonth)
+            .Where(t => t.ClassId.HasValue
+                && t.FeeType == TuitionFeeTypes.Tuition
+                && t.DueDate.Year == targetYear
+                && t.DueDate.Month == targetMonth)
             .Select(t => new { t.StudentId, ClassId = t.ClassId!.Value })
             .ToListAsync(cancellationToken);
 
@@ -106,6 +122,7 @@ public class MonthlyBillingService(
 
             var rawTitle = $"Học phí tháng {targetMonth:D2}/{targetYear} – {sc.Class.ClassName}";
             var title = rawTitle.Length > 200 ? rawTitle[..200] : rawTitle;
+            var branchDueDate = TuitionFeeTypes.ComputeDueDate(targetYear, targetMonth, sc.Class.Branch.TuitionDueDay);
 
             var createReq = new CreateTuitionRequest
             {
@@ -115,7 +132,8 @@ public class MonthlyBillingService(
                 Title = title,
                 Amount = fee.Value,
                 Discount = 0m,
-                DueDate = dueDate,
+                DueDate = branchDueDate,
+                FeeType = TuitionFeeTypes.Tuition,
                 Note = note
             };
 
@@ -154,7 +172,7 @@ public class MonthlyBillingService(
                     {
                         UserId = sc.Student.ParentId,
                         Title = $"Học phí tháng {targetMonth:D2}/{targetYear}",
-                        Body = $"Học phí tháng {targetMonth:D2}/{targetYear} lớp {sc.Class.ClassName} của học viên {sc.Student.FullName}: {tuition.Amount:N0} đ, hạn nộp {dueDate:dd/MM/yyyy}.",
+                        Body = $"Học phí tháng {targetMonth:D2}/{targetYear} lớp {sc.Class.ClassName} của học viên {sc.Student.FullName}: {tuition.Amount:N0} đ, hạn nộp {branchDueDate:dd/MM/yyyy}.",
                         Type = "Tuition",
                         RefId = tuition.Id,
                         IsRead = false,
@@ -194,7 +212,7 @@ public class MonthlyBillingService(
         return new MonthlyBillingSummaryDto(
             targetMonth,
             targetYear,
-            dueDate,
+            defaultDueDate,
             executedAtVn,
             createdItems.Count,
             totalCreatedAmount,
