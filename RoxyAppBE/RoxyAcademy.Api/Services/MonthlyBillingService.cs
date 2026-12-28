@@ -43,7 +43,10 @@ public class MonthlyBillingService(
             .Include(sc => sc.Student)
             .Include(sc => sc.Class)
                 .ThenInclude(c => c.Course)
-            .Where(sc => sc.Status == "Active" && sc.Class.Status != "Finished");
+            .Where(sc => sc.Status == "Active"
+                && sc.Class.Status != "Finished"
+                && sc.Student.Status == "Active"
+                && (sc.Student.OfficialStartDate == null || sc.Student.OfficialStartDate <= dueDate));
 
         if (actorRole == "BranchManager")
         {

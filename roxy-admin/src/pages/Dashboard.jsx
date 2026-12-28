@@ -10,6 +10,7 @@ import {
   getBlockBadgeVariant,
   normalizeBlockCode,
 } from '../constants/blocks';
+import { STUDENT_STATUSES } from '../constants/studentStatuses';
 import {
   Badge,
   Card,
@@ -188,6 +189,27 @@ export default function Dashboard() {
 
   const overview = summary.overview || {};
   const blockStats = !isFamily ? summary.blockStats : null;
+  const studentMovements = !isFamily ? summary.studentMovements : null;
+  const statusCounts = studentMovements?.statusCounts || {};
+  const statusCountKeyMap = {
+    Active: 'active',
+    Trial: 'trial',
+    Reserved: 'reserved',
+    Dropped: 'dropped',
+    NotEnrolled: 'notEnrolled',
+  };
+  const totalStudentsByStatus = STUDENT_STATUSES.reduce(
+    (sum, item) => sum + (statusCounts[statusCountKeyMap[item.value]] ?? 0),
+    0
+  );
+  const formatMovementMonth = (monthStr) => {
+    if (!monthStr) return 'tháng hiện tại';
+    const match = String(monthStr).match(/^(\d{4})-(\d{2})$/);
+    return match ? `tháng ${match[2]}/${match[1]}` : `tháng ${monthStr}`;
+  };
+  const conversionRateDisplay = `${Number(
+    studentMovements?.trialConversionRate ?? 0
+  ).toLocaleString('vi-VN', { maximumFractionDigits: 1 })}%`;
   const blockCountMap = new Map(
     (Array.isArray(blockStats?.blocks) ? blockStats.blocks : [])
       .map((item) => [normalizeBlockCode(item?.blockCode), item?.studentCount ?? 0])
@@ -384,6 +406,99 @@ export default function Dashboard() {
             </Link>
           </div>
         </Card>
+      )}
+
+      {/* Thống kê học viên theo trạng thái & Biến động tháng */}
+      {studentMovements && (
+        <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">
+          <Card large className="lg:col-span-6 p-5 md:p-6">
+            <div className="flex flex-wrap items-center justify-between gap-2 mb-4">
+              <div>
+                <h2 className="text-sm md:text-base font-semibold text-ink">
+                  Số học viên theo trạng thái
+                </h2>
+                <p className="text-xs text-ink-secondary mt-0.5">
+                  Bấm vào từng trạng thái để xem danh sách học viên tương ứng
+                </p>
+              </div>
+              <Badge variant="gold" className="tabular-nums">
+                Tổng: {totalStudentsByStatus} hồ sơ
+              </Badge>
+            </div>
+
+            <div className="grid grid-cols-2 sm:grid-cols-3 gap-3">
+              {STUDENT_STATUSES.map((st) => {
+                const count = statusCounts[statusCountKeyMap[st.value]] ?? 0;
+                return (
+                  <Link
+                    key={st.value}
+                    to={`/students?status=${st.value}`}
+                    className="group rounded-xl border border-line/80 bg-surface-subtle/70 p-3 hover:border-line-strong hover:bg-mint-canvas/60 transition-[border-color,background-color] duration-150"
+                  >
+                    <div className="flex items-center justify-between gap-2">
+                      <Badge variant={st.badgeVariant} className="normal-case tracking-normal text-[11px]">
+                        <span className={`h-1.5 w-1.5 rounded-full ${st.dotClass}`} />
+                        {st.label}
+                      </Badge>
+                      <span className="text-lg font-bold text-teal tabular-nums group-hover:text-gold-active transition-colors">
+                        {count}
+                      </span>
+                    </div>
+                  </Link>
+                );
+              })}
+            </div>
+          </Card>
+
+          <Card large className="lg:col-span-6 p-5 md:p-6">
+            <div className="flex flex-wrap items-center justify-between gap-2 mb-4">
+              <div>
+                <h2 className="text-sm md:text-base font-semibold text-ink">
+                  Biến động học viên ({formatMovementMonth(studentMovements.month)})
+                </h2>
+                <p className="text-xs text-ink-secondary mt-0.5">
+                  Theo dõi học thử, chuyển chính thức, bảo lưu và nghỉ học trong tháng
+                </p>
+              </div>
+              <Badge variant="teal" className="tabular-nums">
+                Chuyển đổi: {conversionRateDisplay}
+              </Badge>
+            </div>
+
+            <div className="grid grid-cols-2 sm:grid-cols-3 gap-3">
+              <div className="rounded-xl border border-amber-100 bg-amber-50/70 p-3">
+                <p className="text-[11px] font-medium text-amber-800">Học thử mới</p>
+                <p className="mt-1 text-lg font-bold text-amber-950 tabular-nums">
+                  {studentMovements.newTrialCount ?? 0}
+                </p>
+              </div>
+              <div className="rounded-xl border border-emerald-100 bg-emerald-50/70 p-3">
+                <p className="text-[11px] font-medium text-emerald-700">Chuyển chính thức</p>
+                <p className="mt-1 text-lg font-bold text-emerald-900 tabular-nums">
+                  {studentMovements.convertedToOfficialCount ?? 0}
+                </p>
+              </div>
+              <div className="rounded-xl border border-gold/40 bg-gold-soft/60 p-3">
+                <p className="text-[11px] font-medium text-teal">Tỉ lệ chuyển đổi</p>
+                <p className="mt-1 text-lg font-bold text-teal tabular-nums">
+                  {conversionRateDisplay}
+                </p>
+              </div>
+              <div className="rounded-xl border border-blue-100 bg-blue-50/70 p-3">
+                <p className="text-[11px] font-medium text-blue-700">Bảo lưu trong tháng</p>
+                <p className="mt-1 text-lg font-bold text-blue-900 tabular-nums">
+                  {studentMovements.reservedCount ?? 0}
+                </p>
+              </div>
+              <div className="rounded-xl border border-rose-100 bg-rose-50/70 p-3">
+                <p className="text-[11px] font-medium text-rose-700">Nghỉ học trong tháng</p>
+                <p className="mt-1 text-lg font-bold text-rose-900 tabular-nums">
+                  {studentMovements.droppedCount ?? 0}
+                </p>
+              </div>
+            </div>
+          </Card>
+        </div>
       )}
 
       {/* Khối Chi Tiết: Học phí + Điểm danh + Lịch học hôm nay */}

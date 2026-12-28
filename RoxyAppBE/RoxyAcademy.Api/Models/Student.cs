@@ -29,6 +29,14 @@ public partial class Student
 
     public string Status { get; set; } = null!;
 
+    public DateOnly? TrialStartDate { get; set; }
+
+    public DateOnly? OfficialStartDate { get; set; }
+
+    public DateOnly? ReservedDate { get; set; }
+
+    public DateOnly? DroppedDate { get; set; }
+
     public DateTime CreatedAt { get; set; }
 
     public DateTime? UpdatedAt { get; set; }

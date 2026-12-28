@@ -13,7 +13,7 @@ public sealed record EnrollmentWindow(
     public bool ContainsDate(DateOnly date)
     {
         if (date < StartDate) return false;
-        if (Status == "Active") return true;
+        if (Status == "Active" && !EndDate.HasValue) return true;
         return EndDate.HasValue && date <= EndDate.Value;
     }
 }
@@ -60,10 +60,10 @@ public static class EnrollmentDateHelper
             q = q.Where(sc => sc.ClassId == classId.Value);
 
         var rows = await q
-            .Select(sc => new { sc.StudentId, sc.ClassId, sc.Status, sc.RegisteredAt })
+            .Select(sc => new { sc.StudentId, sc.ClassId, sc.Status, sc.RegisteredAt, StudentStatus = sc.Student.Status, sc.Student.ReservedDate })
             .ToListAsync();
 
-        return await BuildWindowsAsync(db, rows.Select(r => (r.StudentId, r.ClassId, r.Status, r.RegisteredAt)).ToList());
+        return await BuildWindowsAsync(db, rows.Select(r => (r.StudentId, r.ClassId, r.Status, r.RegisteredAt, r.StudentStatus, r.ReservedDate)).ToList());
     }
 
     public static async Task<List<EnrollmentWindow>> GetEnrollmentWindowsForStudentsAsync(
@@ -82,15 +82,15 @@ public static class EnrollmentDateHelper
             q = q.Where(sc => sc.ClassId == classId.Value);
 
         var rows = await q
-            .Select(sc => new { sc.StudentId, sc.ClassId, sc.Status, sc.RegisteredAt })
+            .Select(sc => new { sc.StudentId, sc.ClassId, sc.Status, sc.RegisteredAt, StudentStatus = sc.Student.Status, sc.Student.ReservedDate })
             .ToListAsync();
 
-        return await BuildWindowsAsync(db, rows.Select(r => (r.StudentId, r.ClassId, r.Status, r.RegisteredAt)).ToList());
+        return await BuildWindowsAsync(db, rows.Select(r => (r.StudentId, r.ClassId, r.Status, r.RegisteredAt, r.StudentStatus, r.ReservedDate)).ToList());
     }
 
     private static async Task<List<EnrollmentWindow>> BuildWindowsAsync(
         RoxyDbContext db,
-        List<(int StudentId, int ClassId, string Status, DateTime RegisteredAt)> rows)
+        List<(int StudentId, int ClassId, string Status, DateTime RegisteredAt, string StudentStatus, DateOnly? ReservedDate)> rows)
     {
         if (rows.Count == 0) return [];
 
@@ -152,6 +152,11 @@ public static class EnrollmentDateHelper
                 endDate = maxDateByPair.TryGetValue((r.StudentId, r.ClassId), out var maxDate) && maxDate >= startDate
                     ? maxDate
                     : startDate;
+            }
+            else if (r.StudentStatus == "Reserved")
+            {
+                var pauseDate = r.ReservedDate ?? GetVnDate(DateTime.UtcNow);
+                endDate = pauseDate.AddDays(-1);
             }
             return new EnrollmentWindow(r.StudentId, r.ClassId, r.Status, startDate, endDate);
         }).ToList();

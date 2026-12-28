@@ -28,7 +28,11 @@ public record StudentDto(
     string? Note,
     string? AvatarUrl,
     string Status,
-    DateTime CreatedAt
+    DateTime CreatedAt,
+    DateOnly? TrialStartDate = null,
+    DateOnly? OfficialStartDate = null,
+    DateOnly? ReservedDate = null,
+    DateOnly? DroppedDate = null
 )
 {
     public IReadOnlyList<StudentActiveClassDto> ActiveClasses { get; init; } = [];
@@ -52,6 +56,15 @@ public class CreateStudentRequest
     [StringLength(50)] public string? Grade { get; set; }
     [StringLength(1000)] public string? Note { get; set; }   // Chỉ nhân viên, phụ huynh gửi cũng bị bỏ qua
     [StringLength(500)] public string? AvatarUrl { get; set; }
+
+    // Các trường dưới đây chỉ nhân viên dùng được, phụ huynh gửi cũng bị bỏ qua
+    [RegularExpression("^(Active|Trial|Reserved|Dropped|NotEnrolled)$", ErrorMessage = "Trạng thái không hợp lệ")]
+    public string? Status { get; set; }
+
+    public DateOnly? TrialStartDate { get; set; }
+    public DateOnly? OfficialStartDate { get; set; }
+    public DateOnly? ReservedDate { get; set; }
+    public DateOnly? DroppedDate { get; set; }
 }
 
 public class UpdateStudentRequest
@@ -72,8 +85,13 @@ public class UpdateStudentRequest
     // Các trường dưới đây chỉ nhân viên dùng được, phụ huynh gửi cũng bị bỏ qua
     [StringLength(1000)] public string? Note { get; set; }   // Gửi null = xóa ghi chú
 
-    [RegularExpression("^(Active|Paused|Graduated|Dropped)$", ErrorMessage = "Trạng thái không hợp lệ")]
+    [RegularExpression("^(Active|Trial|Reserved|Dropped|NotEnrolled|Paused|Graduated)$", ErrorMessage = "Trạng thái không hợp lệ")]
     public string? Status { get; set; }                       // null = giữ nguyên
+
+    public DateOnly? TrialStartDate { get; set; }             // null = giữ nguyên
+    public DateOnly? OfficialStartDate { get; set; }          // null = giữ nguyên
+    public DateOnly? ReservedDate { get; set; }               // null = giữ nguyên
+    public DateOnly? DroppedDate { get; set; }                // null = giữ nguyên
 
     public int? BranchId { get; set; }                        // Chỉ SuperAdmin; null = giữ nguyên
 

@@ -70,8 +70,10 @@ public class StudentClassesController(RoxyDbContext db) : ControllerBase
 	public async Task<ActionResult<StudentClassDto>> RegisterClass(CreateStudentClassRequest req)
 	{
 		var student = await db.Students.FindAsync(req.StudentId);
-		if (student == null || student.Status == "Dropped")
-			return BadRequest(new { message = "Học viên không tồn tại hoặc đã ngừng học." });
+		if (student == null || student.Status == "Dropped" || student.Status == "Reserved")
+			return BadRequest(new { message = student?.Status == "Reserved"
+				? "Học viên đang ở trạng thái Bảo lưu (Reserved). Vui lòng chuyển học viên về Đang học trước khi đăng ký lớp mới."
+				: "Học viên không tồn tại hoặc đã ngừng học." });
 
 		var parent = await db.Users.FindAsync(student.ParentId);
 		if (parent == null || !parent.IsActive)
@@ -151,8 +153,10 @@ public class StudentClassesController(RoxyDbContext db) : ControllerBase
 		if (Role == "BranchManager" && sc.Class.BranchId != User.GetBranchId())
 			return StatusCode(StatusCodes.Status403Forbidden, new { message = "Không có quyền thao tác trên lớp của cơ sở khác." });
 
-		if (req.Status == "Active" && sc.Student.Status == "Dropped")
-			return BadRequest(new { message = "Học viên đang ở trạng thái Ngừng học (Dropped). Vui lòng chuyển học viên về Đang học trước khi duyệt ghi danh." });
+		if (req.Status == "Active" && (sc.Student.Status == "Dropped" || sc.Student.Status == "Reserved"))
+			return BadRequest(new { message = sc.Student.Status == "Reserved"
+				? "Học viên đang ở trạng thái Bảo lưu (Reserved). Vui lòng chuyển học viên về Đang học trước khi duyệt ghi danh."
+				: "Học viên đang ở trạng thái Ngừng học (Dropped). Vui lòng chuyển học viên về Đang học trước khi duyệt ghi danh." });
 
 		if (req.RegisteredAt.HasValue)
 		{

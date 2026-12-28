@@ -1,6 +1,7 @@
 import { useState, useEffect, useRef, useMemo } from 'react';
 import { useLocation, useNavigate, useSearchParams } from 'react-router-dom';
 import axiosClient from '../api/axiosClient';
+import ConfirmModal from '../components/ConfirmModal';
 import ImageUpload from '../components/ImageUpload';
 import { getStoredUser } from '../utils/authStorage';
 import {
@@ -11,6 +12,14 @@ import {
   getStudentBlockCodes,
   normalizeBlockCode,
 } from '../constants/blocks';
+import {
+  LEGACY_STUDENT_STATUS_META,
+  STUDENT_STATUS_FILTER_OPTIONS,
+  STUDENT_STATUS_FORM_OPTIONS,
+  VALID_STUDENT_STATUS_FILTER_VALUES,
+  getStatusChangeImpactMessage,
+  getStudentStatusMeta,
+} from '../constants/studentStatuses';
 import { formatDate, getLocalTodayISO, toVnDateInput } from '../utils/formatters';
 import {
   PrimaryButton,
@@ -77,7 +86,6 @@ export default function Students() {
   const initialBranchId = searchParams.get('branchId');
   const initialStatus = searchParams.get('status');
   const initialBlockCode = searchParams.get('blockCode');
-  const validStatuses = ['Active', 'Paused', 'Graduated', 'Dropped'];
   const normalizedInitialBlock =
     initialBlockCode === UNASSIGNED_BLOCK_CODE
       ? UNASSIGNED_BLOCK_CODE
@@ -95,7 +103,7 @@ export default function Students() {
   const [classFilter, setClassFilter] = useState('');
   const [blockFilter, setBlockFilter] = useState(normalizedInitialBlock);
   const [statusFilter, setStatusFilter] = useState(
-    initialStatus && validStatuses.includes(initialStatus) ? initialStatus : ''
+    initialStatus && VALID_STUDENT_STATUS_FILTER_VALUES.has(initialStatus) ? initialStatus : ''
   );
 
   // Danh mục phục vụ lọc và form
@@ -120,6 +128,7 @@ export default function Students() {
   const [editingStudent, setEditingStudent] = useState(null); // null = Thêm mới, object = Sửa
   const [formSubmitting, setFormSubmitting] = useState(false);
   const [formError, setFormError] = useState('');
+  const [statusConfirmOpen, setStatusConfirmOpen] = useState(false);
   const [formData, setFormData] = useState({
     fullName: '',
     dob: '',
@@ -132,6 +141,10 @@ export default function Students() {
     grade: '',
     note: '',
     status: 'Active',
+    trialStartDate: '',
+    officialStartDate: '',
+    reservedDate: '',
+    droppedDate: '',
   });
 
   // Tìm kiếm phụ huynh có sẵn trong form Thêm học viên mới
@@ -497,6 +510,7 @@ export default function Students() {
   const handleOpenCreateModal = () => {
     setEditingStudent(null);
     setFormError('');
+    setStatusConfirmOpen(false);
     setShowInlineParentForm(false);
     setInlineParentData({ fullName: '', phoneNumber: '' });
     setInlineParentError('');
@@ -518,6 +532,10 @@ export default function Students() {
       grade: '',
       note: '',
       status: 'Active',
+      trialStartDate: '',
+      officialStartDate: '',
+      reservedDate: '',
+      droppedDate: '',
     });
     setFormModalOpen(true);
   };
@@ -552,6 +570,7 @@ export default function Students() {
   const handleOpenEditModal = (stu) => {
     setEditingStudent(stu);
     setFormError('');
+    setStatusConfirmOpen(false);
     setShowInlineParentForm(false);
     setInlineParentData({ fullName: '', phoneNumber: '' });
     setInlineParentError('');
@@ -573,8 +592,24 @@ export default function Students() {
       grade: stu.grade || '',
       note: stu.note || '',
       status: stu.status || 'Active',
+      trialStartDate: toVnDateInput(stu.trialStartDate),
+      officialStartDate: toVnDateInput(stu.officialStartDate),
+      reservedDate: toVnDateInput(stu.reservedDate),
+      droppedDate: toVnDateInput(stu.droppedDate),
     });
     setFormModalOpen(true);
+  };
+
+  const handleFormStatusChange = (nextStatus) => {
+    const meta = getStudentStatusMeta(nextStatus);
+    const todayIso = getLocalTodayISO();
+    setFormData((prev) => {
+      const next = { ...prev, status: nextStatus };
+      if (meta.dateField && !prev[meta.dateField]) {
+        next[meta.dateField] = todayIso;
+      }
+      return next;
+    });
   };
 
   // Tạo nhanh tài khoản Phụ huynh ngay trong form Học viên
@@ -892,6 +927,115 @@ export default function Students() {
   };
 
   // Gửi form Thêm / Sửa
+  const executeSaveStudent = async () => {
+    if (formSubmitting) return;
+    const branchIdVal = isBranchManager ? currentUser.branchId : Number(formData.branchId);
+    setFormSubmitting(true);
+    setFormError('');
+
+    try {
+      if (editingStudent) {
+        // Cập nhật học viên (PUT /api/Students/{id})
+        const resolvedParentFullName =
+          formData.parentFullName.trim() || `PH em ${formData.fullName.trim()}`;
+        const payload = {
+          fullName: formData.fullName.trim(),
+          dob: formData.dob || null,
+          gender: formData.gender,
+          school: formData.school.trim() || null,
+          grade: formData.grade.trim() || null,
+          note: formData.note.trim() || null,
+          status: formData.status,
+          trialStartDate: formData.trialStartDate || null,
+          officialStartDate: formData.officialStartDate || null,
+          reservedDate: formData.reservedDate || null,
+          droppedDate: formData.droppedDate || null,
+          parentFullName: resolvedParentFullName,
+          parentPhone: formData.parentPhone.trim(),
+          ...(isSuperAdmin && { branchId: branchIdVal }),
+        };
+
+        await axiosClient.put(`/Students/${editingStudent.id}`, payload);
+
+        // Cập nhật lại danh sách phụ huynh & hồ sơ chi tiết đang mở (nếu có)
+        setParents((prev) =>
+          prev.map((p) =>
+            p.id === editingStudent.parentId
+              ? {
+                  ...p,
+                  fullName: payload.parentFullName,
+                  phoneNumber: payload.parentPhone,
+                }
+              : p
+          )
+        );
+        if (selectedStudent?.id === editingStudent.id) {
+          try {
+            const refreshed = await axiosClient.get(`/Students/${editingStudent.id}`);
+            setSelectedStudent(refreshed.data);
+          } catch {
+            setSelectedStudent((prev) =>
+              prev && prev.id === editingStudent.id
+                ? {
+                    ...prev,
+                    fullName: payload.fullName,
+                    dob: payload.dob,
+                    gender: payload.gender,
+                    school: payload.school,
+                    grade: payload.grade,
+                    note: payload.note,
+                    status: payload.status,
+                    trialStartDate: payload.trialStartDate,
+                    officialStartDate: payload.officialStartDate,
+                    reservedDate: payload.reservedDate,
+                    droppedDate: payload.droppedDate,
+                    parentName: payload.parentFullName,
+                    parentPhone: payload.parentPhone,
+                  }
+                : prev
+            );
+          }
+        }
+      } else {
+        // Tạo mới học viên (POST /api/Students)
+        const payload = {
+          fullName: formData.fullName.trim(),
+          dob: formData.dob || null,
+          gender: formData.gender,
+          parentId: Number(formData.parentId),
+          branchId: branchIdVal,
+          school: formData.school.trim() || null,
+          grade: formData.grade.trim() || null,
+          note: formData.note.trim() || null,
+          status: formData.status || 'Active',
+          trialStartDate: formData.trialStartDate || null,
+          officialStartDate: formData.officialStartDate || null,
+          reservedDate: formData.reservedDate || null,
+          droppedDate: formData.droppedDate || null,
+        };
+
+        await axiosClient.post('/Students', payload);
+      }
+
+      setStatusConfirmOpen(false);
+      setFormModalOpen(false);
+      setReloadKey((k) => k + 1);
+    } catch (err) {
+      const data = err.response?.data;
+      const detail =
+        data?.message ||
+        (data?.errors ? Object.values(data.errors).flat().join(' ') : '') ||
+        (err.response?.status === 409
+          ? 'Số điện thoại phụ huynh đã được sử dụng bởi tài khoản khác.'
+          : 'Có lỗi xảy ra khi lưu hồ sơ học viên.');
+      setFormError(detail);
+      setStatusConfirmOpen(false);
+      console.error(err);
+    } finally {
+      setFormSubmitting(false);
+    }
+  };
+
   const handleFormSubmit = async (e) => {
     e.preventDefault();
     setFormError('');
@@ -929,94 +1073,13 @@ export default function Students() {
       }
     }
 
-    setFormSubmitting(true);
-
-    try {
-      if (editingStudent) {
-        // Cập nhật học viên (PUT /api/Students/{id})
-        const resolvedParentFullName =
-          formData.parentFullName.trim() || `PH em ${formData.fullName.trim()}`;
-        const payload = {
-          fullName: formData.fullName.trim(),
-          dob: formData.dob || null,
-          gender: formData.gender,
-          school: formData.school.trim() || null,
-          grade: formData.grade.trim() || null,
-          note: formData.note.trim() || null,
-          status: formData.status,
-          parentFullName: resolvedParentFullName,
-          parentPhone: formData.parentPhone.trim(),
-          ...(isSuperAdmin && { branchId: branchIdVal }),
-        };
-
-        await axiosClient.put(`/Students/${editingStudent.id}`, payload);
-
-        // Cập nhật lại danh sách phụ huynh & hồ sơ chi tiết đang mở (nếu có)
-        setParents((prev) =>
-          prev.map((p) =>
-            p.id === editingStudent.parentId
-              ? {
-                  ...p,
-                  fullName: payload.parentFullName,
-                  phoneNumber: payload.parentPhone,
-                }
-              : p
-          )
-        );
-        if (selectedStudent?.id === editingStudent.id) {
-          try {
-            const refreshed = await axiosClient.get(`/Students/${editingStudent.id}`);
-            setSelectedStudent(refreshed.data);
-          } catch {
-            setSelectedStudent((prev) =>
-              prev && prev.id === editingStudent.id
-                ? {
-                    ...prev,
-                    fullName: payload.fullName,
-                    dob: payload.dob,
-                    gender: payload.gender,
-                    school: payload.school,
-                    grade: payload.grade,
-                    note: payload.note,
-                    status: payload.status,
-                    parentName: payload.parentFullName,
-                    parentPhone: payload.parentPhone,
-                  }
-                : prev
-            );
-          }
-        }
-      } else {
-        // Tạo mới học viên (POST /api/Students)
-        const payload = {
-          fullName: formData.fullName.trim(),
-          dob: formData.dob || null,
-          gender: formData.gender,
-          parentId: Number(formData.parentId),
-          branchId: branchIdVal,
-          school: formData.school.trim() || null,
-          grade: formData.grade.trim() || null,
-          note: formData.note.trim() || null,
-        };
-
-        await axiosClient.post('/Students', payload);
-      }
-
-      setFormModalOpen(false);
-      setReloadKey((k) => k + 1);
-    } catch (err) {
-      const data = err.response?.data;
-      const detail =
-        data?.message ||
-        (data?.errors ? Object.values(data.errors).flat().join(' ') : '') ||
-        (err.response?.status === 409
-          ? 'Số điện thoại phụ huynh đã được sử dụng bởi tài khoản khác.'
-          : 'Có lỗi xảy ra khi lưu hồ sơ học viên.');
-      setFormError(detail);
-      console.error(err);
-    } finally {
-      setFormSubmitting(false);
+    const initialStatus = editingStudent?.status || 'Active';
+    if (editingStudent && formData.status !== initialStatus) {
+      setStatusConfirmOpen(true);
+      return;
     }
+
+    await executeSaveStudent();
   };
 
   // Helper tính tuổi (trả về số nguyên >= 0 hoặc null nếu chưa có / không hợp lệ)
@@ -1081,45 +1144,16 @@ export default function Students() {
 
   // Helper hiển thị badge trạng thái
   const renderStatusBadge = (status) => {
-    switch (status) {
-      case 'Active':
-        return (
-          <Badge variant="emerald" className="normal-case tracking-normal text-xs">
-            <span className="h-1.5 w-1.5 rounded-full bg-emerald-500" />
-            Đang học
-          </Badge>
-        );
-      case 'Paused':
-        return (
-          <Badge variant="amber" className="normal-case tracking-normal text-xs">
-            <span className="h-1.5 w-1.5 rounded-full bg-amber-500" />
-            Tạm dừng
-          </Badge>
-        );
-      case 'Graduated':
-        return (
-          <Badge
-            variant="neutral"
-            className="normal-case tracking-normal text-xs border-purple-200 bg-purple-50 text-purple-800"
-          >
-            <span className="h-1.5 w-1.5 rounded-full bg-purple-500" />
-            Tốt nghiệp
-          </Badge>
-        );
-      case 'Dropped':
-        return (
-          <Badge variant="neutral" className="normal-case tracking-normal text-xs">
-            <span className="h-1.5 w-1.5 rounded-full bg-ink-muted" />
-            Thôi học
-          </Badge>
-        );
-      default:
-        return (
-          <Badge variant="neutral" className="normal-case tracking-normal text-xs">
-            {status}
-          </Badge>
-        );
-    }
+    const meta = getStudentStatusMeta(status);
+    return (
+      <Badge
+        variant={meta.badgeVariant}
+        className={`normal-case tracking-normal text-xs ${meta.extraClass || ''}`}
+      >
+        <span className={`h-1.5 w-1.5 rounded-full ${meta.dotClass}`} />
+        {meta.label}
+      </Badge>
+    );
   };
 
   // Danh sách con đủ điều kiện đăng ký lớp (loại trừ Dropped)
@@ -1388,13 +1422,7 @@ export default function Students() {
             }}
             wrapperClassName="w-full sm:w-auto sm:min-w-[175px]"
             aria-label="Lọc theo trạng thái"
-            options={[
-              { value: '', label: 'Tất cả trạng thái' },
-              { value: 'Active', label: 'Đang học' },
-              { value: 'Paused', label: 'Tạm dừng' },
-              { value: 'Graduated', label: 'Tốt nghiệp' },
-              { value: 'Dropped', label: 'Thôi học' },
-            ]}
+            options={STUDENT_STATUS_FILTER_OPTIONS}
           />
 
           <SecondaryButton
@@ -1891,6 +1919,40 @@ export default function Students() {
                   {selectedStudent.grade ? `— Khối ${selectedStudent.grade}` : ''}
                 </span>
               </div>
+              {(selectedStudent.trialStartDate ||
+                selectedStudent.officialStartDate ||
+                selectedStudent.reservedDate ||
+                selectedStudent.droppedDate) && (
+                <div className="col-span-2 rounded-2xl bg-surface-subtle border border-line/60 p-3">
+                  <span className="text-ink-muted block mb-1.5">Các mốc ngày trạng thái</span>
+                  <div className="grid grid-cols-2 gap-2">
+                    {selectedStudent.trialStartDate && (
+                      <div>
+                        <span className="text-[11px] text-ink-muted block">Bắt đầu học thử</span>
+                        <span className="font-semibold text-ink">{formatDate(selectedStudent.trialStartDate)}</span>
+                      </div>
+                    )}
+                    {selectedStudent.officialStartDate && (
+                      <div>
+                        <span className="text-[11px] text-ink-muted block">Chuyển chính thức</span>
+                        <span className="font-semibold text-ink">{formatDate(selectedStudent.officialStartDate)}</span>
+                      </div>
+                    )}
+                    {selectedStudent.reservedDate && (
+                      <div>
+                        <span className="text-[11px] text-ink-muted block">Ngày bảo lưu</span>
+                        <span className="font-semibold text-ink">{formatDate(selectedStudent.reservedDate)}</span>
+                      </div>
+                    )}
+                    {selectedStudent.droppedDate && (
+                      <div>
+                        <span className="text-[11px] text-ink-muted block">Ngày nghỉ học</span>
+                        <span className="font-semibold text-ink">{formatDate(selectedStudent.droppedDate)}</span>
+                      </div>
+                    )}
+                  </div>
+                </div>
+              )}
             </div>
 
             {/* Lớp đang học (chỉ đọc) */}
@@ -2388,24 +2450,84 @@ export default function Students() {
                   />
                 </div>
 
-                {/* Trạng thái (Chỉ hiện khi Sửa) */}
-                {editingStudent && (
-                  <div className="md:col-span-2">
-                    <label className="block text-xs font-semibold text-ink-secondary mb-1">
-                      Trạng thái hồ sơ
-                    </label>
-                    <CustomSelect
-                      value={formData.status}
-                      onChange={(v) => setFormData({ ...formData, status: v })}
-                      options={[
-                        { value: 'Active', label: 'Đang học (Active)' },
-                        { value: 'Paused', label: 'Tạm dừng (Paused)' },
-                        { value: 'Graduated', label: 'Tốt nghiệp (Graduated)' },
-                        { value: 'Dropped', label: 'Thôi học (Dropped)' },
-                      ]}
-                    />
+                {/* Trạng thái & các mốc ngày */}
+                <div className="md:col-span-2">
+                  <label className="block text-xs font-semibold text-ink-secondary mb-1">
+                    Trạng thái hồ sơ
+                  </label>
+                  <CustomSelect
+                    value={formData.status}
+                    onChange={handleFormStatusChange}
+                    options={
+                      LEGACY_STUDENT_STATUS_META[formData.status]
+                        ? [
+                            ...STUDENT_STATUS_FORM_OPTIONS,
+                            {
+                              value: formData.status,
+                              label: `${LEGACY_STUDENT_STATUS_META[formData.status].label} (${formData.status})`,
+                            },
+                          ]
+                        : STUDENT_STATUS_FORM_OPTIONS
+                    }
+                  />
+                </div>
+
+                <div className="md:col-span-2 rounded-2xl border border-line/80 bg-surface-subtle/60 p-3.5">
+                  <div className="flex flex-wrap items-center justify-between gap-1 mb-2.5">
+                    <span className="text-xs font-semibold text-ink-secondary">
+                      Các mốc ngày trạng thái
+                    </span>
+                    <span className="text-[11px] text-ink-muted">
+                      Có thể để trống để hệ thống tự ghi ngày hôm nay khi đổi trạng thái
+                    </span>
                   </div>
-                )}
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                    <div>
+                      <label className="block text-[11px] font-medium text-ink-secondary mb-1">
+                        Ngày bắt đầu học thử
+                      </label>
+                      <input
+                        type="date"
+                        value={formData.trialStartDate}
+                        onChange={(e) => setFormData({ ...formData, trialStartDate: e.target.value })}
+                        className="w-full rounded-full border border-line bg-surface px-3.5 py-2 text-xs text-ink focus:border-gold focus:ring-2 focus:ring-gold/25 focus:outline-none"
+                      />
+                    </div>
+                    <div>
+                      <label className="block text-[11px] font-medium text-ink-secondary mb-1">
+                        Ngày chuyển chính thức
+                      </label>
+                      <input
+                        type="date"
+                        value={formData.officialStartDate}
+                        onChange={(e) => setFormData({ ...formData, officialStartDate: e.target.value })}
+                        className="w-full rounded-full border border-line bg-surface px-3.5 py-2 text-xs text-ink focus:border-gold focus:ring-2 focus:ring-gold/25 focus:outline-none"
+                      />
+                    </div>
+                    <div>
+                      <label className="block text-[11px] font-medium text-ink-secondary mb-1">
+                        Ngày bảo lưu
+                      </label>
+                      <input
+                        type="date"
+                        value={formData.reservedDate}
+                        onChange={(e) => setFormData({ ...formData, reservedDate: e.target.value })}
+                        className="w-full rounded-full border border-line bg-surface px-3.5 py-2 text-xs text-ink focus:border-gold focus:ring-2 focus:ring-gold/25 focus:outline-none"
+                      />
+                    </div>
+                    <div>
+                      <label className="block text-[11px] font-medium text-ink-secondary mb-1">
+                        Ngày nghỉ học
+                      </label>
+                      <input
+                        type="date"
+                        value={formData.droppedDate}
+                        onChange={(e) => setFormData({ ...formData, droppedDate: e.target.value })}
+                        className="w-full rounded-full border border-line bg-surface px-3.5 py-2 text-xs text-ink focus:border-gold focus:ring-2 focus:ring-gold/25 focus:outline-none"
+                      />
+                    </div>
+                  </div>
+                </div>
 
                 {/* Ghi chú nội bộ (Note) */}
                 <div className="md:col-span-2">
@@ -2880,6 +3002,22 @@ export default function Students() {
           </div>
         </div>
       )}
+      <ConfirmModal
+        open={statusConfirmOpen && Boolean(editingStudent)}
+        title="Xác nhận thay đổi trạng thái học viên"
+        message={
+          editingStudent
+            ? getStatusChangeImpactMessage(editingStudent.status || 'Active', formData.status)
+            : ''
+        }
+        confirmText={formSubmitting ? 'Đang lưu...' : 'Xác nhận lưu thay đổi'}
+        cancelText="Quay lại"
+        tone={formData.status === 'Dropped' ? 'danger' : 'primary'}
+        onConfirm={executeSaveStudent}
+        onCancel={() => {
+          if (!formSubmitting) setStatusConfirmOpen(false);
+        }}
+      />
     </div>
   );
 }

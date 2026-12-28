@@ -64,6 +64,7 @@ public class AttendancesController(RoxyDbContext db) : ControllerBase
             .Include(sc => sc.Student)
             .Where(sc => sc.ClassId == schedule.ClassId
                 && sc.Status == "Active"
+                && (sc.Student.Status == "Active" || sc.Student.Status == "Trial")
                 && sc.RegisteredAt < enrollmentCutoffUtc);
 
         if (Role == "Parent")
@@ -187,6 +188,7 @@ public class AttendancesController(RoxyDbContext db) : ControllerBase
         var enrolledStudentIds = await db.StudentClasses
             .Where(sc => sc.ClassId == schedule.ClassId
                 && sc.Status == "Active"
+                && (sc.Student.Status == "Active" || sc.Student.Status == "Trial")
                 && sc.RegisteredAt < enrollmentCutoffUtc)
             .Select(sc => sc.StudentId)
             .ToListAsync();

@@ -143,6 +143,7 @@ public class DashboardController(RoxyDbContext db) : ControllerBase
             var enrollmentsQ = db.StudentClasses
                 .Where(sc => todayClassIds.Contains(sc.ClassId)
                     && sc.Status == "Active"
+                    && (sc.Student.Status == "Active" || sc.Student.Status == "Trial")
                     && sc.RegisteredAt < todayCutoffUtc);
 
             if (Role == "Parent")
@@ -186,13 +187,15 @@ public class DashboardController(RoxyDbContext db) : ControllerBase
         );
 
         var blockStats = await ComputeBlockStatsAsync();
+        var studentMovements = await ComputeStudentMovementsAsync(new DateOnly(year, month, 1));
 
         return Ok(new DashboardSummaryDto(
             overview,
             tuition,
             todayAttendance,
             todaySchedules,
-            blockStats
+            blockStats,
+            studentMovements
         ));
     }
 
@@ -204,6 +207,98 @@ public class DashboardController(RoxyDbContext db) : ControllerBase
 
         var stats = await ComputeBlockStatsAsync(branchId);
         return Ok(stats);
+    }
+
+    [HttpGet("student-movements")]
+    public async Task<ActionResult<DashboardStudentMovementsDto>> GetStudentMovements(
+        [FromQuery] string? month = null,
+        [FromQuery] int? branchId = null)
+    {
+        if (Role is not ("SuperAdmin" or "BranchManager" or "Teacher" or "Parent" or "Student"))
+            return Forbid();
+
+        DateOnly targetMonthStart;
+        if (string.IsNullOrWhiteSpace(month))
+        {
+            var vnNow = DateTime.UtcNow.AddHours(7);
+            targetMonthStart = new DateOnly(vnNow.Year, vnNow.Month, 1);
+        }
+        else
+        {
+            if (!DateOnly.TryParseExact(
+                    month.Trim() + "-01",
+                    "yyyy-MM-dd",
+                    System.Globalization.CultureInfo.InvariantCulture,
+                    System.Globalization.DateTimeStyles.None,
+                    out targetMonthStart))
+            {
+                return BadRequest(new { message = "Tham số month phải có định dạng YYYY-MM (VD: 2026-12)." });
+            }
+        }
+
+        var movements = await ComputeStudentMovementsAsync(targetMonthStart, branchId);
+        return Ok(movements);
+    }
+
+    private async Task<DashboardStudentMovementsDto> ComputeStudentMovementsAsync(
+        DateOnly monthStart,
+        int? branchId = null)
+    {
+        var monthEnd = monthStart.AddMonths(1).AddDays(-1);
+        var studentsQ = VisibleStudentsQuery();
+
+        if (Role == "SuperAdmin" && branchId.HasValue)
+        {
+            studentsQ = studentsQ.Where(s => s.BranchId == branchId.Value);
+        }
+
+        var statusRows = await studentsQ
+            .GroupBy(s => s.Status)
+            .Select(g => new { Status = g.Key, Count = g.Count() })
+            .ToDictionaryAsync(x => x.Status, x => x.Count);
+
+        var statusCounts = new DashboardStudentStatusCountsDto(
+            Active: statusRows.GetValueOrDefault("Active", 0),
+            Trial: statusRows.GetValueOrDefault("Trial", 0),
+            Reserved: statusRows.GetValueOrDefault("Reserved", 0),
+            Dropped: statusRows.GetValueOrDefault("Dropped", 0),
+            NotEnrolled: statusRows.GetValueOrDefault("NotEnrolled", 0)
+        );
+
+        var newTrialCount = await studentsQ.CountAsync(s =>
+            s.TrialStartDate != null &&
+            s.TrialStartDate >= monthStart &&
+            s.TrialStartDate <= monthEnd);
+
+        var convertedToOfficialCount = await studentsQ.CountAsync(s =>
+            s.TrialStartDate != null &&
+            s.OfficialStartDate != null &&
+            s.OfficialStartDate >= monthStart &&
+            s.OfficialStartDate <= monthEnd);
+
+        var trialConversionRate = newTrialCount > 0
+            ? Math.Round((decimal)convertedToOfficialCount * 100m / newTrialCount, 1)
+            : 0m;
+
+        var reservedCount = await studentsQ.CountAsync(s =>
+            s.ReservedDate != null &&
+            s.ReservedDate >= monthStart &&
+            s.ReservedDate <= monthEnd);
+
+        var droppedCount = await studentsQ.CountAsync(s =>
+            s.DroppedDate != null &&
+            s.DroppedDate >= monthStart &&
+            s.DroppedDate <= monthEnd);
+
+        return new DashboardStudentMovementsDto(
+            Month: monthStart.ToString("yyyy-MM"),
+            StatusCounts: statusCounts,
+            NewTrialCount: newTrialCount,
+            ConvertedToOfficialCount: convertedToOfficialCount,
+            TrialConversionRate: trialConversionRate,
+            ReservedCount: reservedCount,
+            DroppedCount: droppedCount
+        );
     }
 
     private async Task<DashboardBlockStatsResponseDto> ComputeBlockStatsAsync(int? branchId = null)

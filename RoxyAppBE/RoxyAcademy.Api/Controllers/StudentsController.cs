@@ -79,7 +79,8 @@ public class StudentsController(RoxyDbContext db, IPasswordHasher<AppUser> hashe
             s.UserId,
             s.BranchId,
             db.Branches.Where(b => b.Id == s.BranchId).Select(b => b.BranchName).FirstOrDefault(),
-            s.School, s.Grade, s.Note, s.AvatarUrl, s.Status, s.CreatedAt));
+            s.School, s.Grade, s.Note, s.AvatarUrl, s.Status, s.CreatedAt,
+            s.TrialStartDate, s.OfficialStartDate, s.ReservedDate, s.DroppedDate));
 
     private StudentDto Mask(StudentDto d) => CanSeeNote ? d : d with { Note = null };
 
@@ -112,13 +113,44 @@ public class StudentsController(RoxyDbContext db, IPasswordHasher<AppUser> hashe
         return (branchId, null);
     }
 
-    private async Task ApplyStatusAsync(AppStudent student, string newStatus)
+    private async Task ApplyStatusAsync(
+        AppStudent student,
+        string newStatus,
+        DateOnly? trialStartDate = null,
+        DateOnly? officialStartDate = null,
+        DateOnly? reservedDate = null,
+        DateOnly? droppedDate = null)
     {
+        var todayVn = DateOnly.FromDateTime(DateTime.UtcNow.AddHours(7));
+        var previousStatus = student.Status;
+
         if (newStatus == "Dropped")
         {
             await db.StudentClasses
                 .Where(sc => sc.StudentId == student.Id && (sc.Status == "Active" || sc.Status == "Pending"))
                 .ExecuteUpdateAsync(set => set.SetProperty(sc => sc.Status, "Dropped"));
+
+            student.DroppedDate = droppedDate ?? todayVn;
+        }
+        else if (newStatus == "Reserved")
+        {
+            // Bảo lưu: giữ nguyên bản ghi lớp StudentClasses, chỉ ghi mốc ngày bảo lưu
+            student.ReservedDate = reservedDate ?? todayVn;
+        }
+        else if (newStatus == "Trial")
+        {
+            student.TrialStartDate = trialStartDate ?? student.TrialStartDate ?? todayVn;
+        }
+        else if (newStatus == "Active")
+        {
+            if (officialStartDate.HasValue)
+            {
+                student.OfficialStartDate = officialStartDate.Value;
+            }
+            else if (previousStatus == "Trial" || !student.OfficialStartDate.HasValue)
+            {
+                student.OfficialStartDate = todayVn;
+            }
         }
 
         if (student.UserId != null)
@@ -145,7 +177,11 @@ public class StudentsController(RoxyDbContext db, IPasswordHasher<AppUser> hashe
 
         if (query.BranchId.HasValue && Role != "Teacher" && Role != "BranchManager") q = q.Where(s => s.BranchId == query.BranchId);
         if (query.ParentId.HasValue) q = q.Where(s => s.ParentId == query.ParentId);
-        if (!string.IsNullOrWhiteSpace(query.Status)) q = q.Where(s => s.Status == query.Status);
+        if (!string.IsNullOrWhiteSpace(query.Status))
+        {
+            var statusFilter = query.Status.Trim();
+            q = q.Where(s => s.Status == statusFilter);
+        }
         if (query.ClassId.HasValue)
             q = q.Where(s => db.StudentClasses.Any(sc =>
                 sc.StudentId == s.Id && sc.ClassId == query.ClassId && sc.Status == "Active"));
@@ -312,6 +348,9 @@ public class StudentsController(RoxyDbContext db, IPasswordHasher<AppUser> hashe
                 s.ParentId == parentId && s.FullName == name && s.Dob == req.DOB && s.Status != "Dropped")) // Đã sửa s.Dob
             return Conflict(new { message = "Phụ huynh này đã có hồ sơ học viên trùng tên và ngày sinh." });
 
+        var todayVn = DateOnly.FromDateTime(DateTime.UtcNow.AddHours(7));
+        var initialStatus = IsStaff && !string.IsNullOrWhiteSpace(req.Status) ? req.Status.Trim() : "Active";
+
         var student = new AppStudent
         {
             FullName = name,
@@ -323,7 +362,11 @@ public class StudentsController(RoxyDbContext db, IPasswordHasher<AppUser> hashe
             Grade = Clean(req.Grade),
             Note = IsStaff ? Clean(req.Note) : null,
             AvatarUrl = Clean(req.AvatarUrl),
-            Status = "Active",
+            Status = initialStatus,
+            TrialStartDate = IsStaff ? (req.TrialStartDate ?? (initialStatus == "Trial" ? todayVn : null)) : null,
+            OfficialStartDate = IsStaff ? (req.OfficialStartDate ?? (initialStatus == "Active" ? todayVn : null)) : null,
+            ReservedDate = IsStaff ? (req.ReservedDate ?? (initialStatus == "Reserved" ? todayVn : null)) : null,
+            DroppedDate = IsStaff ? (req.DroppedDate ?? (initialStatus == "Dropped" ? todayVn : null)) : null,
             CreatedAt = DateTime.UtcNow
         };
 
@@ -445,8 +488,19 @@ public class StudentsController(RoxyDbContext db, IPasswordHasher<AppUser> hashe
                 }
             }
 
+            if (req.TrialStartDate.HasValue) student.TrialStartDate = req.TrialStartDate.Value;
+            if (req.OfficialStartDate.HasValue) student.OfficialStartDate = req.OfficialStartDate.Value;
+            if (req.ReservedDate.HasValue) student.ReservedDate = req.ReservedDate.Value;
+            if (req.DroppedDate.HasValue) student.DroppedDate = req.DroppedDate.Value;
+
             if (req.Status != null && req.Status != student.Status)
-                await ApplyStatusAsync(student, req.Status);
+                await ApplyStatusAsync(
+                    student,
+                    req.Status,
+                    req.TrialStartDate,
+                    req.OfficialStartDate,
+                    req.ReservedDate,
+                    req.DroppedDate);
         }
 
         if (parentUser != null)

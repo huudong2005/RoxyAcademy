@@ -5,7 +5,8 @@ public record DashboardSummaryDto(
     DashboardTuitionDto? Tuition,
     DashboardTodayAttendanceDto TodayAttendance,
     List<DashboardTodayScheduleDto> TodaySchedules,
-    DashboardBlockStatsResponseDto? BlockStats = null
+    DashboardBlockStatsResponseDto? BlockStats = null,
+    DashboardStudentMovementsDto? StudentMovements = null
 );
 
 public record DashboardOverviewDto(
@@ -60,4 +61,22 @@ public record DashboardBlockStatsResponseDto(
     IReadOnlyList<DashboardBlockStatDto> Blocks,
     int UnassignedStudentCount,
     int TotalDistinctStudents
+);
+
+public record DashboardStudentStatusCountsDto(
+    int Active,
+    int Trial,
+    int Reserved,
+    int Dropped,
+    int NotEnrolled
+);
+
+public record DashboardStudentMovementsDto(
+    string Month,
+    DashboardStudentStatusCountsDto StatusCounts,
+    int NewTrialCount,
+    int ConvertedToOfficialCount,
+    decimal TrialConversionRate,
+    int ReservedCount,
+    int DroppedCount
 );
