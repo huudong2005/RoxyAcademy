@@ -23,6 +23,7 @@ import {
   Card,
   PageHeader,
 } from '../components/ui';
+import { EditIcon, PlusIcon, TrashIcon } from '../components/RoxyIcons';
 
 const CLASS_TYPE_SUGGESTIONS = [
   'Lớp nhóm',
@@ -2193,7 +2194,8 @@ export default function ClassList() {
                         }}
                         className="px-3.5 py-1.5 text-xs self-start sm:self-auto"
                       >
-                        <span>{showEnrollForm ? 'Đóng form thêm' : '+ Thêm học viên vào lớp'}</span>
+                        {!showEnrollForm && <PlusIcon className="h-3.5 w-3.5 shrink-0" />}
+                        <span>{showEnrollForm ? 'Đóng form thêm' : 'Thêm học viên vào lớp'}</span>
                       </PrimaryButton>
                     )}
                   </Card>
@@ -2499,7 +2501,8 @@ export default function ClassList() {
                         onClick={handleOpenCreateProgress}
                         className="px-3.5 py-1.5 text-xs self-start sm:self-auto"
                       >
-                        <span>+ Ghi nhận tiến độ mới</span>
+                        <PlusIcon className="h-3.5 w-3.5 shrink-0" />
+                        <span>Ghi nhận tiến độ mới</span>
                       </PrimaryButton>
                     )}
                   </Card>
@@ -2537,7 +2540,8 @@ export default function ClassList() {
                             onClick={handleOpenCreateProgress}
                             className="px-4 py-2 text-xs"
                           >
-                            <span>+ Ghi nhận tiến độ buổi đầu tiên</span>
+                            <PlusIcon className="h-3.5 w-3.5 shrink-0" />
+                            <span>Ghi nhận tiến độ buổi đầu tiên</span>
                           </PrimaryButton>
                         </div>
                       )}
@@ -2581,18 +2585,20 @@ export default function ClassList() {
                                   <button
                                     type="button"
                                     onClick={() => handleOpenEditProgress(lp)}
-                                    className="p-1.5 rounded-full text-ink-muted hover:text-teal hover:bg-gold-soft text-xs cursor-pointer"
+                                    className="p-1.5 rounded-full text-ink-muted hover:text-teal hover:bg-gold-soft text-xs cursor-pointer inline-flex items-center justify-center"
                                     title="Sửa nội dung"
+                                    aria-label="Sửa nội dung"
                                   >
-                                    ✏️
+                                    <EditIcon className="h-4 w-4" />
                                   </button>
                                   <button
                                     type="button"
                                     onClick={() => handleDeleteProgress(lp)}
-                                    className="p-1.5 rounded-full text-ink-muted hover:text-rose-600 hover:bg-rose-50 text-xs cursor-pointer"
+                                    className="p-1.5 rounded-full text-ink-muted hover:text-rose-600 hover:bg-rose-50 text-xs cursor-pointer inline-flex items-center justify-center"
                                     title="Xóa ghi nhận này"
+                                    aria-label="Xóa ghi nhận này"
                                   >
-                                    🗑️
+                                    <TrashIcon className="h-4 w-4" />
                                   </button>
                                 </div>
                               )}

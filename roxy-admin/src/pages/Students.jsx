@@ -3,6 +3,7 @@ import { useLocation, useNavigate, useSearchParams } from 'react-router-dom';
 import axiosClient from '../api/axiosClient';
 import ConfirmModal from '../components/ConfirmModal';
 import ImageUpload from '../components/ImageUpload';
+import { PlusIcon } from '../components/RoxyIcons';
 import { getStoredUser } from '../utils/authStorage';
 import {
   BLOCK_FILTER_OPTIONS,
@@ -1998,7 +1999,8 @@ export default function Students() {
                 onClick={handleOpenRegisterModal}
                 className="px-4 py-2 text-xs"
               >
-                <span>+ Đăng ký lớp</span>
+                <PlusIcon className="h-3.5 w-3.5 shrink-0" />
+                <span>Đăng ký lớp</span>
               </PrimaryButton>
             </div>
           </div>

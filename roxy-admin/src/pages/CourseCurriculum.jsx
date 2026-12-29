@@ -13,6 +13,7 @@ import {
   PrimaryButton,
   SecondaryButton,
 } from '../components/ui';
+import { PlusIcon } from '../components/RoxyIcons';
 
 const ALLOWED_ROLES = ['SuperAdmin', 'BranchManager', 'Teacher'];
 const MAX_UPLOAD_SIZE_BYTES = 5 * 1024 * 1024; // 5 MB
@@ -516,7 +517,8 @@ export default function CourseCurriculum() {
                 {isSuperAdmin && !searchTerm && (
                   <div className="mt-4">
                     <PrimaryButton type="button" onClick={handleOpenCreate}>
-                      + Thêm bài học đầu tiên
+                      <PlusIcon className="h-4 w-4 shrink-0" />
+                      <span>Thêm bài học đầu tiên</span>
                     </PrimaryButton>
                   </div>
                 )}

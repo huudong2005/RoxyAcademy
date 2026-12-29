@@ -10,6 +10,7 @@ import {
   CustomSelect,
   Badge,
 } from '../components/ui';
+import { EyeIcon, PlusIcon } from '../components/RoxyIcons';
 
 const ROLE_META = {
   Main: { label: 'Giáo viên chính', variant: 'gold' },
@@ -447,7 +448,7 @@ export default function DailyTeacherAttendance() {
       {/* Ghi chú phân quyền SuperAdmin */}
       {isSuperAdmin && (
         <div className="rounded-card border border-amber-200 bg-amber-50/90 px-4 py-3 text-xs md:text-sm text-amber-900 flex items-start gap-2.5">
-          <span className="text-base leading-none mt-0.5">👁️</span>
+          <EyeIcon className="h-4 w-4 shrink-0 mt-0.5 text-amber-700" />
           <div>
             <span className="font-semibold">Chế độ chỉ xem:</span> Quản trị cấp cao theo dõi dữ liệu điểm danh giáo viên toàn hệ thống. Quản lý chi nhánh trực tiếp thực hiện điểm danh.
           </div>
@@ -868,7 +869,8 @@ export default function DailyTeacherAttendance() {
                                   }
                                   className="!px-4 !py-2 !text-xs shrink-0"
                                 >
-                                  + Thêm hỗ trợ
+                                  <PlusIcon className="h-3.5 w-3.5 shrink-0" />
+                                  <span>Thêm hỗ trợ</span>
                                 </SecondaryButton>
                               </div>
 

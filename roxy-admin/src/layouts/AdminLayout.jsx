@@ -6,6 +6,34 @@ import ChangePasswordModal from '../components/ChangePasswordModal';
 import logo from '../assets/logo-roxy-v2.svg';
 import { useAuth } from '../context/authContext';
 import { clearAuthSession, getStoredUser } from '../utils/authStorage';
+import {
+  AttendanceCheckIcon,
+  BranchBuildingIcon,
+  CalendarIcon,
+  ClassesIcon,
+  CoursesIcon,
+  CrownIcon,
+  CurriculumIcon,
+  DashboardIcon,
+  GradesIcon,
+  HolidayIcon,
+  HomeworkIcon,
+  KeyIcon,
+  LeaveRequestIcon,
+  LogoutIcon,
+  MessagesIcon,
+  MonthlyReportIcon,
+  NewsfeedIcon,
+  PaymentIcon,
+  RegistrationInboxIcon,
+  StaffUsersIcon,
+  StarIcon,
+  StudentsIcon,
+  TeacherAttendanceIcon,
+  TimeclockIcon,
+  TuitionIcon,
+  UserIcon,
+} from '../components/RoxyIcons';
 
 export default function AdminLayout() {
   const navigate = useNavigate();
@@ -56,32 +84,37 @@ export default function AdminLayout() {
     switch (role) {
       case 'SuperAdmin':
         return (
-          <span className="inline-flex items-center gap-1 rounded-full border border-amber-300 bg-amber-100 px-2.5 py-0.5 text-xs font-semibold text-amber-900">
-            👑 Quản trị cấp cao
+          <span className="inline-flex items-center gap-1.5 rounded-full border border-amber-300 bg-amber-100 px-2.5 py-0.5 text-xs font-semibold text-amber-900">
+            <CrownIcon className="h-3.5 w-3.5 shrink-0" />
+            <span>Quản trị cấp cao</span>
           </span>
         );
       case 'BranchManager':
         return (
-          <span className="inline-flex items-center gap-1 rounded-full border border-blue-300 bg-blue-100 px-2.5 py-0.5 text-xs font-semibold text-blue-900">
-            🏢 Quản lý cơ sở
+          <span className="inline-flex items-center gap-1.5 rounded-full border border-blue-300 bg-blue-100 px-2.5 py-0.5 text-xs font-semibold text-blue-900">
+            <BranchBuildingIcon className="h-3.5 w-3.5 shrink-0" />
+            <span>Quản lý cơ sở</span>
           </span>
         );
       case 'Teacher':
         return (
-          <span className="inline-flex items-center gap-1 rounded-full border border-indigo-300 bg-indigo-100 px-2.5 py-0.5 text-xs font-medium text-indigo-900">
-            👩‍🏫 Giáo viên
+          <span className="inline-flex items-center gap-1.5 rounded-full border border-indigo-300 bg-indigo-100 px-2.5 py-0.5 text-xs font-medium text-indigo-900">
+            <TeacherAttendanceIcon className="h-3.5 w-3.5 shrink-0" />
+            <span>Giáo viên</span>
           </span>
         );
       case 'Parent':
         return (
-          <span className="inline-flex items-center gap-1 rounded-full border border-emerald-300 bg-emerald-100 px-2.5 py-0.5 text-xs font-medium text-emerald-900">
-            👨‍👩‍👧 Phụ huynh
+          <span className="inline-flex items-center gap-1.5 rounded-full border border-emerald-300 bg-emerald-100 px-2.5 py-0.5 text-xs font-medium text-emerald-900">
+            <StaffUsersIcon className="h-3.5 w-3.5 shrink-0" />
+            <span>Phụ huynh</span>
           </span>
         );
       case 'Student':
         return (
-          <span className="inline-flex items-center gap-1 rounded-full border border-purple-300 bg-purple-100 px-2.5 py-0.5 text-xs font-medium text-purple-900">
-            🎒 Học viên
+          <span className="inline-flex items-center gap-1.5 rounded-full border border-purple-300 bg-purple-100 px-2.5 py-0.5 text-xs font-medium text-purple-900">
+            <StudentsIcon className="h-3.5 w-3.5 shrink-0" />
+            <span>Học viên</span>
           </span>
         );
       default:
@@ -137,48 +170,48 @@ export default function AdminLayout() {
     {
       title: 'HẰNG NGÀY',
       items: [
-        { to: '/', end: true, icon: '📊', label: 'Tổng quan', visible: true },
-        { to: '/course-registrations', icon: '📩', label: 'DS đăng ký học', visible: isStaff },
-        { to: '/students', icon: '🎓', label: 'Hồ sơ học viên', visible: true },
-        { to: '/classes', icon: '🏫', label: 'Quản lý lớp học', visible: true },
+        { to: '/', end: true, icon: DashboardIcon, label: 'Tổng quan', visible: true },
+        { to: '/course-registrations', icon: RegistrationInboxIcon, label: 'DS đăng ký học', visible: isStaff },
+        { to: '/students', icon: StudentsIcon, label: 'Hồ sơ học viên', visible: true },
+        { to: '/classes', icon: ClassesIcon, label: 'Quản lý lớp học', visible: true },
         {
           to: '/attendance',
-          icon: '📋',
+          icon: AttendanceCheckIcon,
           label: isStaff ? 'DS điểm danh học sinh' : 'Điểm danh học sinh',
           visible: true,
         },
-        { to: '/teacher-attendance', icon: '👩‍🏫', label: 'Điểm danh giáo viên', visible: isStaff },
-        { to: '/homeworks', icon: '📚', label: 'Bài tập', visible: true },
-        { to: '/curriculum', icon: '📘', label: 'Giáo trình', visible: isStaff || isTeacher },
-        { to: '/schedules', icon: '📅', label: 'Lịch học', visible: true },
+        { to: '/teacher-attendance', icon: TeacherAttendanceIcon, label: 'Điểm danh giáo viên', visible: isStaff },
+        { to: '/homeworks', icon: HomeworkIcon, label: 'Bài tập', visible: true },
+        { to: '/curriculum', icon: CurriculumIcon, label: 'Giáo trình', visible: isStaff || isTeacher },
+        { to: '/schedules', icon: CalendarIcon, label: 'Lịch học', visible: true },
       ],
     },
     {
       title: 'THƯỜNG XUYÊN',
       items: [
-        { to: '/reports', icon: '📈', label: 'Thống kê tháng', visible: isStaff },
-        { to: '/evaluations', icon: '🌟', label: 'Tổng sao học viên', visible: isStaff || isTeacher },
-        { to: '/grades', icon: '💯', label: 'Điểm kiểm tra', visible: true },
-        { to: '/leave-requests', icon: '📝', label: 'Xin nghỉ phép', visible: true },
-        { to: '/teacher-attendances', icon: '🕒', label: 'Chấm Công', visible: isStaff },
-        { to: '/messages', icon: '💬', label: 'Tin nhắn', visible: true },
-        { to: '/newsfeed', icon: '📰', label: 'Bảng tin', visible: true },
-        { to: '/tuitions', icon: '💰', label: 'Học phí', visible: !isTeacher },
+        { to: '/reports', icon: MonthlyReportIcon, label: 'Thống kê tháng', visible: isStaff },
+        { to: '/evaluations', icon: StarIcon, label: 'Tổng sao học viên', visible: isStaff || isTeacher },
+        { to: '/grades', icon: GradesIcon, label: 'Điểm kiểm tra', visible: true },
+        { to: '/leave-requests', icon: LeaveRequestIcon, label: 'Xin nghỉ phép', visible: true },
+        { to: '/teacher-attendances', icon: TimeclockIcon, label: 'Chấm Công', visible: isStaff },
+        { to: '/messages', icon: MessagesIcon, label: 'Tin nhắn', visible: true },
+        { to: '/newsfeed', icon: NewsfeedIcon, label: 'Bảng tin', visible: true },
+        { to: '/tuitions', icon: TuitionIcon, label: 'Học phí', visible: !isTeacher },
         {
           to: '/payments',
-          icon: '💳',
+          icon: PaymentIcon,
           label: isParent ? 'Lịch sử thanh toán' : 'Thanh toán',
           visible: !isTeacher && (isStaff || isParent),
         },
-        { to: '/teachers', icon: '👥', label: 'Quản lý Nhân sự', visible: isStaff },
+        { to: '/teachers', icon: StaffUsersIcon, label: 'Quản lý Nhân sự', visible: isStaff },
       ],
     },
     {
       title: 'THIẾT LẬP',
       items: [
-        { to: '/courses', icon: '📖', label: 'Khóa học', visible: isStaff },
-        { to: '/holidays', icon: '🏖️', label: 'Ngày nghỉ lễ', visible: isStaff },
-        { to: '/branches', icon: '🏢', label: 'Quản lý chi nhánh', visible: isSuperAdmin },
+        { to: '/courses', icon: CoursesIcon, label: 'Khóa học', visible: isStaff },
+        { to: '/holidays', icon: HolidayIcon, label: 'Ngày nghỉ lễ', visible: isStaff },
+        { to: '/branches', icon: BranchBuildingIcon, label: 'Quản lý chi nhánh', visible: isSuperAdmin },
       ],
     },
   ]
@@ -196,18 +229,23 @@ export default function AdminLayout() {
             {group.title}
           </div>
           <div className="space-y-0.5">
-            {group.items.map((item) => (
-              <NavLink
-                key={item.to}
-                to={item.to}
-                end={item.end}
-                className={navItemClass}
-                onClick={onItemClick}
-              >
-                <span className="text-[15px]">{item.icon}</span>
-                <span>{item.label}</span>
-              </NavLink>
-            ))}
+            {group.items.map((item) => {
+              const IconComponent = item.icon;
+              return (
+                <NavLink
+                  key={item.to}
+                  to={item.to}
+                  end={item.end}
+                  className={navItemClass}
+                  onClick={onItemClick}
+                >
+                  <span className="inline-flex h-[18px] w-[18px] shrink-0 items-center justify-center">
+                    <IconComponent className="h-[18px] w-[18px]" />
+                  </span>
+                  <span className="truncate">{item.label}</span>
+                </NavLink>
+              );
+            })}
           </div>
         </div>
       ))}
@@ -253,7 +291,7 @@ export default function AdminLayout() {
             onClick={() => setChangePasswordModalOpen(true)}
             className="flex w-full items-center justify-center gap-1.5 rounded-xl border border-white/15 bg-white/[0.08] px-3 py-1.5 text-xs font-medium text-white/65 hover:bg-white/[0.08] hover:text-white active:scale-[0.98] transition-[background-color,color,transform] duration-150 ease-out cursor-pointer"
           >
-            <span>🔑</span>
+            <KeyIcon className="h-3.5 w-3.5 shrink-0" />
             <span>Đổi mật khẩu</span>
           </button>
         </div>
@@ -316,7 +354,7 @@ export default function AdminLayout() {
                 }}
                 className="w-full flex items-center justify-center gap-1.5 rounded-xl border border-white/15 bg-white/[0.08] px-3 py-2 text-xs font-medium text-white/90 hover:bg-white/[0.14] cursor-pointer"
               >
-                <span>🔑</span>
+                <KeyIcon className="h-3.5 w-3.5 shrink-0" />
                 <span>Đổi mật khẩu</span>
               </button>
               <button
@@ -452,7 +490,7 @@ export default function AdminLayout() {
                       }}
                       className="flex w-full items-center gap-2.5 px-4 py-2 text-left text-xs font-medium text-ink-secondary hover:bg-mint-canvas cursor-pointer"
                     >
-                      <span>👤</span>
+                      <UserIcon className="h-4 w-4 shrink-0 text-ink-muted" />
                       <span>Hồ sơ cá nhân</span>
                     </button>
                     <button
@@ -464,7 +502,7 @@ export default function AdminLayout() {
                       }}
                       className="flex w-full items-center gap-2.5 px-4 py-2 text-left text-xs font-medium text-ink-secondary hover:bg-mint-canvas cursor-pointer"
                     >
-                      <span>🔑</span>
+                      <KeyIcon className="h-4 w-4 shrink-0 text-ink-muted" />
                       <span>Đổi mật khẩu</span>
                     </button>
                   </div>
@@ -479,7 +517,7 @@ export default function AdminLayout() {
                       }}
                       className="flex w-full items-center gap-2.5 px-4 py-2 text-left text-xs font-medium text-rose-600 hover:bg-rose-50 cursor-pointer"
                     >
-                      <span>🚪</span>
+                      <LogoutIcon className="h-4 w-4 shrink-0" />
                       <span>Đăng xuất</span>
                     </button>
                   </div>

@@ -11,6 +11,7 @@ import {
   IconButton,
   Badge,
 } from '../components/ui';
+import { PlusIcon } from '../components/RoxyIcons';
 
 function toDateInputValue(value) {
   if (!value) return '';
@@ -245,7 +246,8 @@ export default function Holidays() {
             </SecondaryButton>
             {isSuperAdmin && (
               <PrimaryButton onClick={handleOpenCreateModal}>
-                + Thêm ngày nghỉ
+                <PlusIcon className="h-4 w-4 shrink-0" />
+                <span>Thêm ngày nghỉ</span>
               </PrimaryButton>
             )}
           </div>

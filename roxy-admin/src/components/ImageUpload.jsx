@@ -1,5 +1,6 @@
 import { useRef, useState } from 'react';
 import axiosClient from '../api/axiosClient';
+import { CloseIcon } from './RoxyIcons';
 
 const ALLOWED_EXTENSIONS = ['.jpg', '.jpeg', '.png', '.webp'];
 const ALLOWED_MIME_TYPES = ['image/jpeg', 'image/jpg', 'image/png', 'image/webp'];
@@ -173,7 +174,7 @@ export default function ImageUpload({
                   : 'cursor-pointer border-rose-200 bg-white text-rose-600 hover:bg-rose-50 active:scale-95'
               }`}
             >
-              <span>✕</span>
+              <CloseIcon className="h-3.5 w-3.5 shrink-0" />
               <span>Xóa ảnh</span>
             </button>
           </div>

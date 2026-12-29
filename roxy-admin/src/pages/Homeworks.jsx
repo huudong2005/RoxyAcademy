@@ -14,6 +14,7 @@ import {
   CustomSelect,
   Badge,
 } from '../components/ui';
+import { LinkIcon, PaperclipIcon, SearchIcon } from '../components/RoxyIcons';
 
 export default function Homeworks() {
   // 1. Phân quyền người dùng hiện tại
@@ -1249,9 +1250,10 @@ export default function Homeworks() {
                         href={hw.attachmentUrl}
                         target="_blank"
                         rel="noopener noreferrer"
-                        className="text-teal font-semibold hover:underline"
+                        className="inline-flex items-center gap-1 text-teal font-semibold hover:underline"
                       >
-                        📎 Xem tài liệu
+                        <PaperclipIcon className="h-3.5 w-3.5 shrink-0" />
+                        <span>Xem tài liệu</span>
                       </a>
                     </div>
                   )}
@@ -1262,9 +1264,10 @@ export default function Homeworks() {
                         href={hw.referenceLink}
                         target="_blank"
                         rel="noopener noreferrer"
-                        className="text-blue-700 font-semibold hover:underline"
+                        className="inline-flex items-center gap-1 text-blue-700 font-semibold hover:underline"
                       >
-                        🔗 Mở link tham khảo
+                        <LinkIcon className="h-3.5 w-3.5 shrink-0" />
+                        <span>Mở link tham khảo</span>
                       </a>
                     </div>
                   )}
@@ -1854,9 +1857,10 @@ export default function Homeworks() {
                                   />
                                   <div
                                     onClick={() => setLightboxImage(selectedSubmission.submissionUrl)}
-                                    className="absolute inset-0 bg-slate-900/40 opacity-0 group-hover:opacity-100 flex items-center justify-center text-white text-xs font-bold transition-opacity cursor-pointer"
+                                    className="absolute inset-0 bg-slate-900/40 opacity-0 group-hover:opacity-100 flex items-center justify-center gap-1.5 text-white text-xs font-bold transition-opacity cursor-pointer"
                                   >
-                                    🔍 Bấm để phóng to xem rõ nét
+                                    <SearchIcon className="h-4 w-4 shrink-0" />
+                                    <span>Bấm để phóng to xem rõ nét</span>
                                   </div>
                                 </div>
                               ) : null}

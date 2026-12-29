@@ -16,6 +16,7 @@ import {
   DeactivateBranchModal,
   ReactivateBranchModal,
 } from '../components/BranchModals';
+import { BanIcon, CheckIcon, EditIcon } from '../components/RoxyIcons';
 
 /**
  * Màn hình Chi tiết Chi nhánh (/branches/:id) — Chỉ dành cho SuperAdmin.
@@ -382,7 +383,7 @@ export default function BranchDetail() {
             type="button"
             onClick={() => setEditModalOpen(true)}
           >
-            <span>✏️</span>
+            <EditIcon className="h-4 w-4 shrink-0" />
             <span>Chỉnh sửa thông tin</span>
           </SecondaryButton>
 
@@ -392,7 +393,7 @@ export default function BranchDetail() {
               onClick={() => setDeactivateModalOpen(true)}
               className="min-h-[44px] inline-flex items-center justify-center gap-2 px-5 py-2.5 bg-rose-50 text-rose-700 border border-rose-200 hover:bg-rose-100 hover:border-rose-300 text-sm font-semibold rounded-full active:scale-[0.98] transition-[transform,background-color,border-color,color,box-shadow] duration-150 ease-out cursor-pointer"
             >
-              <span>🚫</span>
+              <BanIcon className="h-4 w-4 shrink-0" />
               <span>Ngừng hoạt động cơ sở</span>
             </button>
           ) : (
@@ -400,7 +401,7 @@ export default function BranchDetail() {
               type="button"
               onClick={() => setReactivateModalOpen(true)}
             >
-              <span>✓</span>
+              <CheckIcon className="h-4 w-4 shrink-0" />
               <span>Kích hoạt lại cơ sở</span>
             </PrimaryButton>
           )}
