@@ -59,6 +59,76 @@ function StudentAvatar({ src, name, sizeClass = 'h-9 w-9', textClass = 'text-xs'
   );
 }
 
+function parseClassScheduleDays(scheduleDaysStr) {
+  if (!scheduleDaysStr) return [];
+  return String(scheduleDaysStr)
+    .split(',')
+    .map((d) => Number(d.trim()))
+    .filter((d) => Number.isInteger(d) && d >= 1 && d <= 7);
+}
+
+function getCompactShiftLabel(cls, classMeta) {
+  const directLabel = cls?.shiftLabel || cls?.shiftName;
+  if (directLabel) return String(directLabel).trim();
+
+  const weekdayShift = String(cls?.scheduleShift ?? classMeta?.scheduleShift ?? '').trim();
+  const weekendShift = String(cls?.weekendShift ?? classMeta?.weekendShift ?? '').trim();
+  const days = parseClassScheduleDays(cls?.scheduleDays ?? classMeta?.scheduleDays);
+
+  const hasWeekday = days.some((d) => d >= 1 && d <= 5);
+  const hasWeekend = days.some((d) => d === 6 || d === 7);
+
+  const shifts = [];
+  if (hasWeekday && weekdayShift) shifts.push(weekdayShift);
+  if (hasWeekend) {
+    const effectiveWeekend = weekendShift || weekdayShift;
+    if (effectiveWeekend && !shifts.includes(effectiveWeekend)) {
+      shifts.push(effectiveWeekend);
+    }
+  }
+
+  if (shifts.length > 0) return shifts.join(' / ');
+  if (weekdayShift && weekendShift && weekdayShift !== weekendShift) {
+    return `${weekdayShift} / ${weekendShift}`;
+  }
+  return weekdayShift || weekendShift || '';
+}
+
+function deduplicateStudentClasses(rawClasses, classById) {
+  if (!Array.isArray(rawClasses) || rawClasses.length === 0) return [];
+
+  const seenClassIds = new Set();
+  const seenSignatures = new Set();
+  const result = [];
+
+  for (const cls of rawClasses) {
+    if (!cls) continue;
+    const rawId = cls.classId ?? cls.id ?? null;
+    const idKey = rawId != null ? String(rawId) : null;
+    if (idKey && seenClassIds.has(idKey)) continue;
+
+    const classMeta = rawId != null && classById ? classById.get(rawId) : null;
+    const shiftLabel = getCompactShiftLabel(cls, classMeta);
+    const normalizedName = String(cls.className || '').trim().toLowerCase();
+    const signature = normalizedName
+      ? `${normalizedName}||${shiftLabel.toLowerCase()}`
+      : `id:${idKey || result.length}`;
+
+    if (seenSignatures.has(signature)) continue;
+
+    if (idKey) seenClassIds.add(idKey);
+    seenSignatures.add(signature);
+
+    result.push({
+      ...cls,
+      classId: rawId ?? signature,
+      shiftLabel,
+    });
+  }
+
+  return result;
+}
+
 export default function Students() {
   // Thông tin user đăng nhập
   const [currentUser] = useState(() => getStoredUser());
@@ -122,6 +192,10 @@ export default function Students() {
   const [branches, setBranches] = useState([]);
   const [classes, setClasses] = useState([]);
   const [parents, setParents] = useState([]);
+  const classById = useMemo(
+    () => new Map(classes.map((c) => [c.id, c])),
+    [classes]
+  );
 
   // Modal Chi tiết
   const [selectedStudent, setSelectedStudent] = useState(null);
@@ -986,7 +1060,7 @@ export default function Students() {
             enrollmentNote: cls.note ?? matchedSc?.note ?? null,
           };
         });
-        setStudentClasses(merged);
+        setStudentClasses(deduplicateStudentClasses(merged, classById));
       } catch (err) {
         if (cancelled || err?.code === 'ERR_CANCELED' || err?.name === 'CanceledError') {
           return;
@@ -1443,7 +1517,10 @@ export default function Students() {
       setRegistrationsReloadKey((k) => k + 1);
     } catch (err) {
       if (err.response?.status === 409) {
-        setRegisterError('Học viên đã đăng ký lớp này rồi. Vui lòng chọn lớp khác.');
+        const data = err.response?.data;
+        setRegisterError(
+          data?.message || 'Học viên đã đăng ký lớp này rồi. Vui lòng chọn lớp khác.'
+        );
       } else {
         const data = err.response?.data;
         const detail =
@@ -1677,7 +1754,9 @@ export default function Students() {
                   </td>
                 </tr>
               ) : (
-                students.map((stu) => (
+                students.map((stu) => {
+                  const displayClasses = deduplicateStudentClasses(stu.activeClasses, classById);
+                  return (
                   <tr key={stu.id} className="hover:bg-mint-canvas/60 transition-colors duration-150 ease-out">
                     {/* Cột 1: Học viên */}
                     <td className="px-2 py-2.5 text-left max-w-[170px]">
@@ -1720,17 +1799,26 @@ export default function Students() {
                     </td>
 
                     {/* Cột 4: Lớp đang học */}
-                    <td className="px-2 py-2.5 text-center min-w-[140px] max-w-[220px]">
-                      {Array.isArray(stu.activeClasses) && stu.activeClasses.length > 0 ? (
+                    <td className="px-2 py-2.5 text-center min-w-[160px] max-w-[260px]">
+                      {displayClasses.length > 0 ? (
                         <div className="flex flex-col items-center gap-1">
-                          {stu.activeClasses.map((cls) => (
+                          {displayClasses.map((cls) => (
                             <div
                               key={cls.classId}
                               className="h-6 flex items-center justify-center min-w-0 max-w-full"
-                              title={cls.className}
+                              title={
+                                cls.shiftLabel
+                                  ? `${cls.className} — Ca ${cls.shiftLabel}`
+                                  : cls.className
+                              }
                             >
-                              <span className="inline-block max-w-full truncate rounded-full bg-surface-subtle border border-line px-2.5 py-0.5 text-xs leading-tight font-medium text-ink-secondary">
-                                {cls.className}
+                              <span className="inline-flex items-center max-w-full rounded-full bg-surface-subtle border border-line px-2.5 py-0.5 text-xs leading-tight font-medium text-ink-secondary">
+                                <span className="truncate">{cls.className}</span>
+                                {cls.shiftLabel && (
+                                  <span className="ml-1.5 shrink-0 text-[10px] font-semibold text-teal">
+                                    · Ca {cls.shiftLabel}
+                                  </span>
+                                )}
                               </span>
                             </div>
                           ))}
@@ -1742,9 +1830,9 @@ export default function Students() {
 
                     {/* Cột 5: Giáo viên phụ trách */}
                     <td className="px-2 py-2.5 text-center min-w-[130px] max-w-[190px]">
-                      {Array.isArray(stu.activeClasses) && stu.activeClasses.length > 0 ? (
+                      {displayClasses.length > 0 ? (
                         <div className="flex flex-col items-center gap-1">
-                          {stu.activeClasses.map((cls) => (
+                          {displayClasses.map((cls) => (
                             <div
                               key={cls.classId}
                               className="h-6 flex items-center justify-center min-w-0 max-w-full text-xs text-ink-secondary"
@@ -1826,7 +1914,8 @@ export default function Students() {
                       </div>
                     </td>
                   </tr>
-                ))
+                  );
+                })
               )}
             </tbody>
           </table>
@@ -2186,6 +2275,9 @@ export default function Students() {
                           )}
                         </div>
                         <div className="mt-1 flex flex-wrap items-center gap-x-3 gap-y-1 text-[11px] text-ink-muted">
+                          {cls.shiftLabel && (
+                            <span className="font-medium text-teal">Ca {cls.shiftLabel}</span>
+                          )}
                           {cls.branchName && <span>Cơ sở: {cls.branchName}</span>}
                           <span>GV: {cls.teacherName || 'Chưa phân công'}</span>
                           {dateRange && <span>{dateRange}</span>}

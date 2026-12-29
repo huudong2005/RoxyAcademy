@@ -492,15 +492,19 @@ public class StudentsController(RoxyDbContext db, IPasswordHasher<AppUser> hashe
             .GroupBy(x => x.StudentId)
             .ToDictionary(
                 g => g.Key,
-                g => (IReadOnlyList<StudentActiveClassDto>)g.Select(x => new StudentActiveClassDto(
-                    x.Id,
-                    x.ClassName,
-                    x.CourseName,
-                    x.TeacherName ?? (isParent ? "Đang sắp xếp" : null),
-                    x.BranchName,
-                    x.BlockCode,
-                    BlockCatalog.GetName(x.BlockCode)
-                )).ToList()
+                g => (IReadOnlyList<StudentActiveClassDto>)g
+                    .GroupBy(x => x.Id)
+                    .Select(cg => cg.First())
+                    .Select(x => new StudentActiveClassDto(
+                        x.Id,
+                        x.ClassName,
+                        x.CourseName,
+                        x.TeacherName ?? (isParent ? "Đang sắp xếp" : null),
+                        x.BranchName,
+                        x.BlockCode,
+                        BlockCatalog.GetName(x.BlockCode)
+                    ))
+                    .ToList()
             );
     }
 
@@ -535,7 +539,7 @@ public class StudentsController(RoxyDbContext db, IPasswordHasher<AppUser> hashe
             from sc in db.StudentClasses
             join c in db.Classes on sc.ClassId equals c.Id
             where sc.StudentId == id && sc.Status == "Active"
-            orderby c.ClassName
+            orderby c.ClassName, sc.RegisteredAt, sc.Id
             select new StudentEnrolledClassDto(
                 c.Id,
                 c.ClassName,
@@ -547,7 +551,12 @@ public class StudentsController(RoxyDbContext db, IPasswordHasher<AppUser> hashe
             )
         ).ToListAsync();
 
-        return Ok(classes);
+        var deduped = classes
+            .GroupBy(c => c.ClassId)
+            .Select(g => g.First())
+            .ToList();
+
+        return Ok(deduped);
     }
 
     [HttpPost]

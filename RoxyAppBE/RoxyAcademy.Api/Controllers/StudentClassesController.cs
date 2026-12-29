@@ -128,7 +128,16 @@ public class StudentClassesController(RoxyDbContext db) : ControllerBase
 		};
 
 		db.StudentClasses.Add(studentClass);
-		await db.SaveChangesAsync();
+		try
+		{
+			await db.SaveChangesAsync();
+		}
+		catch (DbUpdateException)
+		{
+			if (await db.StudentClasses.AnyAsync(sc => sc.StudentId == req.StudentId && sc.ClassId == req.ClassId))
+				return Conflict(new { message = "Học viên đã ghi danh lớp học này rồi." });
+			throw;
+		}
 
 		if (isApproved)
 		{
@@ -164,6 +173,18 @@ public class StudentClassesController(RoxyDbContext db) : ControllerBase
 			if (registeredAt > DateTime.UtcNow)
 				return BadRequest(new { message = "Ngày đăng ký không được ở tương lai." });
 			sc.RegisteredAt = registeredAt;
+		}
+
+		if (req.Status is "Active" or "Pending")
+		{
+			var hasActiveOrPendingDuplicate = await db.StudentClasses.AnyAsync(other =>
+				other.Id != sc.Id &&
+				other.StudentId == sc.StudentId &&
+				other.ClassId == sc.ClassId &&
+				(other.Status == "Active" || other.Status == "Pending"));
+
+			if (hasActiveOrPendingDuplicate)
+				return Conflict(new { message = "Học viên đã có bản ghi danh đang hoạt động hoặc chờ duyệt ở lớp học này rồi." });
 		}
 
 		sc.Status = req.Status;
