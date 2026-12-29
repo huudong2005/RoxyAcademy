@@ -4,6 +4,16 @@ import { getLocalTodayISO } from '../utils/formatters';
 import { getPositionMeta } from '../utils/personnelPositions';
 import { buildAttendancePdfFallbackName, downloadPdfFromApi } from '../utils/pdfExport';
 import { PrimaryButton, SecondaryButton, Badge } from './ui';
+import {
+  AlertTriangleIcon,
+  CalendarIcon,
+  CheckIcon,
+  CloseIcon,
+  LeaveRequestIcon,
+  LockIcon,
+  RefreshIcon,
+  XCircleIcon,
+} from './RoxyIcons';
 
 const WEEKDAY_HEADERS = ['T2', 'T3', 'T4', 'T5', 'T6', 'T7', 'CN'];
 
@@ -12,7 +22,7 @@ const STATUS_OPTIONS = [
     value: 'Present',
     label: 'Có mặt',
     shortLabel: 'Có mặt',
-    icon: '✓',
+    icon: <CheckIcon className="h-3.5 w-3.5" />,
     cellClass: 'bg-emerald-50 border-emerald-300 text-emerald-900 hover:bg-emerald-100/80',
     dotClass: 'bg-emerald-500',
     btnActiveClass: 'bg-emerald-600 border-emerald-600 text-white shadow-xs',
@@ -22,7 +32,7 @@ const STATUS_OPTIONS = [
     value: 'ExcusedAbsent',
     label: 'Nghỉ có phép',
     shortLabel: 'Có phép',
-    icon: '📝',
+    icon: <LeaveRequestIcon className="h-3.5 w-3.5" />,
     cellClass: 'bg-amber-50 border-amber-300 text-amber-900 hover:bg-amber-100/80',
     dotClass: 'bg-amber-500',
     btnActiveClass: 'bg-amber-500 border-amber-500 text-white shadow-xs',
@@ -32,7 +42,7 @@ const STATUS_OPTIONS = [
     value: 'UnexcusedAbsent',
     label: 'Nghỉ không phép',
     shortLabel: 'Không phép',
-    icon: '✕',
+    icon: <CloseIcon className="h-3.5 w-3.5" />,
     cellClass: 'bg-rose-50 border-rose-300 text-rose-900 hover:bg-rose-100/80',
     dotClass: 'bg-rose-500',
     btnActiveClass: 'bg-rose-600 border-rose-600 text-white shadow-xs',
@@ -330,7 +340,7 @@ export default function StaffDailyAttendanceModal({
             aria-label="Đóng lịch chấm công"
             className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full text-ink-muted hover:bg-mint-canvas hover:text-ink transition-colors cursor-pointer disabled:opacity-50"
           >
-            ✕
+            <CloseIcon className="h-4 w-4" />
           </button>
         </div>
 
@@ -342,8 +352,9 @@ export default function StaffDailyAttendanceModal({
               <p className="text-sm font-medium">Đang tải lịch chấm công tháng {month}/{year}...</p>
             </div>
           ) : loadError ? (
-            <div className="rounded-card border border-rose-200 bg-rose-50 p-4 text-sm text-rose-800">
-              ⚠️ {loadError}
+            <div className="flex items-start gap-2 rounded-card border border-rose-200 bg-rose-50 p-4 text-sm text-rose-800">
+              <AlertTriangleIcon className="h-4 w-4 shrink-0 mt-0.5" />
+              <span>{loadError}</span>
             </div>
           ) : (
             <>
@@ -471,14 +482,16 @@ export default function StaffDailyAttendanceModal({
 
               {/* Panel chấm công cho ngày đang chọn */}
               {isSelectedDateFuture ? (
-                <div className="rounded-card border border-line bg-surface-subtle/70 p-4 text-center text-xs sm:text-sm text-ink-secondary">
-                  🔒 Tháng {month}/{year} chưa tới. Chỉ chấm công cho hôm nay và các ngày đã qua.
+                <div className="flex items-center justify-center gap-2 rounded-card border border-line bg-surface-subtle/70 p-4 text-center text-xs sm:text-sm text-ink-secondary">
+                  <LockIcon className="h-4 w-4 shrink-0 text-ink-muted" />
+                  <span>Tháng {month}/{year} chưa tới. Chỉ chấm công cho hôm nay và các ngày đã qua.</span>
                 </div>
               ) : (
                 <div className="rounded-card border border-line bg-mint-canvas/50 p-4 space-y-3.5">
                   <div className="flex items-center justify-between gap-2 flex-wrap">
-                    <p className="text-sm font-bold text-ink">
-                      📅 {formatVietnameseDate(selectedDate)}
+                    <p className="flex items-center gap-1.5 text-sm font-bold text-ink">
+                      <CalendarIcon className="h-4 w-4 text-teal shrink-0" />
+                      <span>{formatVietnameseDate(selectedDate)}</span>
                     </p>
                     {currentDayEntry.status ? (
                       <Badge
@@ -521,9 +534,10 @@ export default function StaffDailyAttendanceModal({
                       type="button"
                       disabled={saving || !currentDayEntry.status}
                       onClick={() => handleSelectStatus(null)}
-                      className="min-h-[40px] px-3 py-2 rounded-xl border border-line bg-surface text-xs font-semibold text-ink-secondary hover:bg-surface-subtle hover:border-line-strong active:scale-[0.98] transition-[background-color,border-color,transform] duration-150 cursor-pointer disabled:opacity-45 disabled:cursor-not-allowed"
+                      className="min-h-[40px] px-3 py-2 rounded-xl border border-line bg-surface text-xs font-semibold text-ink-secondary hover:bg-surface-subtle hover:border-line-strong active:scale-[0.98] transition-[background-color,border-color,transform] duration-150 cursor-pointer disabled:opacity-45 disabled:cursor-not-allowed inline-flex items-center justify-center gap-1.5"
                     >
-                      ↺ Xóa chấm
+                      <RefreshIcon className="h-3.5 w-3.5" />
+                      <span>Xóa chấm</span>
                     </button>
                   </div>
 
@@ -556,7 +570,7 @@ export default function StaffDailyAttendanceModal({
 
               {saveError && (
                 <div className="rounded-card border border-rose-200 bg-rose-50 p-3 text-xs sm:text-sm text-rose-800 flex items-start gap-2">
-                  <span>❌</span>
+                  <XCircleIcon className="h-4 w-4 shrink-0 text-rose-600 mt-0.5" />
                   <span>{saveError}</span>
                 </div>
               )}
@@ -566,7 +580,7 @@ export default function StaffDailyAttendanceModal({
 
         {pdfError && (
           <div className="mx-5 sm:mx-6 mb-3 rounded-card border border-rose-200 bg-rose-50 p-3 text-xs sm:text-sm text-rose-800 flex items-start gap-2 shrink-0">
-            <span>❌</span>
+            <XCircleIcon className="h-4 w-4 shrink-0 text-rose-600 mt-0.5" />
             <span>{pdfError}</span>
           </div>
         )}

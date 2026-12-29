@@ -16,7 +16,20 @@ import {
   DeactivateBranchModal,
   ReactivateBranchModal,
 } from '../components/BranchModals';
-import { BanIcon, CheckIcon, EditIcon } from '../components/RoxyIcons';
+import {
+  AlertTriangleIcon,
+  BanIcon,
+  BranchBuildingIcon,
+  CheckIcon,
+  EditIcon,
+  MailIcon,
+  MapPinIcon,
+  PhoneIcon,
+  SchoolIcon,
+  StudentsIcon,
+  TeacherAttendanceIcon,
+  XCircleIcon,
+} from '../components/RoxyIcons';
 
 /**
  * Màn hình Chi tiết Chi nhánh (/branches/:id) — Chỉ dành cho SuperAdmin.
@@ -192,8 +205,8 @@ export default function BranchDetail() {
     return (
       <div className="flex items-center justify-center min-h-[60vh] px-4">
         <Card large className="max-w-md w-full p-8 text-center">
-          <div className="w-16 h-16 rounded-full bg-rose-50 border border-rose-200 flex items-center justify-center text-3xl mb-4 text-rose-600 mx-auto">
-            🚫
+          <div className="w-16 h-16 rounded-full bg-rose-50 border border-rose-200 flex items-center justify-center mb-4 text-rose-600 mx-auto">
+            <BanIcon className="h-8 w-8" />
           </div>
           <h2 className="text-xl font-bold text-ink mb-2">
             Bạn không có quyền truy cập Chi tiết Chi nhánh
@@ -243,8 +256,8 @@ export default function BranchDetail() {
     return (
       <div className="flex items-center justify-center min-h-[55vh] px-4">
         <Card large className="max-w-md w-full p-8 text-center">
-          <div className="w-16 h-16 rounded-full bg-surface-subtle border border-line flex items-center justify-center text-3xl mb-4 text-ink-muted mx-auto">
-            🏢
+          <div className="w-16 h-16 rounded-full bg-surface-subtle border border-line flex items-center justify-center mb-4 text-ink-muted mx-auto">
+            <BranchBuildingIcon className="h-8 w-8" />
           </div>
           <h2 className="text-xl font-bold text-ink mb-2">Không tìm thấy cơ sở này</h2>
           <p className="text-sm text-ink-secondary mb-6">
@@ -269,7 +282,9 @@ export default function BranchDetail() {
           <span>Quay lại Quản lý chi nhánh</span>
         </SecondaryButton>
         <Card className="bg-rose-50/70 border-rose-200 p-6 text-center space-y-3">
-          <div className="text-2xl">⚠️</div>
+          <div className="mx-auto flex h-12 w-12 items-center justify-center rounded-full bg-rose-100 text-rose-600">
+            <AlertTriangleIcon className="h-6 w-6" />
+          </div>
           <p className="text-sm font-medium text-rose-800">{error}</p>
           <button
             type="button"
@@ -298,7 +313,11 @@ export default function BranchDetail() {
               : 'bg-teal text-white'
           }`}
         >
-          <span>{toastMessage.type === 'error' ? '❌' : '✓'}</span>
+          {toastMessage.type === 'error' ? (
+            <XCircleIcon className="h-4 w-4 shrink-0" />
+          ) : (
+            <CheckIcon className="h-4 w-4 shrink-0" />
+          )}
           <span>{toastMessage.message}</span>
         </div>
       )}
@@ -324,7 +343,7 @@ export default function BranchDetail() {
           <div className="space-y-1.5 min-w-0">
             <div className="flex flex-wrap items-center gap-2.5">
               <h1 className="text-xl md:text-2xl font-bold tracking-tight text-ink flex items-center gap-2">
-                <span>🏢</span>
+                <BranchBuildingIcon className="h-6 w-6 text-teal shrink-0" />
                 <span>{branch.branchName}</span>
               </h1>
               <span className="font-mono text-xs font-semibold text-ink-secondary bg-surface-subtle border border-line px-2.5 py-0.5 rounded-full">
@@ -351,7 +370,7 @@ export default function BranchDetail() {
 
         <div className="space-y-2 text-sm">
           <p className="text-ink-secondary leading-relaxed flex items-start gap-2">
-            <span className="shrink-0">📍</span>
+            <MapPinIcon className="h-4 w-4 shrink-0 mt-0.5 text-teal" />
             <span>
               <span className="font-medium text-ink">Địa chỉ: </span>
               {branch.address}
@@ -359,7 +378,7 @@ export default function BranchDetail() {
           </p>
 
           <div className="flex items-center gap-2 flex-wrap">
-            <span className="shrink-0">📞</span>
+            <PhoneIcon className="h-4 w-4 shrink-0 text-teal" />
             <span className="font-medium text-ink">Hotline liên hệ:</span>
             {branch.phone ? (
               <a
@@ -367,8 +386,9 @@ export default function BranchDetail() {
                 className="text-teal hover:text-gold-active font-mono font-semibold underline-offset-4 hover:underline inline-flex items-center gap-2 min-h-[36px] transition-colors duration-150 ease-out"
               >
                 <span>{branch.phone}</span>
-                <span className="text-[11px] font-sans bg-gold-soft text-teal border border-gold/40 px-2.5 py-0.5 rounded-full">
-                  📱 Gọi hotline
+                <span className="inline-flex items-center gap-1 text-[11px] font-sans bg-gold-soft text-teal border border-gold/40 px-2.5 py-0.5 rounded-full">
+                  <PhoneIcon className="h-3 w-3 shrink-0" />
+                  <span>Gọi hotline</span>
                 </span>
               </a>
             ) : (
@@ -420,8 +440,11 @@ export default function BranchDetail() {
           }`}
         >
           <div className="flex items-center justify-between text-xs font-bold uppercase tracking-wider text-teal">
-            <span className="flex items-center gap-1.5">
-              <span>🏫</span> Lớp đang mở
+            <span className="flex items-center gap-2">
+              <span className="inline-flex h-7 w-7 items-center justify-center rounded-lg bg-teal/10 text-teal">
+                <SchoolIcon className="h-4 w-4" />
+              </span>
+              <span>Lớp đang mở</span>
             </span>
             <span className="text-[11px] font-semibold text-teal">Xem tab →</span>
           </div>
@@ -441,8 +464,11 @@ export default function BranchDetail() {
           }`}
         >
           <div className="flex items-center justify-between text-xs font-bold uppercase tracking-wider text-emerald-800">
-            <span className="flex items-center gap-1.5">
-              <span>🎓</span> Học viên đang học
+            <span className="flex items-center gap-2">
+              <span className="inline-flex h-7 w-7 items-center justify-center rounded-lg bg-emerald-50 text-emerald-700">
+                <StudentsIcon className="h-4 w-4" />
+              </span>
+              <span>Học viên đang học</span>
             </span>
             <span className="text-[11px] font-semibold text-teal">Xem tab →</span>
           </div>
@@ -462,8 +488,11 @@ export default function BranchDetail() {
           }`}
         >
           <div className="flex items-center justify-between text-xs font-bold uppercase tracking-wider text-teal">
-            <span className="flex items-center gap-1.5">
-              <span>👩‍🏫</span> Giáo viên cơ sở
+            <span className="flex items-center gap-2">
+              <span className="inline-flex h-7 w-7 items-center justify-center rounded-lg bg-gold-soft text-teal">
+                <TeacherAttendanceIcon className="h-4 w-4" />
+              </span>
+              <span>Giáo viên cơ sở</span>
             </span>
             <span className="text-[11px] font-semibold text-teal">Xem tab →</span>
           </div>
@@ -483,9 +512,9 @@ export default function BranchDetail() {
           className="flex border-b border-line gap-2 md:gap-4 px-4 overflow-x-auto bg-surface"
         >
           {[
-            { key: 'classes', icon: '🏫', label: 'Lớp học cơ sở', count: classes.length },
-            { key: 'teachers', icon: '👩‍🏫', label: 'Giáo viên cơ sở', count: teachers.length },
-            { key: 'students', icon: '🎓', label: 'Học viên cơ sở', count: students.length },
+            { key: 'classes', icon: <SchoolIcon className="h-4 w-4" />, label: 'Lớp học cơ sở', count: classes.length },
+            { key: 'teachers', icon: <TeacherAttendanceIcon className="h-4 w-4" />, label: 'Giáo viên cơ sở', count: teachers.length },
+            { key: 'students', icon: <StudentsIcon className="h-4 w-4" />, label: 'Học viên cơ sở', count: students.length },
           ].map((tab) => {
             const active = activeTab === tab.key;
             return (
@@ -622,8 +651,9 @@ function ClassesTabContent({
   return (
     <div className="space-y-4">
       <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-        <h2 className="text-sm font-bold text-ink uppercase tracking-wide">
-          🏫 Danh sách lớp học ({totalCount} lớp)
+        <h2 className="flex items-center gap-2 text-sm font-bold text-ink uppercase tracking-wide">
+          <SchoolIcon className="h-4 w-4 text-teal shrink-0" />
+          <span>Danh sách lớp học ({totalCount} lớp)</span>
         </h2>
         <PrimaryButton as={Link} to={`/classes?branchId=${branchId}`} className="px-4 py-2 text-xs">
           <span>↗</span>
@@ -702,7 +732,10 @@ function ClassesTabContent({
                     </td>
                     <td className="px-2.5 py-2.5">
                       {cls.teacherName ? (
-                        <span className="text-ink font-medium">👩‍🏫 {cls.teacherName}</span>
+                        <span className="inline-flex items-center gap-1.5 text-ink font-medium">
+                          <TeacherAttendanceIcon className="h-4 w-4 text-teal shrink-0" />
+                          <span>{cls.teacherName}</span>
+                        </span>
                       ) : (
                         <Badge variant="amber">Chưa phân công GV</Badge>
                       )}
@@ -740,8 +773,9 @@ function ClassesTabContent({
                   {cls.courseName || '—'} • {formatClassType(cls.classType)} • Tối đa{' '}
                   {cls.maxStudents ?? 0} bé
                 </p>
-                <p className="text-xs text-ink">
-                  👩‍🏫 {cls.teacherName || 'Chưa phân công giáo viên'}
+                <p className="flex items-center gap-1.5 text-xs text-ink">
+                  <TeacherAttendanceIcon className="h-3.5 w-3.5 text-teal shrink-0" />
+                  <span>{cls.teacherName || 'Chưa phân công giáo viên'}</span>
                 </p>
               </div>
             ))}
@@ -764,8 +798,9 @@ function TeachersTabContent({ branchName, teachers, totalCount, search, onSearch
   return (
     <div className="space-y-4">
       <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-        <h2 className="text-sm font-bold text-ink uppercase tracking-wide">
-          👩‍🏫 Đội ngũ giáo viên cơ sở ({totalCount} giáo viên)
+        <h2 className="flex items-center gap-2 text-sm font-bold text-ink uppercase tracking-wide">
+          <TeacherAttendanceIcon className="h-4 w-4 text-teal shrink-0" />
+          <span>Đội ngũ giáo viên cơ sở ({totalCount} giáo viên)</span>
         </h2>
         <div className="relative w-full sm:max-w-xs">
           <span className="absolute inset-y-0 left-3.5 flex items-center text-ink-muted pointer-events-none">
@@ -820,7 +855,10 @@ function TeachersTabContent({ branchName, teachers, totalCount, search, onSearch
                           href={`tel:${t.phone.replace(/\s+/g, '')}`}
                           className="text-teal hover:text-gold-active font-mono font-semibold underline-offset-4 hover:underline transition-colors duration-150 ease-out inline-flex items-center gap-1.5"
                         >
-                          <span>📞 {t.phone}</span>
+                          <span className="inline-flex items-center gap-1.5">
+                            <PhoneIcon className="h-3.5 w-3.5 shrink-0" />
+                            <span>{t.phone}</span>
+                          </span>
                         </a>
                       ) : (
                         <span className="text-ink-muted italic text-xs">—</span>
@@ -872,9 +910,9 @@ function TeachersTabContent({ branchName, teachers, totalCount, search, onSearch
                   )}
                 </div>
                 {t.email && (
-                  <p className="text-xs text-ink-secondary truncate">
-                    ✉️{' '}
-                    <a href={`mailto:${t.email}`} className="underline-offset-4 hover:underline transition-colors duration-150 ease-out">
+                  <p className="flex items-center gap-1.5 text-xs text-ink-secondary truncate">
+                    <MailIcon className="h-3.5 w-3.5 shrink-0 text-teal" />
+                    <a href={`mailto:${t.email}`} className="underline-offset-4 hover:underline transition-colors duration-150 ease-out truncate">
                       {t.email}
                     </a>
                   </p>
@@ -885,7 +923,7 @@ function TeachersTabContent({ branchName, teachers, totalCount, search, onSearch
                     href={`tel:${t.phone.replace(/\s+/g, '')}`}
                     className="w-full py-2 text-xs"
                   >
-                    <span>📞</span>
+                    <PhoneIcon className="h-3.5 w-3.5 shrink-0" />
                     <span>Gọi {t.phone}</span>
                   </SecondaryButton>
                 )}
@@ -938,8 +976,9 @@ function StudentsTabContent({
   return (
     <div className="space-y-4">
       <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-        <h2 className="text-sm font-bold text-ink uppercase tracking-wide">
-          🎓 Danh sách học viên ({totalCount} học viên)
+        <h2 className="flex items-center gap-2 text-sm font-bold text-ink uppercase tracking-wide">
+          <StudentsIcon className="h-4 w-4 text-teal shrink-0" />
+          <span>Danh sách học viên ({totalCount} học viên)</span>
         </h2>
         <PrimaryButton as={Link} to={`/students?branchId=${branchId}`} className="px-4 py-2 text-xs">
           <span>↗</span>
@@ -1031,9 +1070,10 @@ function StudentsTabContent({
                           <a
                             href={`tel:${stu.parentPhone.replace(/\s+/g, '')}`}
                             onClick={(e) => e.stopPropagation()}
-                            className="text-xs font-mono text-teal hover:text-gold-active underline-offset-4 hover:underline transition-colors duration-150 ease-out"
+                            className="inline-flex items-center gap-1 text-xs font-mono text-teal hover:text-gold-active underline-offset-4 hover:underline transition-colors duration-150 ease-out"
                           >
-                            📞 {stu.parentPhone}
+                            <PhoneIcon className="h-3 w-3 shrink-0" />
+                            <span>{stu.parentPhone}</span>
                           </a>
                         )}
                       </td>
@@ -1077,7 +1117,7 @@ function StudentsTabContent({
                         onClick={(e) => e.stopPropagation()}
                         className="min-h-[36px] inline-flex items-center gap-1 px-3 py-1 bg-gold-soft text-teal border border-gold/40 rounded-full text-xs font-semibold shrink-0"
                       >
-                        <span>📞</span>
+                        <PhoneIcon className="h-3.5 w-3.5 shrink-0" />
                         <span>{stu.parentPhone}</span>
                       </a>
                     )}

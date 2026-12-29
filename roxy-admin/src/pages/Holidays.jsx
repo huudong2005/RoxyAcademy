@@ -11,7 +11,7 @@ import {
   IconButton,
   Badge,
 } from '../components/ui';
-import { PlusIcon } from '../components/RoxyIcons';
+import { CloseIcon, HolidayIcon, PlusIcon } from '../components/RoxyIcons';
 
 function toDateInputValue(value) {
   if (!value) return '';
@@ -261,10 +261,10 @@ export default function Holidays() {
           <button
             type="button"
             onClick={() => setBannerMessage('')}
-            className="rounded-full px-2 py-1 text-xs font-semibold text-emerald-700 hover:bg-emerald-100 cursor-pointer"
+            className="rounded-full p-1.5 text-emerald-700 hover:bg-emerald-100 cursor-pointer"
             aria-label="Đóng thông báo"
           >
-            ✕
+            <CloseIcon className="h-4 w-4" />
           </button>
         </Card>
       )}
@@ -294,8 +294,8 @@ export default function Holidays() {
       {/* Trạng thái rỗng */}
       {!loading && !error && sortedHolidays.length === 0 && (
         <Card className="px-6 py-12 text-center">
-          <div className="mx-auto mb-3 flex h-14 w-14 items-center justify-center rounded-full bg-gold-soft text-2xl">
-            🏖️
+          <div className="mx-auto mb-3 flex h-14 w-14 items-center justify-center rounded-full bg-gold-soft text-teal">
+            <HolidayIcon className="h-7 w-7" />
           </div>
           <h3 className="text-base font-bold text-ink">
             Chưa có kỳ nghỉ lễ nào được thiết lập.
@@ -490,7 +490,7 @@ export default function Holidays() {
                 className="rounded-full p-1.5 text-ink-muted hover:bg-surface-subtle hover:text-ink cursor-pointer"
                 aria-label="Đóng"
               >
-                ✕
+                <CloseIcon className="h-4 w-4" />
               </button>
             </div>
 

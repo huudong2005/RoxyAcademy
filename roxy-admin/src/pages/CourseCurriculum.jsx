@@ -13,7 +13,21 @@ import {
   PrimaryButton,
   SecondaryButton,
 } from '../components/ui';
-import { PlusIcon } from '../components/RoxyIcons';
+import {
+  AlertTriangleIcon,
+  CheckIcon,
+  CloseIcon,
+  CoursesIcon,
+  EditIcon,
+  InfoCircleIcon,
+  LeaveRequestIcon,
+  LinkIcon,
+  LockIcon,
+  PaperclipIcon,
+  PlusIcon,
+  SparklesIcon,
+  XCircleIcon,
+} from '../components/RoxyIcons';
 
 const ALLOWED_ROLES = ['SuperAdmin', 'BranchManager', 'Teacher'];
 const MAX_UPLOAD_SIZE_BYTES = 5 * 1024 * 1024; // 5 MB
@@ -320,7 +334,11 @@ export default function CourseCurriculum() {
             toast.type === 'error' ? 'bg-rose-600 text-white' : 'bg-teal text-white'
           }`}
         >
-          <span>{toast.type === 'error' ? '❌' : '✓'}</span>
+          {toast.type === 'error' ? (
+            <XCircleIcon className="h-4 w-4 shrink-0" />
+          ) : (
+            <CheckIcon className="h-4 w-4 shrink-0" />
+          )}
           <span>{toast.message}</span>
         </div>
       )}
@@ -390,9 +408,7 @@ export default function CourseCurriculum() {
       {/* THÔNG BÁO CHẾ ĐỘ CHỈ ĐỌC CHO BRANCH MANAGER & TEACHER */}
       {isReadOnly && !forbidden && (
         <div className="rounded-card border border-gold/40 bg-gold-soft/60 px-4 py-3 text-xs md:text-sm text-teal flex items-start gap-2.5">
-          <span className="shrink-0 text-base leading-none mt-0.5" aria-hidden="true">
-            ℹ️
-          </span>
+          <InfoCircleIcon className="h-4 w-4 shrink-0 mt-0.5" />
           <span>
             <strong>Chế độ chỉ đọc:</strong> Bạn có thể xem chi tiết nội dung từng buổi học, tải tệp đính kèm và mở liên kết bài tập mẫu. Chỉ Quản trị cấp cao mới có quyền thêm, sửa hoặc ẩn bài học.
           </span>
@@ -402,8 +418,8 @@ export default function CourseCurriculum() {
       {/* TRẠNG THÁI 403 FORBIDDEN (VD: TEACHER TRUY CẬP KHÓA KHÔNG DẠY) */}
       {forbidden ? (
         <Card className="p-8 md:p-12 text-center flex flex-col items-center justify-center">
-          <div className="w-16 h-16 rounded-full bg-amber-50 border border-amber-200 flex items-center justify-center text-3xl mb-4">
-            🔒
+          <div className="w-16 h-16 rounded-full bg-amber-50 border border-amber-200 flex items-center justify-center text-amber-700 mb-4">
+            <LockIcon className="h-7 w-7" />
           </div>
           <h2 className="text-lg font-bold text-ink">
             Bạn không có quyền xem giáo trình khóa học này
@@ -448,7 +464,7 @@ export default function CourseCurriculum() {
                       aria-label="Xóa từ khóa tìm kiếm"
                       className="absolute inset-y-0 right-3 flex items-center text-ink-muted hover:text-ink cursor-pointer"
                     >
-                      ✕
+                      <CloseIcon className="h-4 w-4" />
                     </button>
                   )}
                 </div>
@@ -479,7 +495,7 @@ export default function CourseCurriculum() {
             {error && (
               <div className="p-4 bg-rose-50 border-b border-rose-200 text-xs md:text-sm text-rose-700 flex flex-wrap items-center justify-between gap-3">
                 <div className="flex items-center gap-2">
-                  <span>⚠️</span>
+                  <AlertTriangleIcon className="h-4 w-4 shrink-0" />
                   <span>{error}</span>
                 </div>
                 <SecondaryButton
@@ -499,8 +515,8 @@ export default function CourseCurriculum() {
               </div>
             ) : filteredLessons.length === 0 ? (
               <div className="flex flex-col items-center justify-center py-16 px-4 text-center">
-                <div className="w-16 h-16 rounded-full bg-surface-subtle border border-line flex items-center justify-center text-3xl mb-3 text-ink-muted">
-                  📚
+                <div className="w-16 h-16 rounded-full bg-surface-subtle border border-line flex items-center justify-center mb-3 text-teal">
+                  <CoursesIcon className="h-7 w-7" />
                 </div>
                 <h3 className="text-base font-bold text-ink">
                   {searchTerm
@@ -603,7 +619,7 @@ export default function CourseCurriculum() {
                                         title={`Mở/tải file nội dung: ${getFileNameFromUrl(lesson.contentFileUrl)}`}
                                         className="inline-flex items-center gap-1 rounded-full border border-teal/30 bg-teal/5 px-2.5 py-0.5 text-xs font-semibold text-teal hover:bg-teal/10 transition-colors"
                                       >
-                                        <span aria-hidden="true">📄</span>
+                                        <LeaveRequestIcon className="h-3.5 w-3.5 shrink-0" />
                                         <span>File nội dung</span>
                                       </a>
                                     )}
@@ -615,7 +631,7 @@ export default function CourseCurriculum() {
                                         title={`Mở link nội dung: ${lesson.contentLink}`}
                                         className="inline-flex items-center gap-1 rounded-full border border-indigo-200 bg-indigo-50 px-2.5 py-0.5 text-xs font-semibold text-indigo-700 hover:bg-indigo-100 transition-colors"
                                       >
-                                        <span aria-hidden="true">🔗</span>
+                                        <LinkIcon className="h-3.5 w-3.5 shrink-0" />
                                         <span>Link nội dung</span>
                                       </a>
                                     )}
@@ -634,7 +650,7 @@ export default function CourseCurriculum() {
                                         title={`Mở/tải file bài tập: ${getFileNameFromUrl(lesson.homeworkFileUrl)}`}
                                         className="inline-flex items-center gap-1 rounded-full border border-line bg-surface px-2.5 py-0.5 text-xs font-semibold text-teal hover:bg-gold-soft hover:border-gold/50 transition-colors"
                                       >
-                                        <span aria-hidden="true">📎</span>
+                                        <PaperclipIcon className="h-3.5 w-3.5 shrink-0" />
                                         <span>File bài tập</span>
                                       </a>
                                     )}
@@ -646,7 +662,7 @@ export default function CourseCurriculum() {
                                         title={`Mở link bài tập: ${lesson.homeworkLink}`}
                                         className="inline-flex items-center gap-1 rounded-full border border-blue-200 bg-blue-50 px-2.5 py-0.5 text-xs font-semibold text-blue-700 hover:bg-blue-100 transition-colors"
                                       >
-                                        <span aria-hidden="true">🔗</span>
+                                        <LinkIcon className="h-3.5 w-3.5 shrink-0" />
                                         <span>Link bài tập</span>
                                       </a>
                                     )}
@@ -763,7 +779,7 @@ export default function CourseCurriculum() {
                                 rel="noopener noreferrer"
                                 className="inline-flex items-center gap-1 rounded-full border border-teal/30 bg-surface px-2.5 py-1 text-xs font-semibold text-teal"
                               >
-                                <span aria-hidden="true">📄</span>
+                                <LeaveRequestIcon className="h-3.5 w-3.5 shrink-0" />
                                 <span>File nội dung</span>
                               </a>
                             )}
@@ -774,7 +790,7 @@ export default function CourseCurriculum() {
                                 rel="noopener noreferrer"
                                 className="inline-flex items-center gap-1 rounded-full border border-indigo-200 bg-indigo-50 px-2.5 py-1 text-xs font-semibold text-indigo-700"
                               >
-                                <span aria-hidden="true">🔗</span>
+                                <LinkIcon className="h-3.5 w-3.5 shrink-0" />
                                 <span>Link nội dung</span>
                               </a>
                             )}
@@ -798,7 +814,7 @@ export default function CourseCurriculum() {
                                 rel="noopener noreferrer"
                                 className="inline-flex items-center gap-1 rounded-full border border-line bg-surface px-2.5 py-1 text-xs font-semibold text-teal"
                               >
-                                <span aria-hidden="true">📎</span>
+                                <PaperclipIcon className="h-3.5 w-3.5 shrink-0" />
                                 <span>File bài tập</span>
                               </a>
                             )}
@@ -809,7 +825,7 @@ export default function CourseCurriculum() {
                                 rel="noopener noreferrer"
                                 className="inline-flex items-center gap-1 rounded-full border border-blue-200 bg-blue-50 px-2.5 py-1 text-xs font-semibold text-blue-700"
                               >
-                                <span aria-hidden="true">🔗</span>
+                                <LinkIcon className="h-3.5 w-3.5 shrink-0" />
                                 <span>Link bài tập</span>
                               </a>
                             )}
@@ -905,7 +921,7 @@ export default function CourseCurriculum() {
 }
 
 // ==================== COMPONENT HIỂN THỊ TỆP ĐÍNH KÈM TRONG CHI TIẾT ====================
-function FileAttachmentCard({ url, emptyText, icon = '📎' }) {
+function FileAttachmentCard({ url, emptyText, icon = <PaperclipIcon className="h-3.5 w-3.5 shrink-0" /> }) {
   if (!url) {
     return <p className="text-xs text-ink-muted italic">{emptyText}</p>;
   }
@@ -1001,7 +1017,7 @@ function LessonDetailModal({ lesson, isSuperAdmin, onClose, onEdit }) {
             aria-label="Đóng hộp thoại"
             className="w-9 h-9 shrink-0 rounded-full flex items-center justify-center text-ink-muted hover:bg-surface hover:text-ink cursor-pointer"
           >
-            ✕
+            <CloseIcon className="h-4 w-4" />
           </button>
         </div>
 
@@ -1030,7 +1046,7 @@ function LessonDetailModal({ lesson, isSuperAdmin, onClose, onEdit }) {
                       <FileAttachmentCard
                         url={lesson.contentFileUrl}
                         emptyText="Không có tệp nội dung bài học."
-                        icon="📄"
+                        icon={<LeaveRequestIcon className="h-3.5 w-3.5 shrink-0" />}
                       />
                     </div>
                   )}
@@ -1047,7 +1063,7 @@ function LessonDetailModal({ lesson, isSuperAdmin, onClose, onEdit }) {
                         rel="noopener noreferrer"
                         className="inline-flex items-center gap-1.5 text-xs md:text-sm font-medium text-teal hover:text-gold-active underline underline-offset-2 break-all"
                       >
-                        <span>🔗</span>
+                        <LinkIcon className="h-3.5 w-3.5 shrink-0" />
                         <span>{lesson.contentLink}</span>
                         <span aria-hidden="true">↗</span>
                       </a>
@@ -1094,7 +1110,7 @@ function LessonDetailModal({ lesson, isSuperAdmin, onClose, onEdit }) {
                 <FileAttachmentCard
                   url={lesson.homeworkFileUrl}
                   emptyText="Không có tệp đính kèm."
-                  icon="📎"
+                  icon={<PaperclipIcon className="h-3.5 w-3.5 shrink-0" />}
                 />
               </div>
 
@@ -1110,7 +1126,7 @@ function LessonDetailModal({ lesson, isSuperAdmin, onClose, onEdit }) {
                     rel="noopener noreferrer"
                     className="inline-flex items-center gap-1.5 text-xs md:text-sm font-medium text-teal hover:text-gold-active underline underline-offset-2 break-all"
                   >
-                    <span>🔗</span>
+                    <LinkIcon className="h-3.5 w-3.5 shrink-0" />
                     <span>{lesson.homeworkLink}</span>
                     <span aria-hidden="true">↗</span>
                   </a>
@@ -1146,7 +1162,7 @@ function FileUploadField({
   uploading,
   uploadError,
   disabled,
-  icon = '📎',
+  icon = <PaperclipIcon className="h-3.5 w-3.5 shrink-0" />,
   uploadButtonText = 'Tải tệp đính kèm',
   onUploadFile,
   onRemoveFile,
@@ -1223,7 +1239,7 @@ function FileUploadField({
             disabled={uploading || disabled}
             className="inline-flex shrink-0 items-center gap-1 rounded-full border border-rose-200 bg-rose-50 px-2.5 py-1 text-xs font-semibold text-rose-700 hover:bg-rose-100 cursor-pointer disabled:opacity-50"
           >
-            <span>✕</span>
+            <CloseIcon className="h-3.5 w-3.5" />
             <span>Gỡ file</span>
           </button>
         </div>
@@ -1474,7 +1490,11 @@ function LessonFormModal({
           <div className="flex items-center justify-between px-6 py-4 border-b border-line/60 bg-surface-subtle">
             <div>
               <h2 id="lesson-form-title" className="text-base font-bold text-ink flex items-center gap-1.5">
-                <span>{isEdit ? '✏️' : '✨'}</span>
+                {isEdit ? (
+                  <EditIcon className="h-4 w-4 text-teal shrink-0" />
+                ) : (
+                  <SparklesIcon className="h-4 w-4 text-teal shrink-0" />
+                )}
                 <span>{isEdit ? 'Chỉnh sửa bài học giáo trình' : 'Thêm bài học mới'}</span>
               </h2>
               <p className="text-xs text-ink-secondary mt-0.5">
@@ -1488,7 +1508,7 @@ function LessonFormModal({
               aria-label="Đóng hộp thoại"
               className="w-9 h-9 rounded-full flex items-center justify-center text-ink-muted hover:bg-surface hover:text-ink cursor-pointer disabled:opacity-50"
             >
-              ✕
+              <CloseIcon className="h-4 w-4" />
             </button>
           </div>
 
@@ -1499,7 +1519,7 @@ function LessonFormModal({
                 role="alert"
                 className="p-3.5 bg-rose-50 border border-rose-200 rounded-card text-xs md:text-sm text-rose-800 flex items-start gap-2"
               >
-                <span className="shrink-0">⚠️</span>
+                <AlertTriangleIcon className="h-4 w-4 shrink-0 text-rose-600 mt-0.5" />
                 <span>{formError}</span>
               </div>
             )}
@@ -1574,7 +1594,7 @@ function LessonFormModal({
                 uploading={uploadingContentFile}
                 uploadError={contentFileUploadError}
                 disabled={submitting}
-                icon="📄"
+                icon={<LeaveRequestIcon className="h-3.5 w-3.5 shrink-0" />}
                 uploadButtonText="Tải file nội dung"
                 onUploadFile={handleUploadContentFile}
                 onRemoveFile={handleRemoveContentFile}
@@ -1644,7 +1664,7 @@ function LessonFormModal({
                 uploading={uploadingHomeworkFile}
                 uploadError={homeworkFileUploadError}
                 disabled={submitting}
-                icon="📎"
+                icon={<PaperclipIcon className="h-3.5 w-3.5 shrink-0" />}
                 uploadButtonText="Tải tệp đính kèm"
                 onUploadFile={handleUploadHomeworkFile}
                 onRemoveFile={handleRemoveHomeworkFile}

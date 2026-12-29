@@ -4,6 +4,7 @@ import axiosClient from '../api/axiosClient';
 import { useAuth } from '../context/authContext';
 import { clearAuthSession, getStoredToken, updateStoredUser } from '../utils/authStorage';
 import { PrimaryButton } from './ui';
+import { BanIcon } from './RoxyIcons';
 
 export default function ProtectedRoute({ allowedRoles }) {
   const navigate = useNavigate();
@@ -68,8 +69,8 @@ export default function ProtectedRoute({ allowedRoles }) {
     return (
       <div className="flex min-h-[65vh] flex-col items-center justify-center bg-mint-canvas px-4 text-center">
         <div className="flex max-w-md flex-col items-center rounded-card-lg border border-line bg-surface p-6 md:p-8 shadow-card">
-          <div className="mb-4 flex h-16 w-16 items-center justify-center rounded-full bg-rose-100 text-3xl text-rose-600 shadow-xs">
-            🚫
+          <div className="mb-4 flex h-16 w-16 items-center justify-center rounded-full bg-rose-100 text-rose-600 shadow-xs">
+            <BanIcon className="h-8 w-8" />
           </div>
           <h1 className="mb-2 text-xl font-bold text-ink">
             403 — Không có quyền truy cập

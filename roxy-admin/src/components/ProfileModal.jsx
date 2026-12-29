@@ -3,6 +3,16 @@ import axiosClient from '../api/axiosClient';
 import ImageUpload from './ImageUpload';
 import { PrimaryButton, SecondaryButton } from './ui';
 import { updateStoredUser } from '../utils/authStorage';
+import {
+  AlertTriangleIcon,
+  BranchBuildingIcon,
+  CheckIcon,
+  CloseIcon,
+  CrownIcon,
+  StaffUsersIcon,
+  StudentsIcon,
+  TeacherAttendanceIcon,
+} from './RoxyIcons';
 
 function getInitials(name) {
   if (!name) return 'R';
@@ -16,31 +26,36 @@ function getRoleBadge(role) {
     case 'SuperAdmin':
       return (
         <span className="inline-flex items-center gap-1 rounded-full border border-amber-300 bg-amber-100 px-2.5 py-0.5 text-xs font-semibold text-amber-900">
-          👑 Quản trị cấp cao
+          <CrownIcon className="h-3.5 w-3.5" />
+          Quản trị cấp cao
         </span>
       );
     case 'BranchManager':
       return (
         <span className="inline-flex items-center gap-1 rounded-full border border-blue-300 bg-blue-100 px-2.5 py-0.5 text-xs font-semibold text-blue-900">
-          🏢 Quản lý cơ sở
+          <BranchBuildingIcon className="h-3.5 w-3.5" />
+          Quản lý cơ sở
         </span>
       );
     case 'Teacher':
       return (
         <span className="inline-flex items-center gap-1 rounded-full border border-indigo-300 bg-indigo-100 px-2.5 py-0.5 text-xs font-medium text-indigo-900">
-          👩‍🏫 Giáo viên
+          <TeacherAttendanceIcon className="h-3.5 w-3.5" />
+          Giáo viên
         </span>
       );
     case 'Parent':
       return (
         <span className="inline-flex items-center gap-1 rounded-full border border-emerald-300 bg-emerald-100 px-2.5 py-0.5 text-xs font-medium text-emerald-900">
-          👨‍👩‍👧 Phụ huynh
+          <StaffUsersIcon className="h-3.5 w-3.5" />
+          Phụ huynh
         </span>
       );
     case 'Student':
       return (
         <span className="inline-flex items-center gap-1 rounded-full border border-purple-300 bg-purple-100 px-2.5 py-0.5 text-xs font-medium text-purple-900">
-          🎒 Học viên
+          <StudentsIcon className="h-3.5 w-3.5" />
+          Học viên
         </span>
       );
     default:
@@ -191,7 +206,7 @@ export default function ProfileModal({ isOpen, onClose, currentUser, onUserUpdat
             className="flex h-8 w-8 items-center justify-center rounded-lg text-slate-400 hover:bg-slate-100 hover:text-slate-600 disabled:opacity-50 cursor-pointer"
             aria-label="Đóng hộp thoại"
           >
-            ✕
+            <CloseIcon className="h-4 w-4" />
           </button>
         </div>
 
@@ -240,14 +255,16 @@ export default function ProfileModal({ isOpen, onClose, currentUser, onUserUpdat
             </div>
 
             {error && (
-              <div className="rounded-lg border border-rose-200 bg-rose-50 px-3.5 py-2.5 text-xs text-rose-700">
-                ⚠️ {error}
+              <div className="flex items-start gap-2 rounded-lg border border-rose-200 bg-rose-50 px-3.5 py-2.5 text-xs text-rose-700">
+                <AlertTriangleIcon className="h-4 w-4 shrink-0 mt-0.5" />
+                <span>{error}</span>
               </div>
             )}
 
             {successMsg && (
-              <div className="rounded-lg border border-emerald-200 bg-emerald-50 px-3.5 py-2.5 text-xs font-medium text-emerald-800">
-                ✓ {successMsg}
+              <div className="flex items-start gap-2 rounded-lg border border-emerald-200 bg-emerald-50 px-3.5 py-2.5 text-xs font-medium text-emerald-800">
+                <CheckIcon className="h-4 w-4 shrink-0 mt-0.5" />
+                <span>{successMsg}</span>
               </div>
             )}
 

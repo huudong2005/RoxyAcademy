@@ -13,37 +13,55 @@ import {
   CustomSelect,
   Badge,
 } from '../components/ui';
+import {
+  AlertTriangleIcon,
+  BranchBuildingIcon,
+  CalendarIcon,
+  EditIcon,
+  GradesIcon,
+  LeaveRequestIcon,
+  LightbulbIcon,
+  MessagesIcon,
+  PinIcon,
+  SearchIcon,
+  SparklesIcon,
+  StarIcon,
+  TeacherAttendanceIcon,
+  ThumbsUpIcon,
+  TrophyIcon,
+  ZapIcon,
+} from '../components/RoxyIcons';
 
 // 5 giá trị Enum ExamType khớp chính xác 100% với DB CK_Grades_Type & Backend DTO
 const EXAM_TYPES = [
   {
     value: 'Quiz',
     label: 'Kiểm tra 15p',
-    icon: '⚡',
+    icon: <ZapIcon className="h-3 w-3 shrink-0" />,
     badgeClass: 'bg-purple-50 border-purple-200 text-purple-700',
   },
   {
     value: 'Midterm',
     label: 'Giữa kỳ',
-    icon: '📝',
+    icon: <LeaveRequestIcon className="h-3 w-3 shrink-0" />,
     badgeClass: 'bg-amber-50 border-amber-200 text-amber-800',
   },
   {
     value: 'Final',
     label: 'Cuối khóa',
-    icon: '🏆',
+    icon: <TrophyIcon className="h-3 w-3 shrink-0" />,
     badgeClass: 'bg-rose-50 border-rose-200 text-rose-700',
   },
   {
     value: 'Daily',
     label: 'Đánh giá ngày',
-    icon: '📅',
+    icon: <CalendarIcon className="h-3 w-3 shrink-0" />,
     badgeClass: 'bg-emerald-50 border-emerald-200 text-emerald-700',
   },
   {
     value: 'Other',
     label: 'Đánh giá khác',
-    icon: '📌',
+    icon: <PinIcon className="h-3 w-3 shrink-0" />,
     badgeClass: 'bg-slate-100 border-slate-200 text-slate-700',
   },
 ];
@@ -52,19 +70,23 @@ const EXAM_TYPE_MAP = Object.fromEntries(EXAM_TYPES.map((t) => [t.value, t]));
 
 const QUICK_FEEDBACK_CHIPS = [
   {
-    label: '🌟 Khen ngợi xuất sắc',
+    icon: <StarIcon className="h-3 w-3 shrink-0 text-gold-active" />,
+    label: 'Khen ngợi xuất sắc',
     text: 'Bé hoàn thành bài rất xuất sắc, hiểu bài sâu sắc và trình bày sạch đẹp. Cô khen ngợi con!',
   },
   {
-    label: '👍 Hoàn thành tốt',
+    icon: <ThumbsUpIcon className="h-3 w-3 shrink-0 text-teal" />,
+    label: 'Hoàn thành tốt',
     text: 'Con làm bài tốt, đạt yêu cầu bài học. Tiếp tục rèn luyện và phát huy ở các bài sau nhé!',
   },
   {
-    label: '✏️ Cần nắn nót hơn',
+    icon: <EditIcon className="h-3 w-3 shrink-0 text-teal" />,
+    label: 'Cần nắn nót hơn',
     text: 'Con nắm được kiến thức bài học nhưng cần chú ý viết chậm lại để nét chữ đều và đẹp hơn.',
   },
   {
-    label: '🌈 Tiến bộ vượt bậc',
+    icon: <SparklesIcon className="h-3 w-3 shrink-0 text-amber-600" />,
+    label: 'Tiến bộ vượt bậc',
     text: 'Bé có sự tự tin và tiến bộ rõ rệt so với giai đoạn trước. Cô rất tự hào về con!',
   },
 ];
@@ -158,7 +180,7 @@ function ScoreDisplay({ score, maxScore, compact = false }) {
   if (!hasScore) {
     return (
       <span className="inline-flex items-center gap-1.5 rounded-full bg-amber-50 px-2.5 py-0.5 text-xs font-medium text-amber-800 border border-amber-200 whitespace-nowrap">
-        <span>💬</span>
+        <MessagesIcon className="h-3.5 w-3.5 shrink-0" />
         <span>{compact ? 'Chỉ nhận xét' : 'Đánh giá định tính'}</span>
       </span>
     );
@@ -535,7 +557,7 @@ export default function Grades() {
           maxScore: maxScoreNum,
           teacherComment: formData.teacherComment.trim() || null,
         });
-        showToast('success', '✓ Đã cập nhật điểm số và nhận xét thành công!');
+        showToast('success', 'Đã cập nhật điểm số và nhận xét thành công!');
       } else {
         await axiosClient.post('/Grades', {
           studentId: Number(formData.studentId),
@@ -547,7 +569,7 @@ export default function Grades() {
           maxScore: maxScoreNum,
           teacherComment: formData.teacherComment.trim() || null,
         });
-        showToast('success', '✓ Đã lưu kết quả bài kiểm tra của học viên!');
+        showToast('success', 'Đã lưu kết quả bài kiểm tra của học viên!');
       }
 
       setIsModalOpen(false);
@@ -670,7 +692,7 @@ export default function Grades() {
               className="min-h-[44px]"
               options={[
                 { value: '', label: 'Tất cả loại bài' },
-                ...EXAM_TYPES.map((t) => ({ value: t.value, label: `${t.icon} ${t.label}` })),
+                ...EXAM_TYPES.map((t) => ({ value: t.value, label: t.label })),
               ]}
             />
           </div>
@@ -712,7 +734,10 @@ export default function Grades() {
       {/* Error State */}
       {error && (
         <div className="rounded-card border border-rose-200 bg-rose-50 p-4 text-rose-800 text-sm flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
-          <span>⚠️ {error}</span>
+          <span className="inline-flex items-center gap-2">
+            <AlertTriangleIcon className="h-4 w-4 shrink-0" />
+            <span>{error}</span>
+          </span>
           <SecondaryButton
             type="button"
             onClick={() => setReloadKey((k) => k + 1)}
@@ -738,8 +763,8 @@ export default function Grades() {
       {/* Empty States */}
       {!loading && !error && grades.length === 0 && (
         <Card className="px-6 py-12 text-center">
-          <div className="mx-auto mb-3 flex h-14 w-14 items-center justify-center rounded-full bg-surface-subtle text-2xl">
-            {hasActiveFilters ? '🔍' : '💯'}
+          <div className="mx-auto mb-3 flex h-14 w-14 items-center justify-center rounded-full bg-gold-soft text-teal">
+            {hasActiveFilters ? <SearchIcon className="h-7 w-7" /> : <GradesIcon className="h-7 w-7" />}
           </div>
           <h3 className="text-base font-bold text-ink">
             {hasActiveFilters
@@ -842,10 +867,11 @@ export default function Grades() {
                         </p>
                         {g.teacherComment && (
                           <p
-                            className="mt-0.5 truncate max-w-[155px] xl:max-w-[180px] text-xs text-ink-secondary italic"
+                            className="mt-0.5 flex items-center gap-1 truncate max-w-[155px] xl:max-w-[180px] text-xs text-ink-secondary italic"
                             title={g.teacherComment}
                           >
-                            💬 {g.teacherComment}
+                            <MessagesIcon className="h-3 w-3 shrink-0 text-ink-muted" />
+                            <span className="truncate">{g.teacherComment}</span>
                           </p>
                         )}
                       </td>
@@ -931,14 +957,21 @@ export default function Grades() {
 
                 {/* Dòng 3: Ngày thi + Người chấm */}
                 <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-xs text-ink-secondary">
-                  <span>📅 {formatDate(g.examDate)}</span>
-                  <span>👩‍🏫 {g.gradedByName || '—'}</span>
+                  <span className="inline-flex items-center gap-1">
+                    <CalendarIcon className="h-3.5 w-3.5 shrink-0 text-teal" />
+                    <span>{formatDate(g.examDate)}</span>
+                  </span>
+                  <span className="inline-flex items-center gap-1">
+                    <TeacherAttendanceIcon className="h-3.5 w-3.5 shrink-0 text-teal" />
+                    <span>{g.gradedByName || '—'}</span>
+                  </span>
                 </div>
 
                 {/* Dòng 4: Nhận xét giáo viên nếu có */}
                 {g.teacherComment && (
-                  <div className="bg-surface-subtle rounded-xl p-2.5 text-xs text-ink-secondary italic line-clamp-2">
-                    💬 {g.teacherComment}
+                  <div className="flex items-start gap-1.5 bg-surface-subtle rounded-xl p-2.5 text-xs text-ink-secondary italic">
+                    <MessagesIcon className="h-3.5 w-3.5 shrink-0 mt-0.5 text-ink-muted" />
+                    <span className="line-clamp-2">{g.teacherComment}</span>
                   </div>
                 )}
 
@@ -1068,7 +1101,7 @@ export default function Grades() {
                   </div>
                 ) : (
                   <div className="inline-flex items-center gap-2 rounded-full border border-gold/40 bg-surface px-3 py-1.5 text-xs font-semibold text-teal">
-                    <span>💬</span>
+                    <MessagesIcon className="h-3.5 w-3.5 shrink-0" />
                     <span>Đánh giá định tính sư phạm — Không áp điểm số</span>
                   </div>
                 )}
@@ -1080,7 +1113,8 @@ export default function Grades() {
                 <div className="mt-2.5 flex flex-wrap items-center gap-2.5 text-xs text-ink-secondary">
                   <ExamTypeBadge examType={detailGrade.examType} />
                   <span className="inline-flex items-center gap-1 rounded-full bg-surface/80 px-2.5 py-0.5 border border-line">
-                    📅 Ngày thi: {formatDate(detailGrade.examDate)}
+                    <CalendarIcon className="h-3.5 w-3.5 shrink-0 text-teal" />
+                    <span>Ngày thi: {formatDate(detailGrade.examDate)}</span>
                   </span>
                 </div>
               </div>
@@ -1114,8 +1148,9 @@ export default function Grades() {
                     {detailGrade.className || `Lớp #${detailGrade.classId}`}
                   </p>
                   {classMap.get(detailGrade.classId)?.branchName && (
-                    <p className="mt-0.5 text-xs text-ink-secondary">
-                      🏢 {classMap.get(detailGrade.classId).branchName}
+                    <p className="mt-0.5 flex items-center gap-1 text-xs text-ink-secondary">
+                      <BranchBuildingIcon className="h-3.5 w-3.5 shrink-0 text-teal" />
+                      <span>{classMap.get(detailGrade.classId).branchName}</span>
                     </p>
                   )}
                 </div>
@@ -1123,8 +1158,9 @@ export default function Grades() {
 
               {/* Khối Nhận xét Sư phạm của Giáo viên */}
               <div>
-                <h4 className="text-xs font-semibold uppercase tracking-wider text-ink-muted mb-2">
-                  📝 Lời nhận xét &amp; Đánh giá năng lực của Giáo viên
+                <h4 className="flex items-center gap-1.5 text-xs font-semibold uppercase tracking-wider text-ink-muted mb-2">
+                  <LeaveRequestIcon className="h-3.5 w-3.5 shrink-0 text-teal" />
+                  <span>Lời nhận xét &amp; Đánh giá năng lực của Giáo viên</span>
                 </h4>
                 {detailGrade.teacherComment ? (
                   <blockquote className="bg-gold-soft/40 border-l-4 border-gold p-4 rounded-r-card text-sm leading-relaxed text-ink whitespace-pre-line">
@@ -1228,8 +1264,9 @@ export default function Grades() {
             {/* Modal Body */}
             <form onSubmit={handleFormSubmit} className="flex-1 overflow-y-auto p-5 space-y-4">
               {formError && (
-                <div className="rounded-xl border border-rose-200 bg-rose-50 px-4 py-3 text-sm font-medium text-rose-800">
-                  ⚠️ {formError}
+                <div className="flex items-start gap-2 rounded-xl border border-rose-200 bg-rose-50 px-4 py-3 text-sm font-medium text-rose-800">
+                  <AlertTriangleIcon className="h-4 w-4 shrink-0 mt-0.5" />
+                  <span>{formError}</span>
                 </div>
               )}
 
@@ -1345,7 +1382,7 @@ export default function Grades() {
                     className="min-h-[44px]"
                     options={EXAM_TYPES.map((t) => ({
                       value: t.value,
-                      label: `${t.icon} ${t.label} (${t.value})`,
+                      label: `${t.label} (${t.value})`,
                     }))}
                   />
                 </div>
@@ -1413,8 +1450,9 @@ export default function Grades() {
                     / {formData.maxScore || 10}
                   </span>
                 </div>
-                <p className="mt-1.5 text-xs text-ink-muted">
-                  💡 Có thể để trống điểm nếu bài kiểm tra có nhận xét định tính của giáo viên
+                <p className="mt-1.5 flex items-center gap-1.5 text-xs text-ink-muted">
+                  <LightbulbIcon className="h-3.5 w-3.5 shrink-0 text-amber-600" />
+                  <span>Có thể để trống điểm nếu bài kiểm tra có nhận xét định tính của giáo viên</span>
                 </p>
                 {fieldErrors.score && (
                   <p className="mt-1 text-xs font-medium text-rose-600">{fieldErrors.score}</p>
@@ -1439,8 +1477,9 @@ export default function Grades() {
                   className="w-full rounded-2xl border border-line bg-surface px-4 py-3 text-sm text-ink placeholder:text-ink-muted transition-[border-color,box-shadow] duration-150 focus:border-gold focus:ring-2 focus:ring-gold/25 focus:outline-none"
                 />
                 {fieldErrors.hasContent && (
-                  <p className="mt-1.5 rounded-xl border border-rose-200 bg-rose-50 px-3 py-2 text-xs font-medium text-rose-700">
-                    ⚠️ {fieldErrors.hasContent}
+                  <p className="mt-1.5 flex items-start gap-1.5 rounded-xl border border-rose-200 bg-rose-50 px-3 py-2 text-xs font-medium text-rose-700">
+                    <AlertTriangleIcon className="h-3.5 w-3.5 shrink-0 mt-0.5" />
+                    <span>{fieldErrors.hasContent}</span>
                   </p>
                 )}
 
@@ -1454,9 +1493,10 @@ export default function Grades() {
                         key={chip.label}
                         type="button"
                         onClick={() => handleAppendQuickChip(chip.text)}
-                        className="min-h-[36px] rounded-full border border-line bg-surface-subtle px-3 py-1 text-xs font-medium text-ink-secondary hover:bg-gold-soft/70 hover:border-gold/40 hover:text-teal active:scale-[0.98] transition cursor-pointer"
+                        className="inline-flex items-center gap-1.5 min-h-[36px] rounded-full border border-line bg-surface-subtle px-3 py-1 text-xs font-medium text-ink-secondary hover:bg-gold-soft/70 hover:border-gold/40 hover:text-teal active:scale-[0.98] transition cursor-pointer"
                       >
-                        {chip.label}
+                        {chip.icon}
+                        <span>{chip.label}</span>
                       </button>
                     ))}
                   </div>

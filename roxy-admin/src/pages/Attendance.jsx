@@ -12,6 +12,17 @@ import {
   CustomSelect,
   Badge,
 } from '../components/ui';
+import {
+  AlertTriangleIcon,
+  CheckIcon,
+  CloseIcon,
+  DoorIcon,
+  InfoCircleIcon,
+  MailIcon,
+  SchoolIcon,
+  TeacherAttendanceIcon,
+  TimeclockIcon,
+} from '../components/RoxyIcons';
 
 const ABSENT_STATUSES = ['ExcusedAbsent', 'UnexcusedAbsent'];
 
@@ -539,7 +550,7 @@ export default function Attendance() {
       });
 
     if (evalItems.length === 0) {
-      setSaveSuccessMessage('✓ Đã lưu điểm danh thành công!');
+      setSaveSuccessMessage('Đã lưu điểm danh thành công!');
       setReloadAttendanceKey((k) => k + 1);
       setSaving(false);
       setTimeout(() => setSaveSuccessMessage(''), 4000);
@@ -552,7 +563,7 @@ export default function Attendance() {
         items: evalItems,
       });
 
-      setSaveSuccessMessage('✓ Đã lưu điểm danh và đánh giá sao buổi học thành công!');
+      setSaveSuccessMessage('Đã lưu điểm danh và đánh giá sao buổi học thành công!');
       setReloadAttendanceKey((k) => k + 1);
       setTimeout(() => setSaveSuccessMessage(''), 4000);
     } catch (evalErr) {
@@ -658,7 +669,7 @@ export default function Attendance() {
                       label: `${formatTime(s.startTime)} – ${formatTime(s.endTime)} • ${s.className} • ${
                         s.room || 'Chưa xếp phòng'
                       } • GV: ${s.mainTeacherName || 'Chưa phân công'} ${
-                        s.status === 'Completed' ? '✓ [Đã điểm danh]' : '⏳ [Chưa điểm danh]'
+                        s.status === 'Completed' ? '[Đã điểm danh]' : '[Chưa điểm danh]'
                       }`,
                     }))
               }
@@ -670,18 +681,29 @@ export default function Attendance() {
         {selectedSchedule && (
           <div className="pt-2.5 border-t border-line/60 flex flex-wrap items-center justify-between gap-2 text-xs">
             <div className="flex flex-wrap items-center gap-3 text-ink-secondary">
-              <span className="font-semibold text-teal">
-                🏫 {selectedSchedule.className}
+              <span className="inline-flex items-center gap-1.5 font-semibold text-teal">
+                <SchoolIcon className="h-4 w-4 shrink-0" />
+                <span>{selectedSchedule.className}</span>
               </span>
-              <span>
-                🕒 {formatTime(selectedSchedule.startTime)} –{' '}
-                {formatTime(selectedSchedule.endTime)}
+              <span className="inline-flex items-center gap-1">
+                <TimeclockIcon className="h-3.5 w-3.5 shrink-0" />
+                <span>
+                  {formatTime(selectedSchedule.startTime)} –{' '}
+                  {formatTime(selectedSchedule.endTime)}
+                </span>
               </span>
-              <span>🚪 {selectedSchedule.room || 'Chưa xếp phòng'}</span>
-              <span>👩‍🏫 GV chính: {selectedSchedule.mainTeacherName || 'Chưa phân công'}</span>
+              <span className="inline-flex items-center gap-1">
+                <DoorIcon className="h-3.5 w-3.5 shrink-0" />
+                <span>{selectedSchedule.room || 'Chưa xếp phòng'}</span>
+              </span>
+              <span className="inline-flex items-center gap-1">
+                <TeacherAttendanceIcon className="h-3.5 w-3.5 shrink-0" />
+                <span>GV chính: {selectedSchedule.mainTeacherName || 'Chưa phân công'}</span>
+              </span>
               {selectedSchedule.substituteTeacherName && (
-                <span className="text-amber-800 bg-amber-50 px-2 py-0.5 rounded-full border border-amber-200">
-                  ⚠️ Dạy thay: {selectedSchedule.substituteTeacherName}
+                <span className="inline-flex items-center gap-1 text-amber-800 bg-amber-50 px-2 py-0.5 rounded-full border border-amber-200">
+                  <AlertTriangleIcon className="h-3.5 w-3.5 shrink-0" />
+                  <span>Dạy thay: {selectedSchedule.substituteTeacherName}</span>
                 </span>
               )}
             </div>
@@ -706,22 +728,26 @@ export default function Attendance() {
             </span>
 
             <span className="inline-flex items-center gap-1 px-3 py-1 rounded-full text-xs font-semibold bg-emerald-50 text-emerald-700 border border-emerald-200">
-              <span>✓ Có mặt:</span>
+              <CheckIcon className="h-3.5 w-3.5 shrink-0" />
+              <span>Có mặt:</span>
               <span>{metrics.present}</span>
             </span>
 
             <span className="inline-flex items-center gap-1 px-3 py-1 rounded-full text-xs font-semibold bg-amber-50 text-amber-800 border border-amber-200">
-              <span>⏱ Đi trễ:</span>
+              <TimeclockIcon className="h-3.5 w-3.5 shrink-0" />
+              <span>Đi trễ:</span>
               <span>{metrics.late}</span>
             </span>
 
             <span className="inline-flex items-center gap-1 px-3 py-1 rounded-full text-xs font-semibold bg-blue-50 text-blue-700 border border-blue-200">
-              <span>✉ Nghỉ phép:</span>
+              <MailIcon className="h-3.5 w-3.5 shrink-0" />
+              <span>Nghỉ phép:</span>
               <span>{metrics.excused}</span>
             </span>
 
             <span className="inline-flex items-center gap-1 px-3 py-1 rounded-full text-xs font-semibold bg-rose-50 text-rose-700 border border-rose-200">
-              <span>✕ K.phép:</span>
+              <CloseIcon className="h-3.5 w-3.5 shrink-0" />
+              <span>K.phép:</span>
               <span>{metrics.unexcused}</span>
             </span>
 
@@ -738,7 +764,7 @@ export default function Attendance() {
       {/* BANNER THÔNG BÁO QUYỀN READ-ONLY */}
       {isFutureSchedule ? (
         <div className="rounded-card border border-amber-200 bg-amber-50 px-3.5 py-2.5 text-xs md:text-sm text-amber-800 flex items-center gap-2">
-          <span aria-hidden="true">ℹ️</span>
+          <InfoCircleIcon className="h-4 w-4 shrink-0" />
           <span>
             <strong>Chế độ chỉ xem:</strong> Buổi học chưa diễn ra. Chỉ có thể điểm danh và
             chấm sao từ ngày học trở đi.
@@ -746,14 +772,14 @@ export default function Attendance() {
         </div>
       ) : isManager ? (
         <div className="rounded-card border border-line bg-mint-canvas/70 px-3.5 py-2.5 text-xs text-teal flex items-center gap-2">
-          <span aria-hidden="true">ℹ️</span>
+          <InfoCircleIcon className="h-4 w-4 shrink-0" />
           <span>Quản lý chỉ xem, giáo viên phụ trách buổi học thực hiện điểm danh.</span>
         </div>
       ) : (
         selectedSchedule &&
         !canEditAttendance && (
           <div className="rounded-card border border-line bg-mint-canvas/70 p-3.5 text-xs md:text-sm text-teal flex items-center gap-2">
-            <span aria-hidden="true">ℹ️</span>
+            <InfoCircleIcon className="h-4 w-4 shrink-0" />
             <span>
               <strong>Chế độ chỉ xem:</strong> Bạn không có quyền chỉnh sửa điểm danh của buổi
               học này (chỉ giáo viên phụ trách buổi học mới có quyền chấm).
@@ -765,7 +791,7 @@ export default function Attendance() {
       {/* THÔNG BÁO LỖI HOẶC THÀNH CÔNG */}
       {saveSuccessMessage && (
         <div className="rounded-card border border-emerald-300 bg-emerald-50 p-3.5 text-xs md:text-sm text-emerald-800 font-semibold flex items-center gap-2 shadow-xs">
-          <span>✓</span>
+          <CheckIcon className="h-4 w-4 shrink-0" />
           <span>{saveSuccessMessage}</span>
         </div>
       )}
@@ -900,61 +926,65 @@ export default function Attendance() {
                                 student.status === 'Present'
                                   ? 'bg-emerald-600 text-white font-semibold shadow-xs'
                                   : 'text-ink-secondary hover:text-ink hover:bg-surface'
-                              }`}
+                              } inline-flex items-center gap-1`}
                             >
-                              ✓ Có mặt
+                              <CheckIcon className="h-3.5 w-3.5" />
+                              <span>Có mặt</span>
                             </button>
 
                             {/* Nút 2: Đi trễ */}
                             <button
                               type="button"
                               onClick={() => handleSetStatus(student.studentId, 'Late')}
-                              className={`px-3 py-1.5 text-xs rounded-full transition-[transform,background-color,border-color,color] duration-150 ease-out active:scale-95 cursor-pointer ${
+                              className={`px-3 py-1.5 text-xs rounded-full transition-[transform,background-color,border-color,color] duration-150 ease-out active:scale-95 cursor-pointer inline-flex items-center gap-1 ${
                                 student.status === 'Late'
                                   ? 'bg-amber-500 text-white font-semibold shadow-xs'
                                   : 'text-ink-secondary hover:text-ink hover:bg-surface'
                               }`}
                             >
-                              ⏱ Đi trễ
+                              <TimeclockIcon className="h-3.5 w-3.5" />
+                              <span>Đi trễ</span>
                             </button>
 
                             {/* Nút 3: Nghỉ có phép */}
                             <button
                               type="button"
                               onClick={() => handleSetStatus(student.studentId, 'ExcusedAbsent')}
-                              className={`px-3 py-1.5 text-xs rounded-full transition-[transform,background-color,border-color,color] duration-150 ease-out active:scale-95 cursor-pointer ${
+                              className={`px-3 py-1.5 text-xs rounded-full transition-[transform,background-color,border-color,color] duration-150 ease-out active:scale-95 cursor-pointer inline-flex items-center gap-1 ${
                                 student.status === 'ExcusedAbsent'
                                   ? 'bg-teal text-white font-semibold shadow-xs'
                                   : 'text-ink-secondary hover:text-ink hover:bg-surface'
                               }`}
                             >
-                              ✉ Có phép
+                              <MailIcon className="h-3.5 w-3.5" />
+                              <span>Có phép</span>
                             </button>
 
                             {/* Nút 4: Nghỉ không phép */}
                             <button
                               type="button"
                               onClick={() => handleSetStatus(student.studentId, 'UnexcusedAbsent')}
-                              className={`px-3 py-1.5 text-xs rounded-full transition-[transform,background-color,border-color,color] duration-150 ease-out active:scale-95 cursor-pointer ${
+                              className={`px-3 py-1.5 text-xs rounded-full transition-[transform,background-color,border-color,color] duration-150 ease-out active:scale-95 cursor-pointer inline-flex items-center gap-1 ${
                                 student.status === 'UnexcusedAbsent'
                                   ? 'bg-rose-600 text-white font-semibold shadow-xs'
                                   : 'text-ink-secondary hover:text-ink hover:bg-surface'
                               }`}
                             >
-                              ✕ K.phép
+                              <CloseIcon className="h-3.5 w-3.5" />
+                              <span>K.phép</span>
                             </button>
                           </div>
                         ) : (
                           /* Chế độ Read-Only: Badge tĩnh */
                           <div className="flex justify-center">
                             {student.status === 'Present' ? (
-                              <Badge variant="emerald">✓ Có mặt</Badge>
+                              <Badge variant="emerald"><CheckIcon className="h-3 w-3" /> Có mặt</Badge>
                             ) : student.status === 'Late' ? (
-                              <Badge variant="amber">⏱ Đi trễ</Badge>
+                              <Badge variant="amber"><TimeclockIcon className="h-3 w-3" /> Đi trễ</Badge>
                             ) : student.status === 'ExcusedAbsent' ? (
-                              <Badge variant="blue">✉ Nghỉ có phép</Badge>
+                              <Badge variant="blue"><MailIcon className="h-3 w-3" /> Nghỉ có phép</Badge>
                             ) : student.status === 'UnexcusedAbsent' ? (
-                              <Badge variant="rose">✕ Nghỉ không phép</Badge>
+                              <Badge variant="rose"><CloseIcon className="h-3 w-3" /> Nghỉ không phép</Badge>
                             ) : (
                               <Badge variant="neutral">Chưa điểm danh</Badge>
                             )}
@@ -1073,58 +1103,62 @@ export default function Attendance() {
                     <button
                       type="button"
                       onClick={() => handleSetStatus(student.studentId, 'Present')}
-                      className={`min-h-[44px] px-2 text-xs font-medium rounded-full transition-[transform,background-color,border-color,color] duration-150 ease-out active:scale-95 flex items-center justify-center ${
+                      className={`min-h-[44px] px-2 text-xs font-medium rounded-full transition-[transform,background-color,border-color,color] duration-150 ease-out active:scale-95 flex items-center justify-center gap-1 ${
                         student.status === 'Present'
                           ? 'bg-emerald-600 text-white font-semibold shadow-xs'
                           : 'bg-surface text-ink-secondary'
                       }`}
                     >
-                      ✓ Có mặt
+                      <CheckIcon className="h-3.5 w-3.5" />
+                      <span>Có mặt</span>
                     </button>
                     <button
                       type="button"
                       onClick={() => handleSetStatus(student.studentId, 'Late')}
-                      className={`min-h-[44px] px-2 text-xs font-medium rounded-full transition-[transform,background-color,border-color,color] duration-150 ease-out active:scale-95 flex items-center justify-center ${
+                      className={`min-h-[44px] px-2 text-xs font-medium rounded-full transition-[transform,background-color,border-color,color] duration-150 ease-out active:scale-95 flex items-center justify-center gap-1 ${
                         student.status === 'Late'
                           ? 'bg-amber-500 text-white font-semibold shadow-xs'
                           : 'bg-surface text-ink-secondary'
                       }`}
                     >
-                      ⏱ Đi trễ
+                      <TimeclockIcon className="h-3.5 w-3.5" />
+                      <span>Đi trễ</span>
                     </button>
                     <button
                       type="button"
                       onClick={() => handleSetStatus(student.studentId, 'ExcusedAbsent')}
-                      className={`min-h-[44px] px-2 text-xs font-medium rounded-full transition-[transform,background-color,border-color,color] duration-150 ease-out active:scale-95 flex items-center justify-center ${
+                      className={`min-h-[44px] px-2 text-xs font-medium rounded-full transition-[transform,background-color,border-color,color] duration-150 ease-out active:scale-95 flex items-center justify-center gap-1 ${
                         student.status === 'ExcusedAbsent'
                           ? 'bg-teal text-white font-semibold shadow-xs'
                           : 'bg-surface text-ink-secondary'
                       }`}
                     >
-                      ✉ Có phép
+                      <MailIcon className="h-3.5 w-3.5" />
+                      <span>Có phép</span>
                     </button>
                     <button
                       type="button"
                       onClick={() => handleSetStatus(student.studentId, 'UnexcusedAbsent')}
-                      className={`min-h-[44px] px-2 text-xs font-medium rounded-full transition-[transform,background-color,border-color,color] duration-150 ease-out active:scale-95 flex items-center justify-center ${
+                      className={`min-h-[44px] px-2 text-xs font-medium rounded-full transition-[transform,background-color,border-color,color] duration-150 ease-out active:scale-95 flex items-center justify-center gap-1 ${
                         student.status === 'UnexcusedAbsent'
                           ? 'bg-rose-600 text-white font-semibold shadow-xs'
                           : 'bg-surface text-ink-secondary'
                       }`}
                     >
-                      ✕ K.phép
+                      <CloseIcon className="h-3.5 w-3.5" />
+                      <span>K.phép</span>
                     </button>
                   </div>
                 ) : (
                   <div className="py-1">
                     {student.status === 'Present' ? (
-                      <Badge variant="emerald">✓ Có mặt</Badge>
+                      <Badge variant="emerald"><CheckIcon className="h-3 w-3" /> Có mặt</Badge>
                     ) : student.status === 'Late' ? (
-                      <Badge variant="amber">⏱ Đi trễ</Badge>
+                      <Badge variant="amber"><TimeclockIcon className="h-3 w-3" /> Đi trễ</Badge>
                     ) : student.status === 'ExcusedAbsent' ? (
-                      <Badge variant="blue">✉ Nghỉ có phép</Badge>
+                      <Badge variant="blue"><MailIcon className="h-3 w-3" /> Nghỉ có phép</Badge>
                     ) : student.status === 'UnexcusedAbsent' ? (
-                      <Badge variant="rose">✕ Nghỉ không phép</Badge>
+                      <Badge variant="rose"><CloseIcon className="h-3 w-3" /> Nghỉ không phép</Badge>
                     ) : (
                       <Badge variant="neutral">Chưa điểm danh</Badge>
                     )}

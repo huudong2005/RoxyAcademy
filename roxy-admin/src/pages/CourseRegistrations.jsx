@@ -12,6 +12,16 @@ import {
   InputPill,
   CustomSelect,
 } from '../components/ui';
+import {
+  AlertTriangleIcon,
+  CheckCircleIcon,
+  CheckIcon,
+  CloseIcon,
+  PhoneIcon,
+  RegistrationInboxIcon,
+  SparklesIcon,
+  XCircleIcon,
+} from '../components/RoxyIcons';
 
 const STATUS_META = {
   New: {
@@ -370,7 +380,11 @@ export default function CourseRegistrations() {
             toast.type === 'error' ? 'bg-rose-600 text-white' : 'bg-teal text-white'
           }`}
         >
-          <span>{toast.type === 'error' ? '❌' : '✓'}</span>
+          {toast.type === 'error' ? (
+            <XCircleIcon className="h-4 w-4 shrink-0" />
+          ) : (
+            <CheckIcon className="h-4 w-4 shrink-0" />
+          )}
           <span>{toast.message}</span>
         </div>
       )}
@@ -419,8 +433,8 @@ export default function CourseRegistrations() {
             </p>
             <p className="text-2xl font-bold text-teal mt-1 tabular-nums">{summaryCounts.total}</p>
           </div>
-          <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-gold-soft text-xl text-teal">
-            📩
+          <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-gold-soft text-teal">
+            <RegistrationInboxIcon className="h-5 w-5" />
           </div>
         </Card>
 
@@ -433,8 +447,8 @@ export default function CourseRegistrations() {
               {summaryCounts.New}
             </p>
           </div>
-          <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-blue-50 text-xl text-blue-700">
-            🆕
+          <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-blue-50 text-blue-700">
+            <SparklesIcon className="h-5 w-5" />
           </div>
         </Card>
 
@@ -447,8 +461,8 @@ export default function CourseRegistrations() {
               {summaryCounts.Contacted}
             </p>
           </div>
-          <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-amber-50 text-xl text-amber-700">
-            📞
+          <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-amber-50 text-amber-700">
+            <PhoneIcon className="h-5 w-5" />
           </div>
         </Card>
 
@@ -461,8 +475,8 @@ export default function CourseRegistrations() {
               {summaryCounts.Registered}
             </p>
           </div>
-          <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-emerald-50 text-xl text-emerald-700">
-            ✅
+          <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-emerald-50 text-emerald-700">
+            <CheckCircleIcon className="h-5 w-5" />
           </div>
         </Card>
       </div>
@@ -502,7 +516,7 @@ export default function CourseRegistrations() {
                 aria-label="Xóa từ khóa tìm kiếm"
                 className="absolute inset-y-0 right-3 flex items-center text-ink-muted hover:text-ink cursor-pointer"
               >
-                ✕
+                <CloseIcon className="h-4 w-4" />
               </button>
             )}
           </div>
@@ -550,7 +564,7 @@ export default function CourseRegistrations() {
       <Card className="overflow-hidden">
         {error && (
           <div className="p-4 bg-rose-50 border-b border-rose-200 text-xs text-rose-700 flex items-center gap-2">
-            <span>⚠️</span>
+            <AlertTriangleIcon className="h-4 w-4 shrink-0" />
             <span>{error}</span>
           </div>
         )}
@@ -562,8 +576,8 @@ export default function CourseRegistrations() {
           </div>
         ) : filteredRegistrations.length === 0 ? (
           <div className="flex flex-col items-center justify-center py-16 px-4 text-center">
-            <div className="w-16 h-16 rounded-full bg-surface-subtle border border-line flex items-center justify-center text-3xl mb-3 text-ink-muted">
-              📩
+            <div className="w-16 h-16 rounded-full bg-surface-subtle border border-line flex items-center justify-center mb-3 text-ink-muted">
+              <RegistrationInboxIcon className="h-7 w-7" />
             </div>
             <h3 className="text-base font-bold text-ink">Chưa có yêu cầu đăng ký nào</h3>
             <p className="text-xs text-ink-secondary mt-1 max-w-sm">
@@ -846,7 +860,7 @@ function CourseRegistrationDetailModal({
                     href={`tel:${registration.parentPhone}`}
                     className="inline-flex items-center gap-1.5 text-xs font-semibold text-teal hover:underline mt-1 tabular-nums"
                   >
-                    <span>📞</span>
+                    <PhoneIcon className="h-3.5 w-3.5 shrink-0" />
                     <span>{registration.parentPhone}</span>
                   </a>
                 ) : (
@@ -957,7 +971,7 @@ function CourseRegistrationDetailModal({
 
             {submitError && (
               <div className="p-3 rounded-xl bg-rose-50 border border-rose-200 text-xs text-rose-700 flex items-start gap-2">
-                <span className="shrink-0">❌</span>
+                <XCircleIcon className="h-4 w-4 shrink-0 text-rose-600 mt-0.5" />
                 <span>{submitError}</span>
               </div>
             )}

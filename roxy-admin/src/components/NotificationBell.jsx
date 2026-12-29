@@ -1,6 +1,20 @@
 import { useState, useEffect, useRef } from 'react';
 import { useNavigate } from 'react-router-dom';
 import axiosClient from '../api/axiosClient';
+import {
+  AttendanceCheckIcon,
+  BellIcon,
+  BellOffIcon,
+  CalendarIcon,
+  GradesIcon,
+  HomeworkIcon,
+  LeaveRequestIcon,
+  MailIcon,
+  NewsfeedIcon,
+  PaymentIcon,
+  SchoolIcon,
+  TuitionIcon,
+} from './RoxyIcons';
 import { getStoredUser } from '../utils/authStorage';
 
 function formatRelativeTime(dateString) {
@@ -37,28 +51,28 @@ function formatRelativeTime(dateString) {
 function getNotificationIcon(type) {
   switch (type) {
     case 'Tuition':
-      return '💰';
+      return <TuitionIcon className="h-[18px] w-[18px]" />;
     case 'Payment':
-      return '💳';
+      return <PaymentIcon className="h-[18px] w-[18px]" />;
     case 'Schedule':
-      return '📅';
+      return <CalendarIcon className="h-[18px] w-[18px]" />;
     case 'Attendance':
-      return '📋';
+      return <AttendanceCheckIcon className="h-[18px] w-[18px]" />;
     case 'Homework':
-      return '📚';
+      return <HomeworkIcon className="h-[18px] w-[18px]" />;
     case 'Grade':
-      return '💯';
+      return <GradesIcon className="h-[18px] w-[18px]" />;
     case 'LeaveRequest':
-      return '📝';
+      return <LeaveRequestIcon className="h-[18px] w-[18px]" />;
     case 'Class':
     case 'StudentClass':
-      return '🏫';
+      return <SchoolIcon className="h-[18px] w-[18px]" />;
     case 'Newsfeed':
-      return '📰';
+      return <NewsfeedIcon className="h-[18px] w-[18px]" />;
     case 'CourseRegistration':
-      return '📩';
+      return <MailIcon className="h-[18px] w-[18px]" />;
     default:
-      return '🔔';
+      return <BellIcon className="h-[18px] w-[18px]" />;
   }
 }
 
@@ -313,8 +327,8 @@ export default function NotificationBell() {
             ) : notifications.length === 0 ? (
               /* Empty State */
               <div className="flex flex-col items-center justify-center py-10 px-4 text-center">
-                <div className="w-12 h-12 rounded-full bg-slate-100 flex items-center justify-center text-2xl mb-2 text-slate-400">
-                  🔕
+                <div className="w-12 h-12 rounded-full bg-slate-100 flex items-center justify-center mb-2 text-slate-400">
+                  <BellOffIcon className="h-6 w-6" />
                 </div>
                 <p className="text-sm font-semibold text-slate-700">Không có thông báo mới</p>
                 <p className="text-xs text-slate-400 mt-1">

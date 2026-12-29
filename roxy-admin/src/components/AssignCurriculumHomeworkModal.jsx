@@ -8,6 +8,14 @@ import {
   PrimaryButton,
   SecondaryButton,
 } from './ui';
+import {
+  AlertTriangleIcon,
+  CheckIcon,
+  InfoCircleIcon,
+  LinkIcon,
+  PaperclipIcon,
+  SparklesIcon,
+} from './RoxyIcons';
 
 export default function AssignCurriculumHomeworkModal({
   open,
@@ -255,7 +263,7 @@ function AssignCurriculumHomeworkModalContent({
             role="alert"
             className="mb-4 rounded-xl bg-rose-50 border border-rose-200 p-3 text-xs text-rose-700 flex items-start gap-2"
           >
-            <span className="shrink-0">⚠️</span>
+            <AlertTriangleIcon className="h-4 w-4 shrink-0 mt-0.5" />
             <span>{submitError}</span>
           </div>
         )}
@@ -348,8 +356,9 @@ function AssignCurriculumHomeworkModalContent({
                   <span>Đang tải giáo trình của lớp...</span>
                 </div>
               ) : optionsError ? (
-                <div className="rounded-xl bg-rose-50 border border-rose-200 p-3 text-xs text-rose-700">
-                  ⚠️ {optionsError}
+                <div className="flex items-start gap-2 rounded-xl bg-rose-50 border border-rose-200 p-3 text-xs text-rose-700">
+                  <AlertTriangleIcon className="h-4 w-4 shrink-0 mt-0.5" />
+                  <span>{optionsError}</span>
                 </div>
               ) : !classId ? (
                 <div className="py-6 text-center text-xs text-ink-muted">
@@ -367,8 +376,9 @@ function AssignCurriculumHomeworkModalContent({
               ) : (
                 <>
                   {!curriculumData?.suggestedLessonId && (
-                    <div className="rounded-xl bg-amber-50 border border-amber-200 px-3 py-2 text-[11px] text-amber-900">
-                      ℹ️ Tất cả các bài giáo trình của khóa này đều đã từng được giao cho lớp. Bạn vẫn có thể chọn một bài bên dưới nếu muốn giao lại.
+                    <div className="flex items-start gap-2 rounded-xl bg-amber-50 border border-amber-200 px-3 py-2 text-[11px] text-amber-900">
+                      <InfoCircleIcon className="h-4 w-4 shrink-0 mt-0.5" />
+                      <span>Tất cả các bài giáo trình của khóa này đều đã từng được giao cho lớp. Bạn vẫn có thể chọn một bài bên dưới nếu muốn giao lại.</span>
                     </div>
                   )}
 
@@ -419,12 +429,14 @@ function AssignCurriculumHomeworkModalContent({
                             <div className="flex flex-wrap items-center gap-1.5 shrink-0">
                               {lesson.isSuggested && (
                                 <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full bg-gold text-teal text-[10px] font-bold uppercase tracking-wide">
-                                  ✨ Gợi ý tiếp theo
+                                  <SparklesIcon className="h-3 w-3" />
+                                  Gợi ý tiếp theo
                                 </span>
                               )}
                               {lesson.alreadyAssigned ? (
                                 <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-emerald-50 text-emerald-800 border border-emerald-200 text-[10px] font-semibold">
-                                  ✓ Đã giao
+                                  <CheckIcon className="h-3 w-3" />
+                                  Đã giao
                                   {lesson.assignedCount > 1 ? ` (${lesson.assignedCount} lần)` : ''}
                                   {lesson.lastAssignedAt ? ` • ${formatDate(lesson.lastAssignedAt)}` : ''}
                                 </span>
@@ -476,7 +488,7 @@ function AssignCurriculumHomeworkModalContent({
                       rel="noopener noreferrer"
                       className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-gold-soft/80 hover:bg-gold-soft border border-gold/40 text-[11px] font-semibold text-teal"
                     >
-                      <span>📎</span>
+                      <PaperclipIcon className="h-3.5 w-3.5" />
                       <span>File mẫu đính kèm</span>
                     </a>
                   ) : (
@@ -492,7 +504,7 @@ function AssignCurriculumHomeworkModalContent({
                       rel="noopener noreferrer"
                       className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-blue-50 hover:bg-blue-100 border border-blue-200 text-[11px] font-semibold text-blue-700"
                     >
-                      <span>🔗</span>
+                      <LinkIcon className="h-3.5 w-3.5" />
                       <span>Link tham khảo</span>
                     </a>
                   ) : (
@@ -560,7 +572,7 @@ function AssignCurriculumHomeworkModalContent({
                 className="rounded-card border-2 border-amber-300 bg-amber-50 p-4 space-y-3"
               >
                 <div className="flex items-start gap-2.5">
-                  <span className="text-base shrink-0">⚠️</span>
+                  <AlertTriangleIcon className="h-4 w-4 shrink-0 text-amber-700 mt-0.5" />
                   <div className="space-y-1">
                     <h4
                       id="duplicate-confirm-title"

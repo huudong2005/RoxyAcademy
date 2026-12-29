@@ -19,6 +19,14 @@ import {
   SecondaryButton,
   StatCard,
 } from '../components/ui';
+import {
+  AlertTriangleIcon,
+  CalendarIcon,
+  LeaveRequestIcon,
+  SchoolIcon,
+  StudentsIcon,
+  TeacherAttendanceIcon,
+} from '../components/RoxyIcons';
 
 const SCHEDULE_STATUS_MAP = {
   Scheduled: {
@@ -167,8 +175,8 @@ export default function Dashboard() {
     return (
       <div className="max-w-7xl mx-auto">
         <Card large className="border-rose-200 p-8 text-center">
-          <div className="mx-auto mb-3 flex h-12 w-12 items-center justify-center rounded-full bg-rose-50 text-xl text-rose-600">
-            ⚠️
+          <div className="mx-auto mb-3 flex h-12 w-12 items-center justify-center rounded-full bg-rose-50 text-rose-600">
+            <AlertTriangleIcon className="h-6 w-6" />
           </div>
           <h2 className="text-base font-semibold text-ink">
             Không tải được bảng tổng quan
@@ -242,7 +250,7 @@ export default function Dashboard() {
         : isStudent
         ? 'Hồ sơ đang kích hoạt'
         : 'Trạng thái Đang học',
-      icon: '🎓',
+      icon: <StudentsIcon className="h-4 w-4" />,
       accent: 'teal',
       to: isFamily ? '/students' : '/students?status=Active',
     },
@@ -258,7 +266,7 @@ export default function Dashboard() {
         (overview.upcomingClasses ?? 0) > 0
           ? `${overview.upcomingClasses} lớp sắp mở`
           : 'Đang diễn ra',
-      icon: '🏫',
+      icon: <SchoolIcon className="h-4 w-4" />,
       accent: 'teal',
       to: '/classes?status=Ongoing',
     },
@@ -271,7 +279,7 @@ export default function Dashboard() {
             note: isBranchManager
               ? 'Đang công tác tại cơ sở'
               : 'Đang công tác toàn hệ thống',
-            icon: '👩‍🏫',
+            icon: <TeacherAttendanceIcon className="h-4 w-4" />,
             accent: 'teal',
             to: null,
           },
@@ -285,7 +293,7 @@ export default function Dashboard() {
         (overview.pendingLeaveRequests ?? 0) > 0
           ? 'Đang chờ xử lý'
           : 'Không có đơn chờ duyệt',
-      icon: '📝',
+      icon: <LeaveRequestIcon className="h-4 w-4" />,
       accent: 'teal',
       to: '/leave-requests?status=Pending',
     },
@@ -699,8 +707,8 @@ export default function Dashboard() {
 
             {todaySchedules.length === 0 ? (
               <div className="py-10 text-center">
-                <div className="mx-auto mb-3 flex h-12 w-12 items-center justify-center rounded-full bg-mint-canvas text-xl">
-                  📅
+                <div className="mx-auto mb-3 flex h-12 w-12 items-center justify-center rounded-full bg-mint-canvas text-teal">
+                  <CalendarIcon className="h-6 w-6" />
                 </div>
                 <p className="text-sm font-semibold text-ink">
                   Hôm nay chưa có buổi học nào

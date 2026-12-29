@@ -9,6 +9,12 @@ import {
   PageHeader,
   SecondaryButton,
 } from '../components/ui';
+import {
+  AlertTriangleIcon,
+  CloseIcon,
+  CurriculumIcon,
+  InfoCircleIcon,
+} from '../components/RoxyIcons';
 
 const ALLOWED_ROLES = ['SuperAdmin', 'BranchManager', 'Teacher'];
 
@@ -100,9 +106,7 @@ export default function Curriculum() {
 
       {!isSuperAdmin && (
         <div className="rounded-card border border-gold/40 bg-gold-soft/60 px-4 py-3 text-xs md:text-sm text-teal flex items-start gap-2.5">
-          <span className="shrink-0 text-base leading-none mt-0.5" aria-hidden="true">
-            ℹ️
-          </span>
+          <InfoCircleIcon className="h-4 w-4 shrink-0 mt-0.5" />
           <span>
             <strong>Chế độ chỉ đọc:</strong> Bạn có thể xem chi tiết nội dung bài học, tải tệp đính kèm và mở liên kết bài tập mẫu. Chỉ Quản trị cấp cao mới có quyền soạn hoặc chỉnh sửa giáo trình.
           </span>
@@ -136,7 +140,7 @@ export default function Curriculum() {
                 aria-label="Xóa từ khóa tìm kiếm"
                 className="absolute inset-y-0 right-3 flex items-center text-ink-muted hover:text-ink cursor-pointer"
               >
-                ✕
+                <CloseIcon className="h-4 w-4" />
               </button>
             )}
           </div>
@@ -152,7 +156,7 @@ export default function Curriculum() {
         <Card className="p-5 border-rose-200 bg-rose-50/70">
           <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
             <div className="flex items-start gap-2.5 text-sm text-rose-800">
-              <span className="shrink-0">⚠️</span>
+              <AlertTriangleIcon className="h-4 w-4 shrink-0 mt-0.5" />
               <span>{error}</span>
             </div>
             <SecondaryButton
@@ -173,8 +177,8 @@ export default function Curriculum() {
         </Card>
       ) : filteredCourses.length === 0 ? (
         <Card className="flex flex-col items-center justify-center py-16 px-4 text-center">
-          <div className="w-16 h-16 rounded-full bg-surface-subtle border border-line flex items-center justify-center text-3xl mb-3 text-ink-muted">
-            📘
+          <div className="w-16 h-16 rounded-full bg-surface-subtle border border-line flex items-center justify-center mb-3 text-teal">
+            <CurriculumIcon className="h-7 w-7" />
           </div>
           <h3 className="text-base font-bold text-ink">
             {searchTerm ? 'Không tìm thấy khóa học phù hợp' : 'Chưa có khóa học nào trong phạm vi xem'}

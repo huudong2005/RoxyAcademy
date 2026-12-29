@@ -20,6 +20,18 @@ import {
   CustomSelect,
   ComboInput,
 } from '../components/ui';
+import {
+  AlertTriangleIcon,
+  CheckCircleIcon,
+  CheckIcon,
+  CloseIcon,
+  CoursesIcon,
+  CurriculumIcon,
+  EditIcon,
+  PauseCircleIcon,
+  SparklesIcon,
+  XCircleIcon,
+} from '../components/RoxyIcons';
 
 const DURATION_UNIT_SUGGESTIONS = ['buổi/tháng', 'buổi', 'phút/case', 'ngày/tuần'];
 
@@ -237,7 +249,11 @@ export default function Courses() {
               : 'bg-teal text-white'
           }`}
         >
-          <span>{toastMessage.type === 'error' ? '❌' : '✓'}</span>
+          {toastMessage.type === 'error' ? (
+            <XCircleIcon className="h-4 w-4 shrink-0" />
+          ) : (
+            <CheckIcon className="h-4 w-4 shrink-0" />
+          )}
           <span>{toastMessage.message}</span>
         </div>
       )}
@@ -269,8 +285,8 @@ export default function Courses() {
             <p className="text-[11px] font-semibold text-ink-muted uppercase tracking-wider">Tổng số khóa học</p>
             <p className="text-2xl font-bold text-teal mt-1 tabular-nums">{stats.total}</p>
           </div>
-          <div className="flex h-11 w-11 items-center justify-center rounded-full bg-gold-soft text-xl text-teal">
-            📚
+          <div className="flex h-11 w-11 items-center justify-center rounded-full bg-gold-soft text-teal">
+            <CoursesIcon className="h-5 w-5" />
           </div>
         </Card>
 
@@ -279,8 +295,8 @@ export default function Courses() {
             <p className="text-[11px] font-semibold text-ink-muted uppercase tracking-wider">Đang kích hoạt</p>
             <p className="text-2xl font-bold text-emerald-700 mt-1 tabular-nums">{stats.active}</p>
           </div>
-          <div className="flex h-11 w-11 items-center justify-center rounded-full bg-emerald-50 text-xl text-emerald-700">
-            ✅
+          <div className="flex h-11 w-11 items-center justify-center rounded-full bg-emerald-50 text-emerald-700">
+            <CheckCircleIcon className="h-5 w-5" />
           </div>
         </Card>
 
@@ -289,8 +305,8 @@ export default function Courses() {
             <p className="text-[11px] font-semibold text-ink-muted uppercase tracking-wider">Tạm ngưng</p>
             <p className="text-2xl font-bold text-ink-muted mt-1 tabular-nums">{stats.inactive}</p>
           </div>
-          <div className="flex h-11 w-11 items-center justify-center rounded-full bg-surface-subtle text-xl text-ink-muted">
-            ⏸️
+          <div className="flex h-11 w-11 items-center justify-center rounded-full bg-surface-subtle text-ink-muted">
+            <PauseCircleIcon className="h-5 w-5" />
           </div>
         </Card>
       </div>
@@ -319,7 +335,7 @@ export default function Courses() {
                 aria-label="Xóa từ khóa tìm kiếm"
                 className="absolute inset-y-0 right-3 flex items-center text-ink-muted hover:text-ink cursor-pointer"
               >
-                ✕
+                <CloseIcon className="h-4 w-4" />
               </button>
             )}
           </div>
@@ -353,7 +369,7 @@ export default function Courses() {
       <Card className="overflow-hidden">
         {error && (
           <div className="p-4 bg-rose-50 border-b border-rose-200 text-xs text-rose-700 flex items-center gap-2">
-            <span>⚠️</span>
+            <AlertTriangleIcon className="h-4 w-4 shrink-0" />
             <span>{error}</span>
           </div>
         )}
@@ -365,8 +381,8 @@ export default function Courses() {
           </div>
         ) : filteredCourses.length === 0 ? (
           <div className="flex flex-col items-center justify-center py-16 px-4 text-center">
-            <div className="w-16 h-16 rounded-full bg-surface-subtle border border-line flex items-center justify-center text-3xl mb-3 text-ink-muted">
-              📖
+            <div className="w-16 h-16 rounded-full bg-surface-subtle border border-line flex items-center justify-center mb-3 text-teal">
+              <CurriculumIcon className="h-7 w-7" />
             </div>
             <h3 className="text-base font-bold text-ink">Không tìm thấy khóa học nào</h3>
             <p className="text-xs text-ink-secondary mt-1 max-w-sm">
@@ -450,7 +466,7 @@ export default function Courses() {
                               title="Xem giáo trình khóa học"
                               className="inline-flex h-9 items-center gap-1.5 rounded-full border border-gold/40 bg-gold-soft/75 px-3 text-xs font-semibold text-teal hover:bg-gold-soft hover:border-gold/60 active:scale-95 transition-[transform,background-color,border-color] duration-150"
                             >
-                              <span aria-hidden="true">📘</span>
+                              <CurriculumIcon className="h-3.5 w-3.5 shrink-0" />
                               <span>Giáo trình</span>
                             </Link>
                             <IconButton
@@ -550,7 +566,7 @@ export default function Courses() {
                         to={`/courses/${c.id}/curriculum`}
                         className="mr-auto inline-flex min-h-[38px] items-center gap-1.5 rounded-full border border-gold/40 bg-gold-soft/75 px-3.5 py-1.5 text-xs font-semibold text-teal hover:bg-gold-soft active:scale-95 transition-[transform,background-color,border-color] duration-150"
                       >
-                        <span aria-hidden="true">📘</span>
+                        <CurriculumIcon className="h-3.5 w-3.5 shrink-0" />
                         <span>Giáo trình</span>
                       </Link>
                       <SecondaryButton
@@ -599,8 +615,8 @@ export default function Courses() {
             className="relative w-full max-w-md bg-surface rounded-card-lg shadow-modal border border-line/60 p-6 overflow-hidden modal-panel"
           >
             <div className="flex items-center gap-3.5 mb-4">
-              <div className="flex h-12 w-12 shrink-0 items-center justify-center rounded-full bg-rose-100 text-rose-600 text-2xl">
-                ⚠️
+              <div className="flex h-12 w-12 shrink-0 items-center justify-center rounded-full bg-rose-100 text-rose-600">
+                <AlertTriangleIcon className="h-6 w-6" />
               </div>
               <div>
                 <h3 className="text-base font-bold text-ink">Xác nhận xóa khóa học</h3>
@@ -616,7 +632,7 @@ export default function Courses() {
 
             {deleteError && (
               <div className="mb-4 p-3 bg-rose-50 border border-rose-200 rounded-card text-xs text-rose-800 flex items-start gap-2">
-                <span className="shrink-0 text-sm">❌</span>
+                <XCircleIcon className="h-4 w-4 shrink-0 text-rose-600 mt-0.5" />
                 <span>{deleteError}</span>
               </div>
             )}
@@ -833,7 +849,11 @@ function CourseFormModal({ mode, course, onClose, onSuccess }) {
           <div className="flex items-center justify-between px-5 sm:px-6 py-4 border-b border-line/60 bg-surface-subtle shrink-0">
             <div className="min-w-0 pr-3">
               <h2 className="text-base sm:text-lg font-bold text-ink flex items-center gap-2">
-                <span aria-hidden="true">{isEdit ? '✏️' : '✨'}</span>
+                {isEdit ? (
+                  <EditIcon className="h-4 w-4 text-teal shrink-0" />
+                ) : (
+                  <SparklesIcon className="h-4 w-4 text-teal shrink-0" />
+                )}
                 <span className="truncate">{isEdit ? 'Chỉnh sửa Khóa học' : 'Thêm Khóa học mới'}</span>
               </h2>
               <p className="text-xs text-ink-secondary mt-0.5 truncate">
@@ -849,7 +869,7 @@ function CourseFormModal({ mode, course, onClose, onSuccess }) {
               aria-label="Đóng hộp thoại"
               className="w-9 h-9 shrink-0 rounded-full flex items-center justify-center text-ink-muted hover:bg-surface hover:text-ink transition-colors cursor-pointer disabled:opacity-50"
             >
-              ✕
+              <CloseIcon className="h-4 w-4" />
             </button>
           </div>
 
@@ -857,7 +877,7 @@ function CourseFormModal({ mode, course, onClose, onSuccess }) {
           <div className="p-5 sm:p-6 space-y-6 overflow-y-auto flex-1 min-h-0">
             {formError && (
               <div className="p-3.5 bg-rose-50 border border-rose-200 rounded-card text-xs text-rose-800 flex items-start gap-2">
-                <span className="shrink-0 text-sm">⚠️</span>
+                <AlertTriangleIcon className="h-4 w-4 shrink-0 text-rose-600 mt-0.5" />
                 <span>{formError}</span>
               </div>
             )}
@@ -995,7 +1015,7 @@ function CourseFormModal({ mode, course, onClose, onSuccess }) {
                       disabled={uploadingImage || submitting}
                       className="inline-flex items-center gap-1.5 rounded-full border border-rose-200 bg-rose-50/70 px-3.5 py-2 text-xs font-semibold text-rose-700 hover:bg-rose-100 active:scale-[0.98] transition-[transform,background-color,border-color] duration-150 cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed"
                     >
-                      <span aria-hidden="true">✕</span>
+                      <CloseIcon className="h-3.5 w-3.5" />
                       <span>Xóa ảnh</span>
                     </button>
                   )}

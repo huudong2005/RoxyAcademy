@@ -16,6 +16,25 @@ import {
   CustomSelect,
 } from '../components/ui';
 import { getPositionMeta } from '../utils/personnelPositions';
+import {
+  AlertTriangleIcon,
+  AttendanceCheckIcon,
+  BranchBuildingIcon,
+  CalendarIcon,
+  CheckIcon,
+  CloseIcon,
+  EditIcon,
+  HourglassIcon,
+  LeaveRequestIcon,
+  LockIcon,
+  MessagesIcon,
+  RefreshIcon,
+  SchoolIcon,
+  StudentsIcon,
+  TeacherAttendanceIcon,
+  TimeclockIcon,
+  ZapIcon,
+} from '../components/RoxyIcons';
 
 const REQUESTER_FILTER_OPTIONS = [
   { value: 'all', label: 'Tất cả đối tượng' },
@@ -872,13 +891,18 @@ export default function LeaveRequests() {
               : 'bg-rose-50 text-rose-900 border-rose-300'
           }`}
         >
-          <span className="text-base">{toast.type === 'success' ? '✓' : '⚠️'}</span>
+          {toast.type === 'success' ? (
+            <CheckIcon className="h-4 w-4 shrink-0" />
+          ) : (
+            <AlertTriangleIcon className="h-4 w-4 shrink-0" />
+          )}
           <span>{toast.message}</span>
           <button
             onClick={() => setToast(null)}
-            className="ml-2 text-slate-400 hover:text-slate-600 font-bold"
+            aria-label="Đóng thông báo"
+            className="ml-2 text-slate-400 hover:text-slate-600 font-bold cursor-pointer"
           >
-            ✕
+            <CloseIcon className="h-3.5 w-3.5" />
           </button>
         </div>
       )}
@@ -905,7 +929,7 @@ export default function LeaveRequests() {
           className="rounded-card border border-amber-200 bg-amber-50 p-4 text-amber-900 shadow-xs flex items-start justify-between gap-3"
         >
           <div className="flex items-start gap-2.5 text-sm">
-            <span className="text-base shrink-0 mt-0.5">⚠️</span>
+            <AlertTriangleIcon className="h-4 w-4 shrink-0 mt-0.5 text-amber-700" />
             <div className="space-y-1.5">
               <p className="font-semibold">
                 {skippedBanner.message}
@@ -926,7 +950,7 @@ export default function LeaveRequests() {
             aria-label="Đóng thông báo"
             className="shrink-0 min-h-[32px] min-w-[32px] flex items-center justify-center rounded-lg text-amber-700 hover:bg-amber-100 hover:text-amber-900 font-bold cursor-pointer"
           >
-            ✕
+            <CloseIcon className="h-4 w-4" />
           </button>
         </div>
       )}
@@ -956,7 +980,7 @@ export default function LeaveRequests() {
                 className="absolute inset-y-0 right-0 pr-3 flex items-center text-ink-muted hover:text-ink text-xs cursor-pointer"
                 aria-label="Xóa từ khóa"
               >
-                ✕
+                <CloseIcon className="h-3.5 w-3.5" />
               </button>
             )}
           </div>
@@ -1017,7 +1041,7 @@ export default function LeaveRequests() {
                   title="Chi nhánh bị khóa theo quyền quản lý cơ sở"
                   className="w-full h-10 px-4 flex items-center gap-1.5 text-sm bg-surface-subtle border border-line rounded-full text-ink-muted cursor-not-allowed select-none truncate"
                 >
-                  <span className="shrink-0">🔒</span>
+                  <LockIcon className="h-3.5 w-3.5 shrink-0" />
                   <span className="truncate">
                     {branches.find((b) => b.id === currentUser.branchId)?.branchName || 'Cơ sở của tôi'}
                   </span>
@@ -1046,11 +1070,11 @@ export default function LeaveRequests() {
           {/* Pills trạng thái */}
           <div className="flex flex-wrap items-center gap-1.5">
             {[
-              { key: 'all', label: 'Tất cả', count: statusCounts.all },
-              { key: 'Pending', label: '⏳ Chờ duyệt', count: statusCounts.Pending },
-              { key: 'Approved', label: '✓ Đã duyệt', count: statusCounts.Approved },
-              { key: 'Rejected', label: '✕ Từ chối', count: statusCounts.Rejected },
-              { key: 'Cancelled', label: 'Đã hủy', count: statusCounts.Cancelled },
+              { key: 'all', label: 'Tất cả', icon: null, count: statusCounts.all },
+              { key: 'Pending', label: 'Chờ duyệt', icon: <HourglassIcon className="h-3.5 w-3.5" />, count: statusCounts.Pending },
+              { key: 'Approved', label: 'Đã duyệt', icon: <CheckIcon className="h-3.5 w-3.5" />, count: statusCounts.Approved },
+              { key: 'Rejected', label: 'Từ chối', icon: <CloseIcon className="h-3.5 w-3.5" />, count: statusCounts.Rejected },
+              { key: 'Cancelled', label: 'Đã hủy', icon: null, count: statusCounts.Cancelled },
             ].map((tab) => {
               const active = statusFilter === tab.key;
               return (
@@ -1073,6 +1097,7 @@ export default function LeaveRequests() {
                       : 'bg-surface-subtle text-ink-secondary hover:bg-mint-canvas'
                   }`}
                 >
+                  {tab.icon}
                   <span>{tab.label}</span>
                   <span
                     className={`rounded-full px-1.5 py-0.2 text-[10px] font-bold ${
@@ -1135,7 +1160,7 @@ export default function LeaveRequests() {
       {error && (
         <div className="rounded-xl border border-rose-200 bg-rose-50 p-4 text-sm text-rose-800 flex items-center justify-between">
           <div className="flex items-center gap-2">
-            <span>⚠️</span>
+            <AlertTriangleIcon className="h-4 w-4 shrink-0" />
             <span>{error}</span>
           </div>
           <button
@@ -1157,8 +1182,8 @@ export default function LeaveRequests() {
         ) : filteredRequests.length === 0 ? (
           /* TRẠNG THÁI RỖNG (TASTEFUL EMPTY STATE) */
           <div className="flex flex-col items-center justify-center py-16 px-4 text-center">
-            <div className="w-16 h-16 rounded-full bg-gold-soft flex items-center justify-center text-3xl mb-3">
-              📋
+            <div className="w-16 h-16 rounded-full bg-gold-soft flex items-center justify-center text-teal mb-3">
+              <AttendanceCheckIcon className="h-8 w-8" />
             </div>
             <h3 className="text-base font-semibold text-ink">
               {search || statusFilter !== 'all' || fromDate || toDate
@@ -1268,8 +1293,9 @@ export default function LeaveRequests() {
                                 <span className="text-ink-muted italic">Nghỉ cả ngày — tất cả các lớp đang học</span>
                               )}
                             </div>
-                            <div className="text-xs font-semibold text-teal mt-0.5">
-                              📅 {formatDateWithWeekday(req.leaveDate)}
+                            <div className="flex items-center gap-1 text-xs font-semibold text-teal mt-0.5">
+                              <CalendarIcon className="h-3.5 w-3.5 shrink-0" />
+                              <span>{formatDateWithWeekday(req.leaveDate)}</span>
                             </div>
                             <div className="text-[11px] text-ink-secondary mt-0.5">
                               {isStaffReq ? (
@@ -1278,7 +1304,8 @@ export default function LeaveRequests() {
                                 </span>
                               ) : req.scheduleId ? (
                                 <span className="inline-flex items-center gap-1 text-ink-secondary">
-                                  <span>⏰ Buổi #{req.scheduleId}</span>
+                                  <TimeclockIcon className="h-3 w-3 shrink-0" />
+                                  <span>Buổi #{req.scheduleId}</span>
                                 </span>
                               ) : (
                                 <span className="inline-block rounded-full bg-surface-subtle px-2 py-0.2 text-[10px] text-ink-secondary font-medium">
@@ -1312,17 +1339,17 @@ export default function LeaveRequests() {
                           )}
                           {req.status === 'Approved' && isStudentReq && (
                             <div className="text-[10px] font-medium text-emerald-700 mt-1 flex items-center gap-0.5">
-                              <span>✓</span> Đã đồng bộ điểm danh
+                              <CheckIcon className="h-3 w-3 shrink-0" /> Đã đồng bộ điểm danh
                             </div>
                           )}
                           {req.status === 'Approved' && req.requesterType === 'Teacher' && (
                             <div className="text-[10px] font-medium text-emerald-700 mt-1 flex items-center gap-0.5">
-                              <span>✓</span> Đã xử lý lịch dạy
+                              <CheckIcon className="h-3 w-3 shrink-0" /> Đã xử lý lịch dạy
                             </div>
                           )}
                           {req.status === 'Approved' && isStaffReq && (
                             <div className="text-[10px] font-medium text-emerald-700 mt-1 flex items-center gap-0.5">
-                              <span>✓</span> Đã đồng bộ ngày công
+                              <CheckIcon className="h-3 w-3 shrink-0" /> Đã đồng bộ ngày công
                             </div>
                           )}
                         </td>
@@ -1498,16 +1525,29 @@ export default function LeaveRequests() {
 
                     {/* Chi tiết ngày nghỉ & lớp */}
                     <div className="rounded-xl bg-surface-subtle p-2.5 text-xs space-y-1">
-                      <div className="font-semibold text-teal">
-                        📅 {formatDateWithWeekday(req.leaveDate)}
+                      <div className="flex items-center gap-1.5 font-semibold text-teal">
+                        <CalendarIcon className="h-3.5 w-3.5 shrink-0" />
+                        <span>{formatDateWithWeekday(req.leaveDate)}</span>
                       </div>
-                      <div className="text-ink">
-                        {isStaffReq
-                          ? `🏢 ${req.branchName || 'Nghỉ phép theo ngày công'}`
-                          : `🏫 ${req.className || 'Nghỉ cả ngày — tất cả các lớp đang học'}${req.scheduleId ? ` • Buổi #${req.scheduleId}` : ''}`}
+                      <div className="flex items-center gap-1.5 text-ink">
+                        {isStaffReq ? (
+                          <>
+                            <BranchBuildingIcon className="h-3.5 w-3.5 shrink-0 text-teal" />
+                            <span>{req.branchName || 'Nghỉ phép theo ngày công'}</span>
+                          </>
+                        ) : (
+                          <>
+                            <SchoolIcon className="h-3.5 w-3.5 shrink-0 text-teal" />
+                            <span>
+                              {req.className || 'Nghỉ cả ngày — tất cả các lớp đang học'}
+                              {req.scheduleId ? ` • Buổi #${req.scheduleId}` : ''}
+                            </span>
+                          </>
+                        )}
                       </div>
-                      <div className="text-ink-secondary italic line-clamp-2">
-                        💬 &ldquo;{req.reason}&rdquo;
+                      <div className="flex items-start gap-1.5 text-ink-secondary italic line-clamp-2">
+                        <MessagesIcon className="h-3.5 w-3.5 shrink-0 mt-0.5 text-ink-muted" />
+                        <span>&ldquo;{req.reason}&rdquo;</span>
                       </div>
                     </div>
 
@@ -1644,7 +1684,8 @@ export default function LeaveRequests() {
             <div className="flex items-center justify-between border-b border-line/60 px-6 py-4 bg-surface-subtle/60">
               <div>
                 <h2 className="text-base font-bold text-ink flex items-center gap-2">
-                  <span>📝</span> Tạo đơn xin nghỉ phép mới
+                  <LeaveRequestIcon className="h-4 w-4 text-teal shrink-0" />
+                  <span>Tạo đơn xin nghỉ phép mới</span>
                 </h2>
                 <p className="text-xs text-ink-secondary mt-0.5">
                   Gửi đơn xin nghỉ học hoặc nghỉ dạy đến Ban quản trị Roxy Academy.
@@ -1666,7 +1707,7 @@ export default function LeaveRequests() {
             <form onSubmit={handleCreateSubmit} className="flex-1 overflow-y-auto p-6 space-y-4">
               {createError && (
                 <div className="rounded-xl bg-rose-50 border border-rose-200 p-3 text-xs text-rose-700 flex items-center gap-2">
-                  <span>⚠️</span>
+                  <AlertTriangleIcon className="h-4 w-4 shrink-0" />
                   <span>{createError}</span>
                 </div>
               )}
@@ -1747,8 +1788,9 @@ export default function LeaveRequests() {
                         Chọn học viên: <span className="text-rose-500">*</span>
                       </label>
                       {studentsLoadError && (
-                        <p className="mb-1.5 rounded-xl border border-rose-200 bg-rose-50 px-2.5 py-1.5 text-xs text-rose-700">
-                          ⚠️ {studentsLoadError}
+                        <p className="mb-1.5 flex items-start gap-1.5 rounded-xl border border-rose-200 bg-rose-50 px-2.5 py-1.5 text-xs text-rose-700">
+                          <AlertTriangleIcon className="h-3.5 w-3.5 shrink-0 mt-0.5" />
+                          <span>{studentsLoadError}</span>
                         </p>
                       )}
                       <CustomSelect
@@ -1857,8 +1899,9 @@ export default function LeaveRequests() {
               ) : isTeacher ? (
                 /* Giáo viên: Tự động điền chính mình */
                 <div className="rounded-xl bg-mint-canvas border border-line p-3">
-                  <div className="text-xs font-semibold text-teal">
-                    👩‍🏫 Đơn xin nghỉ dạy của Giáo viên
+                  <div className="flex items-center gap-1.5 text-xs font-semibold text-teal">
+                    <TeacherAttendanceIcon className="h-4 w-4 shrink-0" />
+                    <span>Đơn xin nghỉ dạy của Giáo viên</span>
                   </div>
                   <div className="text-xs text-ink-secondary mt-0.5">
                     Họ và tên: <span className="font-semibold text-ink">{currentUser.fullName || 'Tôi'}</span>
@@ -1871,8 +1914,9 @@ export default function LeaveRequests() {
                     Chọn học viên (con của bạn): <span className="text-rose-500">*</span>
                   </label>
                   {studentsLoadError && (
-                    <p className="mb-1.5 rounded-xl border border-rose-200 bg-rose-50 px-2.5 py-1.5 text-xs text-rose-700">
-                      ⚠️ {studentsLoadError}
+                    <p className="mb-1.5 flex items-start gap-1.5 rounded-xl border border-rose-200 bg-rose-50 px-2.5 py-1.5 text-xs text-rose-700">
+                      <AlertTriangleIcon className="h-3.5 w-3.5 shrink-0 mt-0.5" />
+                      <span>{studentsLoadError}</span>
                     </p>
                   )}
                   <CustomSelect
@@ -1892,8 +1936,9 @@ export default function LeaveRequests() {
               ) : (
                 /* Học viên tự gửi: Tự động cho chính mình */
                 <div className="rounded-xl bg-mint-canvas border border-line p-3">
-                  <div className="text-xs font-semibold text-teal">
-                    🎓 Đơn xin nghỉ học của Học viên
+                  <div className="flex items-center gap-1.5 text-xs font-semibold text-teal">
+                    <StudentsIcon className="h-4 w-4 shrink-0" />
+                    <span>Đơn xin nghỉ học của Học viên</span>
                   </div>
                   <div className="text-xs text-ink-secondary mt-0.5">
                     Học viên: <span className="font-semibold text-ink">{currentUser.fullName || 'Tôi'}</span>
@@ -2005,19 +2050,19 @@ export default function LeaveRequests() {
                   <div className="flex flex-wrap gap-1.5">
                     {[
                       {
-                        label: '⚡ Bị ốm / Khám bệnh',
+                        label: 'Bị ốm / Khám bệnh',
                         text: 'Bé có triệu chứng ốm sốt, gia đình xin phép cho bé nghỉ để đi khám và điều trị.',
                       },
                       {
-                        label: '⚡ Việc gia đình',
+                        label: 'Việc gia đình',
                         text: 'Gia đình có việc bận đột xuất nên xin phép cho bé tạm nghỉ buổi học này.',
                       },
                       {
-                        label: '⚡ Trùng lịch thi ở trường',
+                        label: 'Trùng lịch thi ở trường',
                         text: 'Học viên trùng lịch thi học kỳ tại trường phổ thông, xin phép nghỉ buổi học.',
                       },
                       {
-                        label: '⚡ Công tác / Việc riêng',
+                        label: 'Công tác / Việc riêng',
                         text: 'Giáo viên có việc đột xuất / tập huấn chuyên môn, xin phép nghỉ buổi dạy này.',
                       },
                     ].map((pill, idx) => (
@@ -2025,9 +2070,10 @@ export default function LeaveRequests() {
                         key={idx}
                         type="button"
                         onClick={() => handleInsertQuickReason(pill.text)}
-                        className="px-2.5 py-1 rounded-full bg-gold-soft/60 border border-gold/30 hover:bg-gold-soft text-teal text-[11px] font-medium transition-colors active:scale-95 cursor-pointer"
+                        className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full bg-gold-soft/60 border border-gold/30 hover:bg-gold-soft text-teal text-[11px] font-medium transition-colors active:scale-95 cursor-pointer"
                       >
-                        {pill.label}
+                        <ZapIcon className="h-3 w-3 shrink-0" />
+                        <span>{pill.label}</span>
                       </button>
                     ))}
                   </div>
@@ -2102,7 +2148,7 @@ export default function LeaveRequests() {
             <div className="flex-1 overflow-y-auto p-6 space-y-4 text-sm">
               {reviewError && (
                 <div className="rounded-xl bg-rose-50 border border-rose-200 p-3 text-xs text-rose-700 flex items-center gap-2">
-                  <span>⚠️</span>
+                  <AlertTriangleIcon className="h-4 w-4 shrink-0" />
                   <span>{reviewError}</span>
                 </div>
               )}
@@ -2181,7 +2227,7 @@ export default function LeaveRequests() {
               {selectedRequest.requesterType === 'Student' && (
                 <div className="rounded-card border border-line bg-mint-canvas/70 p-3.5 text-xs text-teal space-y-1 leading-relaxed">
                   <div className="font-semibold flex items-center gap-1.5">
-                    <span>⚡</span> Cơ chế đồng bộ Điểm danh tự động (Auto Excused-Absent):
+                    <ZapIcon className="h-3.5 w-3.5 shrink-0" /> Cơ chế đồng bộ Điểm danh tự động (Auto Excused-Absent):
                   </div>
                   <p className="text-[11px] text-ink-secondary">
                     Khi đơn xin nghỉ này được <strong>&ldquo;DUYỆT&rdquo; (Approved)</strong>, hệ thống sẽ <strong>TỰ ĐỘNG</strong> đánh dấu học viên ở trạng thái <em>&ldquo;Nghỉ có phép&rdquo; (ExcusedAbsent)</em> trên bảng điểm danh của buổi học liên quan. Giáo viên phụ trách không cần tích tay thủ công lại trên trang Điểm danh.
@@ -2193,7 +2239,7 @@ export default function LeaveRequests() {
               {selectedRequest.requesterType === 'Teacher' && (
                 <div className="rounded-card border border-amber-300 bg-amber-50 p-3.5 text-xs text-amber-900 space-y-1 leading-relaxed">
                   <div className="font-semibold flex items-center gap-1.5">
-                    <span>⚠️</span> Cơ chế xử lý buổi dạy khi duyệt đơn nghỉ của Giáo viên:
+                    <AlertTriangleIcon className="h-3.5 w-3.5 shrink-0 text-amber-700" /> Cơ chế xử lý buổi dạy khi duyệt đơn nghỉ của Giáo viên:
                   </div>
                   <p className="text-[11px] text-amber-800">
                     Khi đơn nghỉ của giáo viên được &ldquo;DUYỆT&rdquo; (Approved), các buổi học đang ở trạng thái &ldquo;Sắp tới (Scheduled)&rdquo; trong ngày/buổi nghỉ mà chưa có người dạy thay sẽ tự động chuyển sang trạng thái &ldquo;Tạm hoãn / Cần giáo viên dạy thay&rdquo; (Cancelled) để không còn buổi học Scheduled với giáo viên đang nghỉ.
@@ -2213,7 +2259,11 @@ export default function LeaveRequests() {
                   }`}
                 >
                   <div className="font-bold flex items-center gap-1.5">
-                    <span>{selectedRequest.status === 'Approved' ? '✓' : '✕'}</span>
+                    {selectedRequest.status === 'Approved' ? (
+                      <CheckIcon className="h-3.5 w-3.5 shrink-0" />
+                    ) : (
+                      <CloseIcon className="h-3.5 w-3.5 shrink-0" />
+                    )}
                     <span>
                       Đơn đã được {selectedRequest.status === 'Approved' ? 'phê duyệt' : selectedRequest.status === 'Rejected' ? 'từ chối' : 'hủy'}
                     </span>
@@ -2236,7 +2286,7 @@ export default function LeaveRequests() {
               {selectedRequest.requesterType === 'Staff' && (
                 <div className="rounded-card border border-line bg-mint-canvas/70 p-3.5 text-xs text-teal space-y-1 leading-relaxed">
                   <div className="font-semibold flex items-center gap-1.5">
-                    <span>⚡</span> Đồng bộ Chấm Công nhân sự tự động:
+                    <ZapIcon className="h-3.5 w-3.5 shrink-0" /> Đồng bộ Chấm Công nhân sự tự động:
                   </div>
                   <p className="text-[11px] text-ink-secondary">
                     Khi đơn nghỉ của nhân sự được <strong>&ldquo;DUYỆT&rdquo; (Approved)</strong>, hệ thống tự động đánh dấu ngày nghỉ này là <em>Nghỉ có phép (ExcusedAbsent)</em> trong bảng Chấm Công tháng.
@@ -2247,7 +2297,7 @@ export default function LeaveRequests() {
               {/* THÔNG BÁO CHỜ ADMIN TỔNG DUYỆT CHO ĐƠN CỦA CHÍNH BRANCHMANAGER */}
               {isOwnBranchManagerLeave(selectedRequest) && selectedRequest.status === 'Pending' && (
                 <div className="rounded-card border border-amber-200 bg-amber-50 p-3.5 text-xs text-amber-900 flex items-center gap-2">
-                  <span>⏳</span>
+                  <HourglassIcon className="h-4 w-4 shrink-0 text-amber-700" />
                   <span>
                     <strong>Chờ Admin tổng duyệt:</strong> Bạn không thể tự phê duyệt đơn xin nghỉ của chính mình.
                   </span>
@@ -2258,7 +2308,7 @@ export default function LeaveRequests() {
               {canReviewRequest(selectedRequest) && selectedRequest.status === 'Pending' && (
                 <div className="rounded-card border border-amber-200 bg-amber-50/50 p-4 space-y-3">
                   <div className="text-xs font-bold text-amber-900 flex items-center gap-1.5">
-                    <span>✍️</span> Xét duyệt đơn xin nghỉ phép
+                    <EditIcon className="h-3.5 w-3.5 shrink-0" /> Xét duyệt đơn xin nghỉ phép
                   </div>
 
                   <div>
@@ -2409,24 +2459,34 @@ export default function LeaveRequests() {
 
             <form onSubmit={handleConfirmCancelApproved} className="p-5 space-y-4 text-xs">
               {cancelApprovedModal.error && (
-                <div className="rounded-xl bg-rose-50 border border-rose-200 p-3 text-rose-700 font-medium">
-                  ⚠️ {cancelApprovedModal.error}
+                <div className="flex items-start gap-2 rounded-xl bg-rose-50 border border-rose-200 p-3 text-rose-700 font-medium">
+                  <AlertTriangleIcon className="h-4 w-4 shrink-0 mt-0.5" />
+                  <span>{cancelApprovedModal.error}</span>
                 </div>
               )}
 
               <div className="rounded-card border border-line bg-mint-canvas/70 p-3.5 text-teal leading-relaxed">
                 {cancelApprovedModal.req.requesterType === 'Teacher' ? (
-                  <p>
-                    🔄 Các buổi học bị tạm hoãn từ đơn này sẽ được khôi phục lại trạng thái{' '}
-                    <strong>&ldquo;Sắp tới (Scheduled)&rdquo;</strong>.
+                  <p className="flex items-start gap-2">
+                    <RefreshIcon className="h-4 w-4 shrink-0 mt-0.5" />
+                    <span>
+                      Các buổi học bị tạm hoãn từ đơn này sẽ được khôi phục lại trạng thái{' '}
+                      <strong>&ldquo;Sắp tới (Scheduled)&rdquo;</strong>.
+                    </span>
                   </p>
                 ) : cancelApprovedModal.req.requesterType === 'Staff' ? (
-                  <p>
-                    🔄 Dữ liệu chấm ngày công <strong>&ldquo;Nghỉ có phép (ExcusedAbsent)&rdquo;</strong> đã đồng bộ từ đơn này sẽ được hoàn tác.
+                  <p className="flex items-start gap-2">
+                    <RefreshIcon className="h-4 w-4 shrink-0 mt-0.5" />
+                    <span>
+                      Dữ liệu chấm ngày công <strong>&ldquo;Nghỉ có phép (ExcusedAbsent)&rdquo;</strong> đã đồng bộ từ đơn này sẽ được hoàn tác.
+                    </span>
                   </p>
                 ) : (
-                  <p>
-                    🔄 Điểm danh <strong>&ldquo;Nghỉ có phép (ExcusedAbsent)&rdquo;</strong> đã tạo tự động từ đơn này sẽ được hoàn tác về trạng thái trước đó.
+                  <p className="flex items-start gap-2">
+                    <RefreshIcon className="h-4 w-4 shrink-0 mt-0.5" />
+                    <span>
+                      Điểm danh <strong>&ldquo;Nghỉ có phép (ExcusedAbsent)&rdquo;</strong> đã tạo tự động từ đơn này sẽ được hoàn tác về trạng thái trước đó.
+                    </span>
                   </p>
                 )}
               </div>

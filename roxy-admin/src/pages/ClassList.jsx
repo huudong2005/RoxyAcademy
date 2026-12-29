@@ -23,7 +23,22 @@ import {
   Card,
   PageHeader,
 } from '../components/ui';
-import { EditIcon, PlusIcon, TrashIcon } from '../components/RoxyIcons';
+import {
+  AlertTriangleIcon,
+  BanIcon,
+  CheckIcon,
+  CloseIcon,
+  CurriculumIcon,
+  EditIcon,
+  InfoCircleIcon,
+  LightbulbIcon,
+  LockIcon,
+  PlusIcon,
+  SchoolIcon,
+  StudentsIcon,
+  TeacherAttendanceIcon,
+  TrashIcon,
+} from '../components/RoxyIcons';
 
 const CLASS_TYPE_SUGGESTIONS = [
   'Lớp nhóm',
@@ -1296,7 +1311,7 @@ export default function ClassList() {
       {/* Thông báo lỗi nếu có */}
       {error && (
         <div className="rounded-xl bg-rose-50 border border-rose-200 p-4 text-xs md:text-sm text-rose-700 flex items-center gap-2">
-          <span>⚠️</span>
+          <AlertTriangleIcon className="h-4 w-4 shrink-0" />
           <span>{error}</span>
         </div>
       )}
@@ -1335,7 +1350,9 @@ export default function ClassList() {
                 <tr>
                   <td colSpan={9} className="px-6 py-12 text-center text-ink-muted">
                     <div className="flex flex-col items-center justify-center gap-2">
-                      <span className="text-3xl">🏫</span>
+                      <div className="flex h-12 w-12 items-center justify-center rounded-full bg-gold-soft text-teal">
+                        <SchoolIcon className="h-6 w-6" />
+                      </div>
                       <p className="text-sm font-medium text-ink-secondary">Không tìm thấy lớp học nào</p>
                       <p className="text-xs text-ink-muted">Thử thay đổi bộ lọc tìm kiếm hoặc tạo lớp học mới</p>
                     </div>
@@ -1372,12 +1389,12 @@ export default function ClassList() {
                     <td className="px-2 py-2.5 max-w-[150px]">
                       {!cls.teacherName || !cls.teacherId ? (
                         <Badge variant="amber" className="normal-case tracking-normal text-[11px] px-2 py-0.5">
-                          <span>⚠️</span>
+                          <AlertTriangleIcon className="h-3.5 w-3.5 shrink-0" />
                           <span>Chưa có giáo viên</span>
                         </Badge>
                       ) : (
                         <div className="flex items-center gap-1.5 text-ink">
-                          <span className="shrink-0">👩‍🏫</span>
+                          <TeacherAttendanceIcon className="h-4 w-4 shrink-0 text-teal" />
                           <span className="font-medium">{cls.teacherName}</span>
                         </div>
                       )}
@@ -1546,9 +1563,10 @@ export default function ClassList() {
                 type="button"
                 disabled={submitting}
                 onClick={() => setIsModalOpen(false)}
+                aria-label="Đóng hộp thoại"
                 className="rounded-full p-1.5 text-ink-muted hover:bg-surface-subtle hover:text-ink cursor-pointer"
               >
-                ✕
+                <CloseIcon className="h-4 w-4" />
               </button>
             </div>
 
@@ -1683,21 +1701,25 @@ export default function ClassList() {
                       ...branchFilteredTeachers.map((t) => ({
                         value: t.id,
                         disabled: t.isActive === false,
-                        label: `👩‍🏫 ${t.fullName} (${t.phoneNumber})${t.isActive === false ? ' (Đã khóa tài khoản)' : ''}`,
+                        label: `${t.fullName} (${t.phoneNumber})${t.isActive === false ? ' (Đã khóa tài khoản)' : ''}`,
                       })),
                     ]}
                   />
                   {editingClass &&
                     teachers.find((t) => String(t.id) === String(formData.teacherId))?.isActive === false && (
-                      <p className="mt-1 text-[11px] text-rose-600 font-medium">
-                        ⚠️ Giáo viên hiện tại đã bị khóa tài khoản. Vui lòng chọn sang giáo viên đang hoạt động.
+                      <p className="mt-1 flex items-start gap-1.5 text-[11px] text-rose-600 font-medium">
+                        <AlertTriangleIcon className="h-3.5 w-3.5 shrink-0 mt-0.5" />
+                        <span>Giáo viên hiện tại đã bị khóa tài khoản. Vui lòng chọn sang giáo viên đang hoạt động.</span>
                       </p>
                     )}
                   {editingClass != null &&
                     String(formData.teacherId) !== '' &&
                     String(formData.teacherId) !== String(editingClass.teacherId || '') && (
-                      <div className="mt-2 rounded-xl border border-amber-200 bg-amber-50 p-2.5 text-[11px] text-amber-900 leading-relaxed">
-                        <span className="font-semibold">⚠️ Lưu ý đổi giáo viên:</span> Giáo viên mới sẽ xem được toàn bộ lịch sử lớp (kể cả bài đã chấm trước đó) để dạy tiếp; giáo viên cũ mất quyền truy cập lớp ngay khi lưu.
+                      <div className="mt-2 flex items-start gap-1.5 rounded-xl border border-amber-200 bg-amber-50 p-2.5 text-[11px] text-amber-900 leading-relaxed">
+                        <AlertTriangleIcon className="h-3.5 w-3.5 shrink-0 mt-0.5 text-amber-700" />
+                        <span>
+                          <span className="font-semibold">Lưu ý đổi giáo viên:</span> Giáo viên mới sẽ xem được toàn bộ lịch sử lớp (kể cả bài đã chấm trước đó) để dạy tiếp; giáo viên cũ mất quyền truy cập lớp ngay khi lưu.
+                        </span>
                       </div>
                     )}
                 </div>
@@ -1723,7 +1745,7 @@ export default function ClassList() {
                       ...assistantFilteredTeachers.map((t) => ({
                         value: t.id,
                         disabled: t.isActive === false,
-                        label: `👩‍🏫 ${t.fullName} (${t.phoneNumber})${t.isActive === false ? ' (Đã khóa tài khoản)' : ''}`,
+                        label: `${t.fullName} (${t.phoneNumber})${t.isActive === false ? ' (Đã khóa tài khoản)' : ''}`,
                       })),
                     ]}
                   />
@@ -1731,8 +1753,9 @@ export default function ClassList() {
                     formData.assistantTeacherId &&
                     teachers.find((t) => String(t.id) === String(formData.assistantTeacherId))
                       ?.isActive === false && (
-                      <p className="mt-1 text-[11px] text-rose-600 font-medium">
-                        ⚠️ Phụ giảng hiện tại đã bị khóa tài khoản. Vui lòng chọn giáo viên khác hoặc chọn "Không có phụ giảng".
+                      <p className="mt-1 flex items-start gap-1.5 text-[11px] text-rose-600 font-medium">
+                        <AlertTriangleIcon className="h-3.5 w-3.5 shrink-0 mt-0.5" />
+                        <span>Phụ giảng hiện tại đã bị khóa tài khoản. Vui lòng chọn giáo viên khác hoặc chọn "Không có phụ giảng".</span>
                       </p>
                     )}
                 </div>
@@ -1781,8 +1804,9 @@ export default function ClassList() {
                     </p>
                   )}
                   {editingClass && Number(formData.maxStudents) < (editingClass.activeStudentsCount ?? 0) && (
-                    <p className="mt-1 text-[11px] text-rose-600 font-medium">
-                      ⚠️ Không thể hạ sĩ số tối đa xuống dưới số học viên đang theo học hiện tại ({editingClass.activeStudentsCount ?? 0} học viên).
+                    <p className="mt-1 flex items-start gap-1.5 text-[11px] text-rose-600 font-medium">
+                      <AlertTriangleIcon className="h-3.5 w-3.5 shrink-0 mt-0.5" />
+                      <span>Không thể hạ sĩ số tối đa xuống dưới số học viên đang theo học hiện tại ({editingClass.activeStudentsCount ?? 0} học viên).</span>
                     </p>
                   )}
                 </div>
@@ -1803,8 +1827,9 @@ export default function ClassList() {
                     className="w-full rounded-full border border-line bg-surface px-4 py-2.5 text-sm text-ink placeholder:text-ink-muted focus:border-gold focus:ring-2 focus:ring-gold/25 focus:outline-none"
                   />
                   {editingClass && (
-                    <p className="mt-1.5 text-[11px] text-amber-800 bg-amber-50 border border-amber-200 rounded-xl px-2.5 py-1.5 leading-relaxed">
-                      ℹ️ Lưu ý: Không thể thay đổi học phí của lớp nếu lớp đã có khoản thu học phí phát sinh.
+                    <p className="mt-1.5 flex items-start gap-1.5 text-[11px] text-amber-800 bg-amber-50 border border-amber-200 rounded-xl px-2.5 py-1.5 leading-relaxed">
+                      <InfoCircleIcon className="h-3.5 w-3.5 shrink-0 mt-0.5" />
+                      <span>Lưu ý: Không thể thay đổi học phí của lớp nếu lớp đã có khoản thu học phí phát sinh.</span>
                     </p>
                   )}
                 </div>
@@ -1978,8 +2003,9 @@ export default function ClassList() {
                       ]}
                     />
                     {editingClass.status === 'Finished' && (
-                      <p className="mt-1 text-[11px] text-ink-muted">
-                        🔒 Lớp học đã kết thúc (Finished), không thể chuyển trạng thái quay lại Đang học.
+                      <p className="mt-1 flex items-start gap-1.5 text-[11px] text-ink-muted">
+                        <LockIcon className="h-3.5 w-3.5 shrink-0 mt-0.5" />
+                        <span>Lớp học đã kết thúc (Finished), không thể chuyển trạng thái quay lại Đang học.</span>
                       </p>
                     )}
                   </div>
@@ -2093,11 +2119,14 @@ export default function ClassList() {
                   <span>•</span>
                   {!selectedDetailClass.teacherName || !selectedDetailClass.teacherId ? (
                     <Badge variant="amber" className="normal-case tracking-normal text-[11px] px-2 py-0.5">
-                      <span>⚠️</span>
+                      <AlertTriangleIcon className="h-3.5 w-3.5 shrink-0" />
                       <span>Chưa có giáo viên</span>
                     </Badge>
                   ) : (
-                    <span>👩‍🏫 {selectedDetailClass.teacherName}</span>
+                    <span className="inline-flex items-center gap-1">
+                      <TeacherAttendanceIcon className="h-3.5 w-3.5 text-teal shrink-0" />
+                      <span>{selectedDetailClass.teacherName}</span>
+                    </span>
                   )}
                   {selectedDetailClass.assistantTeacherName && (
                     <>
@@ -2113,8 +2142,9 @@ export default function ClassList() {
                 onClick={() => setSelectedDetailClass(null)}
                 className="rounded-full p-1.5 text-ink-muted hover:bg-mint-canvas hover:text-ink cursor-pointer"
                 title="Đóng"
+                aria-label="Đóng"
               >
-                ✕
+                <CloseIcon className="h-4 w-4" />
               </button>
             </div>
 
@@ -2128,7 +2158,8 @@ export default function ClassList() {
                     : 'border-transparent text-ink-muted hover:text-ink'
                   }`}
               >
-                <span>🎓 Học viên trong lớp</span>
+                <StudentsIcon className="h-4 w-4 shrink-0" />
+                <span>Học viên trong lớp</span>
                 <Badge variant="gold" className="normal-case tracking-normal px-2 py-0.5 text-[11px]">
                   {classEnrollments.filter((sc) => sc.status === 'Active').length}
                 </Badge>
@@ -2142,7 +2173,8 @@ export default function ClassList() {
                     : 'border-transparent text-ink-muted hover:text-ink'
                   }`}
               >
-                <span>📖 Tiến độ bài học</span>
+                <CurriculumIcon className="h-4 w-4 shrink-0" />
+                <span>Tiến độ bài học</span>
                 <Badge variant="gold" className="normal-case tracking-normal px-2 py-0.5 text-[11px]">
                   {lessonProgresses.length}
                 </Badge>
@@ -2156,7 +2188,8 @@ export default function ClassList() {
                     : 'border-transparent text-ink-muted hover:text-ink'
                   }`}
               >
-                <span>ℹ️ Thông tin chung</span>
+                <InfoCircleIcon className="h-4 w-4 shrink-0" />
+                <span>Thông tin chung</span>
               </button>
             </div>
 
@@ -2222,8 +2255,9 @@ export default function ClassList() {
                       </div>
 
                       {enrollSubmitError && (
-                        <div className="rounded-xl bg-rose-50 border border-rose-200 px-3 py-2 text-xs text-rose-700">
-                          ⚠️ {enrollSubmitError}
+                        <div className="flex items-start gap-2 rounded-xl bg-rose-50 border border-rose-200 px-3 py-2 text-xs text-rose-700">
+                          <AlertTriangleIcon className="h-4 w-4 shrink-0 mt-0.5" />
+                          <span>{enrollSubmitError}</span>
                         </div>
                       )}
 
@@ -2293,8 +2327,11 @@ export default function ClassList() {
                             </div>
 
                             {droppedInClass.length > 0 && (
-                              <p className="text-[11px] text-ink-secondary">
-                                💡 Học viên đã có bản ghi danh ở trạng thái Dropped/Rejected ({droppedInClass.map((s) => s.fullName).join(', ')}) không thể thêm trùng — hãy bấm <span className="font-semibold text-teal">Duyệt lại</span> ở danh sách bên dưới.
+                              <p className="flex items-start gap-1.5 text-[11px] text-ink-secondary">
+                                <LightbulbIcon className="h-3.5 w-3.5 shrink-0 text-amber-600 mt-0.5" />
+                                <span>
+                                  Học viên đã có bản ghi danh ở trạng thái Dropped/Rejected ({droppedInClass.map((s) => s.fullName).join(', ')}) không thể thêm trùng — hãy bấm <span className="font-semibold text-teal">Duyệt lại</span> ở danh sách bên dưới.
+                                </span>
                               </p>
                             )}
 
@@ -2321,8 +2358,9 @@ export default function ClassList() {
                   )}
 
                   {enrollmentError && (
-                    <div className="rounded-xl bg-rose-50 border border-rose-200 p-3 text-xs text-rose-700">
-                      ⚠️ {enrollmentError}
+                    <div className="flex items-start gap-2 rounded-xl bg-rose-50 border border-rose-200 p-3 text-xs text-rose-700">
+                      <AlertTriangleIcon className="h-4 w-4 shrink-0 mt-0.5" />
+                      <span>{enrollmentError}</span>
                     </div>
                   )}
 
@@ -2332,7 +2370,9 @@ export default function ClassList() {
                     </div>
                   ) : classEnrollments.length === 0 ? (
                     <div className="rounded-2xl border border-dashed border-line-strong bg-surface p-8 text-center">
-                      <div className="text-2xl mb-1.5">🎓</div>
+                      <div className="mx-auto mb-2 flex h-12 w-12 items-center justify-center rounded-full bg-gold-soft text-teal">
+                        <StudentsIcon className="h-6 w-6" />
+                      </div>
                       <p className="text-xs font-semibold text-ink-secondary">Chưa có học viên nào ghi danh lớp này</p>
                       <p className="text-[11px] text-ink-muted mt-1">
                         {canManageEnrollments(selectedDetailClass)
@@ -2421,8 +2461,9 @@ export default function ClassList() {
                                     </SecondaryButton>
                                   </div>
                                   {editingRegError && (
-                                    <div className="rounded-lg bg-rose-50 border border-rose-200 px-2.5 py-1 text-[11px] text-rose-700">
-                                      ⚠️ {editingRegError}
+                                    <div className="flex items-start gap-1.5 rounded-lg bg-rose-50 border border-rose-200 px-2.5 py-1 text-[11px] text-rose-700">
+                                      <AlertTriangleIcon className="h-3.5 w-3.5 shrink-0 mt-0.5" />
+                                      <span>{editingRegError}</span>
                                     </div>
                                   )}
                                 </div>
@@ -2508,8 +2549,9 @@ export default function ClassList() {
                   </Card>
 
                   {progressError && (
-                    <div className="rounded-xl bg-rose-50 border border-rose-200 p-3 text-xs text-rose-700">
-                      ⚠️ {progressError}
+                    <div className="flex items-start gap-2 rounded-xl bg-rose-50 border border-rose-200 p-3 text-xs text-rose-700">
+                      <AlertTriangleIcon className="h-4 w-4 shrink-0 mt-0.5" />
+                      <span>{progressError}</span>
                     </div>
                   )}
 
@@ -2524,8 +2566,8 @@ export default function ClassList() {
                   ) : lessonProgresses.length === 0 ? (
                     /* Emil Kowalski Tasteful Clean Empty State */
                     <div className="rounded-2xl border border-dashed border-line-strong bg-surface p-8 text-center space-y-3">
-                      <div className="inline-flex items-center justify-center w-14 h-14 rounded-full bg-gold-soft text-2xl text-teal shadow-xs">
-                        📖
+                      <div className="inline-flex items-center justify-center w-14 h-14 rounded-full bg-gold-soft text-teal shadow-xs">
+                        <CurriculumIcon className="h-7 w-7" />
                       </div>
                       <h4 className="text-sm font-bold text-ink">
                         Chưa có ghi nhận tiến độ bài học nào
@@ -2639,19 +2681,23 @@ export default function ClassList() {
                         <span className="text-ink-muted block text-xs">Giáo viên phụ trách:</span>
                         {!selectedDetailClass.teacherName || !selectedDetailClass.teacherId ? (
                           <Badge variant="amber" className="mt-1 normal-case tracking-normal text-[11px] px-2 py-0.5">
-                            <span>⚠️</span>
+                            <AlertTriangleIcon className="h-3.5 w-3.5 shrink-0" />
                             <span>Chưa có giáo viên</span>
                           </Badge>
                         ) : (
-                          <span className="font-semibold text-ink">👩‍🏫 {selectedDetailClass.teacherName}</span>
+                          <span className="inline-flex items-center gap-1.5 font-semibold text-ink">
+                            <TeacherAttendanceIcon className="h-4 w-4 text-teal shrink-0" />
+                            <span>{selectedDetailClass.teacherName}</span>
+                          </span>
                         )}
                       </div>
 
                       {selectedDetailClass.assistantTeacherName && (
                         <div>
                           <span className="text-ink-muted block text-xs">Phụ giảng:</span>
-                          <span className="font-semibold text-ink">
-                            👩‍🏫 {selectedDetailClass.assistantTeacherName}
+                          <span className="inline-flex items-center gap-1.5 font-semibold text-ink">
+                            <TeacherAttendanceIcon className="h-4 w-4 text-teal shrink-0" />
+                            <span>{selectedDetailClass.assistantTeacherName}</span>
                           </span>
                         </div>
                       )}
@@ -2770,8 +2816,18 @@ export default function ClassList() {
           <div className="relative w-full max-w-lg rounded-card-lg border border-line/60 bg-surface p-6 shadow-modal modal-panel z-10 max-h-[92vh] overflow-y-auto">
             <div className="flex items-center justify-between border-b border-line pb-3 mb-4">
               <div>
-                <h3 className="text-base font-bold text-ink">
-                  {editingProgress ? '✏️ Cập nhật tiến độ bài học' : '📖 Ghi nhận tiến độ bài học mới'}
+                <h3 className="flex items-center gap-2 text-base font-bold text-ink">
+                  {editingProgress ? (
+                    <>
+                      <EditIcon className="h-4 w-4 text-teal shrink-0" />
+                      <span>Cập nhật tiến độ bài học</span>
+                    </>
+                  ) : (
+                    <>
+                      <CurriculumIcon className="h-4 w-4 text-teal shrink-0" />
+                      <span>Ghi nhận tiến độ bài học mới</span>
+                    </>
+                  )}
                 </h3>
                 <p className="text-xs text-teal font-semibold mt-0.5">
                   Lớp: {selectedDetailClass?.className}
@@ -2781,9 +2837,10 @@ export default function ClassList() {
                 type="button"
                 disabled={progressSubmitting}
                 onClick={() => setIsProgressModalOpen(false)}
+                aria-label="Đóng hộp thoại"
                 className="rounded-full p-1.5 text-ink-muted hover:bg-surface-subtle hover:text-ink cursor-pointer"
               >
-                ✕
+                <CloseIcon className="h-4 w-4" />
               </button>
             </div>
 
@@ -2824,8 +2881,9 @@ export default function ClassList() {
                     })),
                   ]}
                 />
-                <p className="text-[11px] text-ink-muted mt-1">
-                  ℹ️ Chọn buổi học tương ứng để hệ thống đồng bộ với lịch học và bảng điểm danh.
+                <p className="flex items-start gap-1.5 text-[11px] text-ink-muted mt-1">
+                  <InfoCircleIcon className="h-3.5 w-3.5 shrink-0 mt-0.5" />
+                  <span>Chọn buổi học tương ứng để hệ thống đồng bộ với lịch học và bảng điểm danh.</span>
                 </p>
               </div>
 
@@ -2882,7 +2940,10 @@ export default function ClassList() {
                   ) : editingProgress ? (
                     'Lưu thay đổi'
                   ) : (
-                    '✓ Lưu tiến độ'
+                    <span className="inline-flex items-center gap-1.5">
+                      <CheckIcon className="h-3.5 w-3.5" />
+                      <span>Lưu tiến độ</span>
+                    </span>
                   )}
                 </PrimaryButton>
               </div>
@@ -2915,16 +2976,18 @@ export default function ClassList() {
                 type="button"
                 disabled={statusActionModal.submitting}
                 onClick={() => setStatusActionModal(null)}
+                aria-label="Đóng hộp thoại"
                 className="rounded-full p-1.5 text-ink-muted hover:bg-surface-subtle hover:text-ink cursor-pointer"
               >
-                ✕
+                <CloseIcon className="h-4 w-4" />
               </button>
             </div>
 
             <form onSubmit={handleEnrollmentStatusSubmit} className="mt-4 space-y-3 text-xs">
               {statusActionModal.error && (
-                <div className="rounded-xl bg-rose-50 border border-rose-200 px-3 py-2 text-rose-700">
-                  ⚠️ {statusActionModal.error}
+                <div className="flex items-start gap-2 rounded-xl bg-rose-50 border border-rose-200 px-3 py-2 text-rose-700">
+                  <AlertTriangleIcon className="h-4 w-4 shrink-0 mt-0.5" />
+                  <span>{statusActionModal.error}</span>
                 </div>
               )}
 
@@ -2998,12 +3061,16 @@ export default function ClassList() {
           <div className="relative max-w-md w-full bg-surface rounded-card-lg shadow-modal border border-line/60 modal-panel p-6 z-10">
             <div className="flex items-start gap-3.5">
               <div
-                className={`w-10 h-10 rounded-full flex items-center justify-center shrink-0 text-lg ${closeClassModal.errorMessage
+                className={`w-10 h-10 rounded-full flex items-center justify-center shrink-0 ${closeClassModal.errorMessage
                     ? 'bg-rose-100 text-rose-600'
                     : 'bg-amber-100 text-amber-700'
                   }`}
               >
-                {closeClassModal.errorMessage ? '🚫' : '⚠️'}
+                {closeClassModal.errorMessage ? (
+                  <BanIcon className="h-5 w-5" />
+                ) : (
+                  <AlertTriangleIcon className="h-5 w-5" />
+                )}
               </div>
               <div className="flex-1 min-w-0">
                 <h3 className="text-base font-bold text-ink">

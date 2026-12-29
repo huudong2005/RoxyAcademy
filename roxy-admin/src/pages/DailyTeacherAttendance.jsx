@@ -10,7 +10,21 @@ import {
   CustomSelect,
   Badge,
 } from '../components/ui';
-import { EyeIcon, PlusIcon } from '../components/RoxyIcons';
+import {
+  AlertTriangleIcon,
+  BranchBuildingIcon,
+  CalendarIcon,
+  CheckIcon,
+  CloseIcon,
+  DoorIcon,
+  EyeIcon,
+  LockIcon,
+  MessagesIcon,
+  PlusIcon,
+  TeacherAttendanceIcon,
+  TimeclockIcon,
+  XCircleIcon,
+} from '../components/RoxyIcons';
 
 const ROLE_META = {
   Main: { label: 'Giáo viên chính', variant: 'gold' },
@@ -430,7 +444,11 @@ export default function DailyTeacherAttendance() {
             toast.type === 'error' ? 'bg-rose-600 text-white' : 'bg-teal text-white'
           }`}
         >
-          <span>{toast.type === 'error' ? '❌' : '✓'}</span>
+          {toast.type === 'error' ? (
+            <XCircleIcon className="h-4 w-4 shrink-0" />
+          ) : (
+            <CheckIcon className="h-4 w-4 shrink-0" />
+          )}
           <span>{toast.message}</span>
         </div>
       )}
@@ -524,7 +542,8 @@ export default function DailyTeacherAttendance() {
         {!loading && !error && (
           <div className="flex flex-wrap items-center gap-2 pt-2.5 border-t border-line/60 text-xs">
             <span className="inline-flex items-center gap-1.5 rounded-full border border-line bg-surface-subtle px-3 py-1 font-medium text-ink">
-              📅 Ngày: <strong>{formatDate(selectedDate)}</strong>
+              <CalendarIcon className="h-3.5 w-3.5 text-teal shrink-0" />
+              <span>Ngày: <strong>{formatDate(selectedDate)}</strong></span>
             </span>
             <span className="inline-flex items-center gap-1.5 rounded-full border border-line bg-surface px-3 py-1 font-medium text-ink">
               Tổng buổi: <strong className="tabular-nums">{summaryStats.total}</strong>
@@ -542,7 +561,7 @@ export default function DailyTeacherAttendance() {
       {/* Cảnh báo ngày tương lai cho BranchManager */}
       {isFutureLocked && (
         <div className="rounded-card border border-amber-200 bg-amber-50 px-4 py-3 text-xs md:text-sm text-amber-900 flex items-start gap-2.5">
-          <span className="text-base leading-none mt-0.5">🔒</span>
+          <LockIcon className="h-4 w-4 shrink-0 text-amber-700 mt-0.5" />
           <div>
             <span className="font-semibold">Chưa tới ngày học:</span> Chỉ có thể chấm điểm danh giáo viên cho các buổi học hôm nay ({formatDate(dailyData?.today || todayISO)}) hoặc các ngày đã qua.
           </div>
@@ -552,7 +571,10 @@ export default function DailyTeacherAttendance() {
       {/* Báo lỗi tải dữ liệu */}
       {error && (
         <div className="rounded-card border border-rose-200 bg-rose-50 p-4 text-rose-800 text-sm flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
-          <span>⚠️ {error}</span>
+          <span className="inline-flex items-center gap-2">
+            <AlertTriangleIcon className="h-4 w-4 shrink-0" />
+            <span>{error}</span>
+          </span>
           <SecondaryButton
             type="button"
             onClick={() => setReloadKey((k) => k + 1)}
@@ -578,8 +600,8 @@ export default function DailyTeacherAttendance() {
       {/* Trạng thái rỗng */}
       {!loading && !error && groupedByShift.length === 0 && (
         <Card className="px-6 py-12 text-center">
-          <div className="mx-auto mb-3 flex h-12 w-12 items-center justify-center rounded-full bg-gold-soft text-2xl">
-            👩‍🏫
+          <div className="mx-auto mb-3 flex h-12 w-12 items-center justify-center rounded-full bg-gold-soft text-teal">
+            <TeacherAttendanceIcon className="h-6 w-6" />
           </div>
           <h3 className="text-base font-bold text-ink">
             Không có buổi học nào trong ngày {formatDate(selectedDate)}
@@ -598,7 +620,8 @@ export default function DailyTeacherAttendance() {
               {/* Header nhóm ca */}
               <div className="flex items-center gap-2.5">
                 <span className="inline-flex items-center gap-1.5 rounded-full bg-teal px-3.5 py-1 text-xs font-bold text-white shadow-xs">
-                  🕒 Ca {group.slotKey}
+                  <TimeclockIcon className="h-3.5 w-3.5 shrink-0" />
+                  <span>Ca {group.slotKey}</span>
                 </span>
                 <span className="text-xs font-medium text-ink-muted">
                   {group.sessions.length} buổi học
@@ -631,7 +654,8 @@ export default function DailyTeacherAttendance() {
                             </h3>
                             {session.isMarked ? (
                               <Badge variant="emerald" className="normal-case tracking-normal text-[11px]">
-                                ✓ Đã điểm danh
+                                <CheckIcon className="h-3 w-3 shrink-0" />
+                                <span>Đã điểm danh</span>
                               </Badge>
                             ) : (
                               <Badge variant="neutral" className="normal-case tracking-normal text-[11px]">
@@ -646,12 +670,19 @@ export default function DailyTeacherAttendance() {
                           </div>
 
                           <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-ink-secondary">
-                            <span>
-                              🕒 {formatTimeShort(session.startTime)} – {formatTimeShort(session.endTime)}
+                            <span className="inline-flex items-center gap-1">
+                              <TimeclockIcon className="h-3.5 w-3.5 shrink-0 text-teal" />
+                              <span>{formatTimeShort(session.startTime)} – {formatTimeShort(session.endTime)}</span>
                             </span>
-                            <span>🚪 {session.room || 'Chưa xếp phòng'}</span>
+                            <span className="inline-flex items-center gap-1">
+                              <DoorIcon className="h-3.5 w-3.5 shrink-0 text-teal" />
+                              <span>{session.room || 'Chưa xếp phòng'}</span>
+                            </span>
                             {isSuperAdmin && session.branchName && (
-                              <span>🏢 {session.branchName}</span>
+                              <span className="inline-flex items-center gap-1">
+                                <BranchBuildingIcon className="h-3.5 w-3.5 shrink-0 text-teal" />
+                                <span>{session.branchName}</span>
+                              </span>
                             )}
                           </div>
                         </div>
@@ -730,13 +761,14 @@ export default function DailyTeacherAttendance() {
                                               { status: 'Present' }
                                             )
                                           }
-                                          className={`min-h-[38px] px-3.5 rounded-full text-xs font-semibold border transition-colors cursor-pointer ${
+                                          className={`inline-flex items-center gap-1 min-h-[38px] px-3.5 rounded-full text-xs font-semibold border transition-colors cursor-pointer ${
                                             isPresent
                                               ? 'bg-emerald-600 text-white border-emerald-600 shadow-xs'
                                               : 'bg-surface text-ink-secondary border-line hover:border-emerald-400 hover:text-emerald-700'
                                           }`}
                                         >
-                                          ✓ Có mặt
+                                          <CheckIcon className="h-3.5 w-3.5 shrink-0" />
+                                          <span>Có mặt</span>
                                         </button>
                                         <button
                                           type="button"
@@ -748,13 +780,14 @@ export default function DailyTeacherAttendance() {
                                               { status: 'Absent' }
                                             )
                                           }
-                                          className={`min-h-[38px] px-3.5 rounded-full text-xs font-semibold border transition-colors cursor-pointer ${
+                                          className={`inline-flex items-center gap-1 min-h-[38px] px-3.5 rounded-full text-xs font-semibold border transition-colors cursor-pointer ${
                                             isAbsent
                                               ? 'bg-rose-600 text-white border-rose-600 shadow-xs'
                                               : 'bg-surface text-ink-secondary border-line hover:border-rose-400 hover:text-rose-700'
                                           }`}
                                         >
-                                          ✕ Vắng
+                                          <CloseIcon className="h-3.5 w-3.5 shrink-0" />
+                                          <span>Vắng</span>
                                         </button>
                                       </div>
                                     ) : (
@@ -768,11 +801,19 @@ export default function DailyTeacherAttendance() {
                                         }
                                         className="normal-case tracking-normal text-xs"
                                       >
-                                        {isPresent
-                                          ? '✓ Có mặt'
-                                          : isAbsent
-                                            ? '✕ Vắng'
-                                            : 'Chưa chấm'}
+                                        {isPresent ? (
+                                          <>
+                                            <CheckIcon className="h-3 w-3 shrink-0" />
+                                            <span>Có mặt</span>
+                                          </>
+                                        ) : isAbsent ? (
+                                          <>
+                                            <CloseIcon className="h-3 w-3 shrink-0" />
+                                            <span>Vắng</span>
+                                          </>
+                                        ) : (
+                                          'Chưa chấm'
+                                        )}
                                       </Badge>
                                     )}
                                   </div>
@@ -796,8 +837,9 @@ export default function DailyTeacherAttendance() {
                                         className="w-full h-9 rounded-full border border-line bg-surface px-3.5 text-xs text-ink placeholder:text-ink-muted focus:border-gold focus:ring-2 focus:ring-gold/25 focus:outline-none disabled:bg-surface-subtle"
                                       />
                                     ) : teacher.note ? (
-                                      <p className="text-xs text-ink-secondary bg-surface-subtle rounded-xl px-3 py-1.5 border border-line/60 w-full">
-                                        💬 {teacher.note}
+                                      <p className="flex items-start gap-1.5 text-xs text-ink-secondary bg-surface-subtle rounded-xl px-3 py-1.5 border border-line/60 w-full">
+                                        <MessagesIcon className="h-3.5 w-3.5 shrink-0 mt-0.5 text-ink-muted" />
+                                        <span>{teacher.note}</span>
                                       </p>
                                     ) : (
                                       <span className="text-xs text-ink-muted">—</span>
@@ -831,8 +873,9 @@ export default function DailyTeacherAttendance() {
                         {canEditSession && (
                           <div className="pt-3 border-t border-line/60 space-y-3">
                             {draft.error && (
-                              <div className="rounded-xl border border-rose-200 bg-rose-50 px-3.5 py-2.5 text-xs text-rose-700">
-                                ⚠️ {draft.error}
+                              <div className="flex items-start gap-2 rounded-xl border border-rose-200 bg-rose-50 px-3.5 py-2.5 text-xs text-rose-700">
+                                <AlertTriangleIcon className="h-4 w-4 shrink-0 mt-0.5" />
+                                <span>{draft.error}</span>
                               </div>
                             )}
 
@@ -857,7 +900,7 @@ export default function DailyTeacherAttendance() {
                                     },
                                     ...availableSubTeachers.map((t) => ({
                                       value: String(t.id),
-                                      label: `👩‍🏫 ${t.fullName}${t.phoneNumber ? ` (${t.phoneNumber})` : ''}`,
+                                      label: `${t.fullName}${t.phoneNumber ? ` (${t.phoneNumber})` : ''}`,
                                     })),
                                   ]}
                                 />

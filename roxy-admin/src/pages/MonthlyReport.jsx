@@ -15,6 +15,13 @@ import {
   SecondaryButton,
   StatCard,
 } from '../components/ui';
+import {
+  AlertTriangleIcon,
+  CheckIcon,
+  CoinsIcon,
+  LeaveRequestIcon,
+  StudentsIcon,
+} from '../components/RoxyIcons';
 
 function getCurrentMonthVn() {
   const parts = new Intl.DateTimeFormat('en-CA', {
@@ -365,7 +372,10 @@ export default function MonthlyReport() {
 
       {exportError && (
         <div className="rounded-card bg-rose-50 border border-rose-200 p-4 text-xs md:text-sm text-rose-700 flex items-center justify-between gap-3">
-          <span>⚠️ {exportError}</span>
+          <span className="inline-flex items-center gap-2">
+            <AlertTriangleIcon className="h-4 w-4 shrink-0" />
+            <span>{exportError}</span>
+          </span>
           <button
             type="button"
             onClick={() => setExportError('')}
@@ -378,7 +388,10 @@ export default function MonthlyReport() {
 
       {error && (
         <div className="rounded-card bg-rose-50 border border-rose-200 p-4 text-xs md:text-sm text-rose-700 flex items-center justify-between gap-3">
-          <span>⚠️ {error}</span>
+          <span className="inline-flex items-center gap-2">
+            <AlertTriangleIcon className="h-4 w-4 shrink-0" />
+            <span>{error}</span>
+          </span>
           <SecondaryButton
             onClick={() => setReloadKey((k) => k + 1)}
             className="px-3.5 py-1.5 text-xs"
@@ -398,7 +411,7 @@ export default function MonthlyReport() {
               title="Học viên đang học"
               value={activeStudents.totalActiveDistinctStudents ?? 0}
               note="Tổng học viên distinct trong tháng"
-              icon="🎓"
+              icon={<StudentsIcon className="h-4 w-4" />}
               accent="teal"
               to={buildStudentsUrl({ status: 'Active' })}
               ctaLabel="Xem danh sách →"
@@ -407,7 +420,7 @@ export default function MonthlyReport() {
               title="Đăng ký mới"
               value={movements.newRegistrationsCount ?? 0}
               note={`Học thử mới: ${movements.newTrialCount ?? 0}`}
-              icon="📝"
+              icon={<LeaveRequestIcon className="h-4 w-4" />}
               accent="emerald"
               to={buildStudentsUrl({ movementType: 'newRegistration' })}
               ctaLabel="Xem danh sách →"
@@ -416,7 +429,7 @@ export default function MonthlyReport() {
               title="Doanh thu đã thu"
               value={formatCurrency(revenue.paidAmount ?? 0)}
               note={`Còn phải thu: ${formatCurrency(revenue.remainingAmount ?? 0)}`}
-              icon="💰"
+              icon={<CoinsIcon className="h-4 w-4" />}
               accent="gold"
               to={buildStudentsUrl({ tuitionStatus: 'unpaid' })}
               ctaLabel="DS chưa đóng →"
@@ -425,7 +438,7 @@ export default function MonthlyReport() {
               title="Thiếu dữ liệu"
               value={missingData.totalStudentsWithMissingData ?? 0}
               note="Hồ sơ cần bổ sung thông tin"
-              icon="⚠️"
+              icon={<AlertTriangleIcon className="h-4 w-4" />}
               accent="amber"
               to={buildStudentsUrl({ missingField: 'any' }, { includeMonth: false })}
               ctaLabel="Bổ sung ngay →"
@@ -648,7 +661,10 @@ export default function MonthlyReport() {
                   to={buildStudentsUrl({ tuitionStatus: 'paid' })}
                   className="inline-flex items-center gap-1.5 rounded-full border border-emerald-200 bg-emerald-50 px-3.5 py-1.5 text-xs font-semibold text-emerald-800 hover:bg-emerald-100 transition-colors"
                 >
-                  <span>✓ Đã đóng:</span>
+                  <span className="inline-flex items-center gap-1">
+                    <CheckIcon className="h-3.5 w-3.5 shrink-0" />
+                    <span>Đã đóng:</span>
+                  </span>
                   <span className="font-bold tabular-nums">{revenue.paidStudentCount ?? 0} HV</span>
                 </Link>
                 <Link
@@ -772,7 +788,10 @@ export default function MonthlyReport() {
                     {missingDataStudents.length === 0 ? (
                       <tr>
                         <td colSpan={5} className="px-4 py-6 text-center text-xs text-emerald-700 font-medium">
-                          ✓ Tất cả học viên đã có đầy đủ SĐT phụ huynh, ngày sinh và ngày đăng ký.
+                          <span className="inline-flex items-center justify-center gap-1.5">
+                            <CheckIcon className="h-4 w-4 shrink-0" />
+                            <span>Tất cả học viên đã có đầy đủ SĐT phụ huynh, ngày sinh và ngày đăng ký.</span>
+                          </span>
                         </td>
                       </tr>
                     ) : (

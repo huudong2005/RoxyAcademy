@@ -3,6 +3,14 @@ import axiosClient from '../api/axiosClient';
 import { formatClassType, formatDate, formatDateTime } from '../utils/formatters';
 import { PrimaryButton, SecondaryButton, InputPill, CustomSelect, Badge } from './ui';
 import {
+  AlertTriangleIcon,
+  CloseIcon,
+  InfoCircleIcon,
+  LockIcon,
+  UnlockIcon,
+  XCircleIcon,
+} from './RoxyIcons';
+import {
   POSITION_OPTIONS,
   ACCOUNT_POSITIONS,
   NON_ACCOUNT_POSITIONS,
@@ -216,14 +224,14 @@ export function CreateEditTeacherModal({
             aria-label="Đóng hộp thoại"
             className="w-9 h-9 rounded-full flex items-center justify-center text-ink-muted hover:text-ink hover:bg-surface-subtle active:scale-[0.97] transition-[transform,background-color,border-color,color,box-shadow] duration-150 ease-out cursor-pointer disabled:opacity-50"
           >
-            ✕
+            <CloseIcon className="h-4 w-4" />
           </button>
         </div>
 
         <form onSubmit={handleSubmit} className="p-5 sm:p-6 space-y-4">
           {submitError && (
             <div className="bg-rose-50 border border-rose-200 text-rose-800 rounded-card p-3.5 text-sm flex items-start gap-2.5">
-              <span className="shrink-0">⚠️</span>
+              <AlertTriangleIcon className="h-4 w-4 shrink-0 mt-0.5" />
               <span className="leading-relaxed">{submitError}</span>
             </div>
           )}
@@ -255,8 +263,9 @@ export function CreateEditTeacherModal({
               }))}
             />
             {!selectedHasAccount && (
-              <p className="mt-1.5 text-xs text-ink-secondary bg-surface-subtle border border-line/80 rounded-xl px-3 py-2">
-                ℹ️ Chức vụ này không có tài khoản đăng nhập hệ thống.
+              <p className="mt-1.5 flex items-start gap-1.5 text-xs text-ink-secondary bg-surface-subtle border border-line/80 rounded-xl px-3 py-2">
+                <InfoCircleIcon className="h-4 w-4 shrink-0 text-teal mt-0.5" />
+                <span>Chức vụ này không có tài khoản đăng nhập hệ thống.</span>
               </p>
             )}
             {isEdit && (
@@ -601,7 +610,7 @@ export function ResetTeacherPasswordModal({ teacher, onClose, onSuccess }) {
             aria-label="Đóng hộp thoại"
             className="w-9 h-9 rounded-full flex items-center justify-center text-ink-muted hover:text-ink hover:bg-surface-subtle cursor-pointer"
           >
-            ✕
+            <CloseIcon className="h-4 w-4" />
           </button>
         </div>
 
@@ -613,7 +622,7 @@ export function ResetTeacherPasswordModal({ teacher, onClose, onSuccess }) {
 
         {error && (
           <div className="bg-rose-50 border border-rose-200 text-rose-800 rounded-card p-3 text-sm flex items-start gap-2">
-            <span>⚠️</span>
+            <AlertTriangleIcon className="h-4 w-4 shrink-0 mt-0.5" />
             <span>{error}</span>
           </div>
         )}
@@ -755,11 +764,11 @@ export function ToggleTeacherStatusModal({ teacher, onClose, onSuccess }) {
       >
         <div className="flex items-start gap-3">
           <div
-            className={`w-11 h-11 rounded-full flex items-center justify-center text-xl shrink-0 ${
+            className={`w-11 h-11 rounded-full flex items-center justify-center shrink-0 ${
               isLocking ? 'bg-rose-100 text-rose-600' : 'bg-emerald-100 text-emerald-600'
             }`}
           >
-            {isLocking ? '🔒' : '🔓'}
+            {isLocking ? <LockIcon className="h-5 w-5" /> : <UnlockIcon className="h-5 w-5" />}
           </div>
           <div className="flex-1">
             <h3 className="text-base font-bold text-ink">
@@ -786,7 +795,7 @@ export function ToggleTeacherStatusModal({ teacher, onClose, onSuccess }) {
 
         {error && (
           <div className="bg-rose-50 border border-rose-200 text-rose-800 rounded-card p-3.5 text-sm flex items-start gap-2">
-            <span className="shrink-0">❌</span>
+            <XCircleIcon className="h-4 w-4 shrink-0 text-rose-600 mt-0.5" />
             <span className="leading-relaxed">{error}</span>
           </div>
         )}
@@ -984,7 +993,7 @@ export function TeacherDetailDrawer({
             aria-label="Đóng chi tiết"
             className="w-9 h-9 rounded-full flex items-center justify-center text-ink-muted hover:text-ink hover:bg-surface-subtle cursor-pointer shrink-0"
           >
-            ✕
+            <CloseIcon className="h-4 w-4" />
           </button>
         </div>
 

@@ -14,6 +14,19 @@ import {
   CustomSelect,
   Badge,
 } from '../components/ui';
+import {
+  AlertTriangleIcon,
+  BranchBuildingIcon,
+  CalendarIcon,
+  CheckIcon,
+  CloseIcon,
+  DoorIcon,
+  MessagesIcon,
+  StaffUsersIcon,
+  TeacherAttendanceIcon,
+  TimeclockIcon,
+  XCircleIcon,
+} from '../components/RoxyIcons';
 
 const SESSION_ROLE_META = {
   Main: { label: 'Dạy chính', variant: 'gold' },
@@ -433,7 +446,11 @@ export default function TeacherAttendances() {
             toast.type === 'error' ? 'bg-rose-600 text-white' : 'bg-teal text-white'
           }`}
         >
-          <span>{toast.type === 'error' ? '❌' : '✓'}</span>
+          {toast.type === 'error' ? (
+            <XCircleIcon className="h-4 w-4 shrink-0" />
+          ) : (
+            <CheckIcon className="h-4 w-4 shrink-0" />
+          )}
           <span>{toast.message}</span>
         </div>
       )}
@@ -546,7 +563,7 @@ export default function TeacherAttendances() {
             <div className="flex items-center justify-between gap-2 flex-wrap">
               <div>
                 <h2 className="text-base font-bold text-ink flex items-center gap-2">
-                  <span>👩‍🏫</span>
+                  <TeacherAttendanceIcon className="h-5 w-5 text-teal shrink-0" />
                   <span>Giáo viên — Chấm công theo buổi dạy</span>
                 </h2>
                 <p className="text-xs text-ink-secondary mt-0.5">
@@ -559,7 +576,10 @@ export default function TeacherAttendances() {
           {/* Lỗi & nút tải lại */}
           {error && (
             <div className="rounded-card border border-rose-200 bg-rose-50 p-4 text-rose-800 text-sm flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
-              <span>⚠️ {error}</span>
+              <span className="inline-flex items-center gap-2">
+                <AlertTriangleIcon className="h-4 w-4 shrink-0" />
+                <span>{error}</span>
+              </span>
               <SecondaryButton
                 type="button"
                 onClick={() => setReloadKey((k) => k + 1)}
@@ -585,8 +605,8 @@ export default function TeacherAttendances() {
           {/* Trạng thái rỗng */}
           {!loading && !error && filteredTeacherRows.length === 0 && (
             <Card className="px-6 py-10 text-center">
-              <div className="mx-auto mb-3 flex h-12 w-12 items-center justify-center rounded-full bg-gold-soft text-2xl">
-                🕒
+              <div className="mx-auto mb-3 flex h-12 w-12 items-center justify-center rounded-full bg-gold-soft text-teal">
+                <TimeclockIcon className="h-6 w-6" />
               </div>
               <h3 className="text-base font-bold text-ink">
                 Chưa có buổi học nào trong tháng này.
@@ -741,8 +761,9 @@ export default function TeacherAttendances() {
                             <p className="text-sm font-bold text-ink truncate">
                               {row.teacherName}
                             </p>
-                            <p className="text-xs text-ink-secondary truncate">
-                              🏢 {row.branchName || '—'}
+                            <p className="flex items-center gap-1 text-xs text-ink-secondary truncate">
+                              <BranchBuildingIcon className="h-3.5 w-3.5 shrink-0 text-teal" />
+                              <span className="truncate">{row.branchName || '—'}</span>
                             </p>
                           </div>
                         </div>
@@ -790,7 +811,7 @@ export default function TeacherAttendances() {
           <div className="flex items-center justify-between gap-2 flex-wrap">
             <div>
               <h2 className="text-base font-bold text-ink flex items-center gap-2">
-                <span>👥</span>
+                <StaffUsersIcon className="h-5 w-5 text-teal shrink-0" />
                 <span>
                   {selectedPosition === 'ALL'
                     ? 'Nhân sự & Admin chi nhánh — Chấm công theo ngày'
@@ -806,7 +827,10 @@ export default function TeacherAttendances() {
           {/* Lỗi & nút thử lại */}
           {staffError && (
             <div className="rounded-card border border-rose-200 bg-rose-50 p-4 text-rose-800 text-sm flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
-              <span>⚠️ {staffError}</span>
+              <span className="inline-flex items-center gap-2">
+                <AlertTriangleIcon className="h-4 w-4 shrink-0" />
+                <span>{staffError}</span>
+              </span>
               <SecondaryButton
                 type="button"
                 onClick={() => setStaffReloadKey((k) => k + 1)}
@@ -832,8 +856,8 @@ export default function TeacherAttendances() {
           {/* Trạng thái rỗng */}
           {!staffLoading && !staffError && staffRows.length === 0 && (
             <Card className="px-6 py-10 text-center">
-              <div className="mx-auto mb-3 flex h-12 w-12 items-center justify-center rounded-full bg-gold-soft text-2xl">
-                👥
+              <div className="mx-auto mb-3 flex h-12 w-12 items-center justify-center rounded-full bg-gold-soft text-teal">
+                <StaffUsersIcon className="h-6 w-6" />
               </div>
               <h3 className="text-base font-bold text-ink">
                 Không có nhân sự phù hợp với bộ lọc.
@@ -986,8 +1010,9 @@ export default function TeacherAttendances() {
                         </Badge>
                       </div>
 
-                      <p className="text-xs text-ink-secondary">
-                        🏢 {row.branchName || '—'}
+                      <p className="flex items-center gap-1 text-xs text-ink-secondary">
+                        <BranchBuildingIcon className="h-3.5 w-3.5 shrink-0 text-teal" />
+                        <span>{row.branchName || '—'}</span>
                       </p>
 
                       <div className="grid grid-cols-3 gap-2 pt-2 border-t border-line/60 text-xs text-center">
@@ -1041,9 +1066,15 @@ export default function TeacherAttendances() {
                 >
                   Chi tiết chấm công — {selectedTeacherRow.teacherName}
                 </h3>
-                <p className="text-xs text-ink-secondary mt-0.5">
-                  Tháng {selectedMonth}/{selectedYear}
-                  {selectedTeacherRow.branchName ? ` • 🏢 ${selectedTeacherRow.branchName}` : ''}
+                <p className="flex items-center gap-1.5 text-xs text-ink-secondary mt-0.5 flex-wrap">
+                  <span>Tháng {selectedMonth}/{selectedYear}</span>
+                  {selectedTeacherRow.branchName && (
+                    <span className="inline-flex items-center gap-1">
+                      <span>•</span>
+                      <BranchBuildingIcon className="h-3.5 w-3.5 shrink-0 text-teal" />
+                      <span>{selectedTeacherRow.branchName}</span>
+                    </span>
+                  )}
                 </p>
               </div>
               <IconButton
@@ -1065,8 +1096,9 @@ export default function TeacherAttendances() {
                   <span>Đang tải chi tiết buổi dạy...</span>
                 </div>
               ) : teacherDetailError ? (
-                <div className="rounded-xl border border-rose-200 bg-rose-50 p-3.5 text-xs text-rose-700">
-                  ⚠️ {teacherDetailError}
+                <div className="flex items-start gap-2 rounded-xl border border-rose-200 bg-rose-50 p-3.5 text-xs text-rose-700">
+                  <AlertTriangleIcon className="h-4 w-4 shrink-0 mt-0.5" />
+                  <span>{teacherDetailError}</span>
                 </div>
               ) : teacherDetail ? (
                 <>
@@ -1139,25 +1171,43 @@ export default function TeacherAttendances() {
                                 }
                                 className="normal-case tracking-normal text-[11px]"
                               >
-                                {s.status === 'Present'
-                                  ? '✓ Có mặt'
-                                  : s.status === 'Absent'
-                                    ? '✕ Vắng'
-                                    : 'Chưa chấm'}
+                                {s.status === 'Present' ? (
+                                  <>
+                                    <CheckIcon className="h-3 w-3 shrink-0" />
+                                    <span>Có mặt</span>
+                                  </>
+                                ) : s.status === 'Absent' ? (
+                                  <>
+                                    <CloseIcon className="h-3 w-3 shrink-0" />
+                                    <span>Vắng</span>
+                                  </>
+                                ) : (
+                                  'Chưa chấm'
+                                )}
                               </Badge>
                             </div>
 
                             <div className="flex flex-wrap items-center gap-x-3 gap-y-0.5 text-ink-secondary">
-                              <span>📅 {formatDate(s.scheduleDate)}</span>
-                              <span>
-                                🕒 {formatTimeShort(s.startTime)} – {formatTimeShort(s.endTime)}
+                              <span className="inline-flex items-center gap-1">
+                                <CalendarIcon className="h-3.5 w-3.5 shrink-0 text-teal" />
+                                <span>{formatDate(s.scheduleDate)}</span>
                               </span>
-                              {s.room && <span>🚪 {s.room}</span>}
+                              <span className="inline-flex items-center gap-1">
+                                <TimeclockIcon className="h-3.5 w-3.5 shrink-0 text-teal" />
+                                <span>{formatTimeShort(s.startTime)} – {formatTimeShort(s.endTime)}</span>
+                              </span>
+                              {s.room && (
+                                <span className="inline-flex items-center gap-1">
+                                  <DoorIcon className="h-3.5 w-3.5 shrink-0 text-teal" />
+                                  <span>{s.room}</span>
+                                </span>
+                              )}
                             </div>
 
                             {s.note && (
-                              <p className="rounded-xl bg-surface-subtle border border-line/60 px-2.5 py-1.5 text-ink-secondary">
-                                💬 {s.note}
+                              <p className="flex items-start gap-1.5 rounded-xl bg-surface-subtle border border-line/60 px-2.5 py-1.5 text-ink-secondary">
+                                <MessagesIcon className="h-3.5 w-3.5 shrink-0 mt-0.5 text-ink-muted" />
+                                <span>{s.note}</span>
                               </p>
                             )}
 
@@ -1178,7 +1228,7 @@ export default function TeacherAttendances() {
 
             {teacherPdfError && (
               <div className="mx-5 mb-3 rounded-xl border border-rose-200 bg-rose-50 px-3.5 py-2.5 text-xs text-rose-800 flex items-start gap-2">
-                <span>❌</span>
+                <XCircleIcon className="h-4 w-4 shrink-0 text-rose-600 mt-0.5" />
                 <span>{teacherPdfError}</span>
               </div>
             )}

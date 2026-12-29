@@ -3,7 +3,14 @@ import { useLocation, useNavigate, useSearchParams } from 'react-router-dom';
 import axiosClient from '../api/axiosClient';
 import ConfirmModal from '../components/ConfirmModal';
 import ImageUpload from '../components/ImageUpload';
-import { PlusIcon } from '../components/RoxyIcons';
+import {
+  AlertTriangleIcon,
+  CheckIcon,
+  CloseIcon,
+  LockIcon,
+  PlusIcon,
+  StudentsIcon,
+} from '../components/RoxyIcons';
 import { getStoredUser } from '../utils/authStorage';
 import {
   BLOCK_FILTER_OPTIONS,
@@ -1696,7 +1703,7 @@ export default function Students() {
       {/* Thông báo lỗi nếu có */}
       {error && (
         <div className="rounded-lg bg-rose-50 border border-rose-200 p-4 text-xs md:text-sm text-rose-700 flex items-center gap-2">
-          <span>⚠️</span>
+          <AlertTriangleIcon className="h-4 w-4 shrink-0" />
           <span>{error}</span>
         </div>
       )}
@@ -1704,13 +1711,17 @@ export default function Students() {
       {/* Thông báo thao tác tài khoản thành công */}
       {actionFeedback && (
         <div className="rounded-lg bg-emerald-50 border border-emerald-200 px-4 py-3 text-xs md:text-sm text-emerald-800 flex items-center justify-between gap-2">
-          <span>✓ {actionFeedback}</span>
+          <span className="inline-flex items-center gap-1.5">
+            <CheckIcon className="h-4 w-4 shrink-0" />
+            <span>{actionFeedback}</span>
+          </span>
           <button
             type="button"
             onClick={() => setActionFeedback('')}
-            className="text-emerald-700 hover:text-emerald-900 font-semibold cursor-pointer"
+            className="text-emerald-700 hover:text-emerald-900 font-semibold cursor-pointer p-1"
+            aria-label="Đóng thông báo"
           >
-            ✕
+            <CloseIcon className="h-3.5 w-3.5" />
           </button>
         </div>
       )}
@@ -1748,7 +1759,9 @@ export default function Students() {
                 <tr>
                   <td colSpan="8" className="px-6 py-12 text-center text-ink-muted">
                     <div className="flex flex-col items-center justify-center gap-2">
-                      <span className="text-3xl">🎓</span>
+                      <div className="flex h-12 w-12 items-center justify-center rounded-full bg-gold-soft text-teal">
+                        <StudentsIcon className="h-6 w-6" />
+                      </div>
                       <p className="text-sm font-medium text-ink-secondary">Không tìm thấy học viên nào</p>
                       <p className="text-xs text-ink-muted">Thử thay đổi từ khóa hoặc điều kiện bộ lọc phía trên</p>
                     </div>
@@ -2006,8 +2019,9 @@ export default function Students() {
           </div>
 
           {registrationsError && (
-            <div className="m-4 rounded-xl bg-rose-50 border border-rose-200 px-3.5 py-2.5 text-xs text-rose-700">
-              ⚠️ {registrationsError}
+            <div className="m-4 flex items-start gap-2 rounded-xl bg-rose-50 border border-rose-200 px-3.5 py-2.5 text-xs text-rose-700">
+              <AlertTriangleIcon className="h-4 w-4 shrink-0 mt-0.5" />
+              <span>{registrationsError}</span>
             </div>
           )}
 
@@ -2133,9 +2147,10 @@ export default function Students() {
               <button
                 type="button"
                 onClick={() => setDetailModalOpen(false)}
+                aria-label="Đóng chi tiết"
                 className="rounded-full p-1.5 text-ink-muted hover:bg-surface-subtle hover:text-ink cursor-pointer"
               >
-                ✕
+                <CloseIcon className="h-4 w-4" />
               </button>
             </div>
 
@@ -2322,8 +2337,9 @@ export default function Students() {
                               </SecondaryButton>
                             </div>
                             {editingRegError && (
-                              <div className="rounded-lg bg-rose-50 border border-rose-200 px-2.5 py-1 text-[11px] text-rose-700">
-                                ⚠️ {editingRegError}
+                              <div className="flex items-start gap-1.5 rounded-lg bg-rose-50 border border-rose-200 px-2.5 py-1 text-[11px] text-rose-700">
+                                <AlertTriangleIcon className="h-3.5 w-3.5 shrink-0 mt-0.5" />
+                                <span>{editingRegError}</span>
                               </div>
                             )}
                           </div>
@@ -2339,7 +2355,7 @@ export default function Students() {
             {canViewInternalNote && (
               <div className="mt-5 rounded-2xl border-2 border-amber-300 bg-amber-50 p-4 text-amber-900 shadow-xs">
                 <div className="flex items-center gap-2 mb-2">
-                  <span className="text-base">⚠️</span>
+                  <AlertTriangleIcon className="h-4 w-4 text-amber-700 shrink-0" />
                   <h4 className="text-xs font-bold uppercase tracking-wider text-amber-800">
                     Ghi chú nội bộ (Chỉ nhân sự trung tâm xem)
                   </h4>
@@ -2354,7 +2370,7 @@ export default function Students() {
                   )}
                 </div>
                 <div className="mt-2.5 flex items-center gap-1.5 text-[11px] text-amber-700">
-                  <span>🔒</span>
+                  <LockIcon className="h-3.5 w-3.5 shrink-0" />
                   <span>Dữ liệu được bảo mật tuyệt đối. Phụ huynh và học viên không xem được mục này.</span>
                 </div>
               </div>
@@ -2400,9 +2416,10 @@ export default function Students() {
                 type="button"
                 disabled={formSubmitting}
                 onClick={() => setFormModalOpen(false)}
+                aria-label="Đóng hộp thoại"
                 className="rounded-full p-1.5 text-ink-muted hover:bg-surface-subtle hover:text-ink cursor-pointer"
               >
-                ✕
+                <CloseIcon className="h-4 w-4" />
               </button>
             </div>
 
@@ -2515,8 +2532,9 @@ export default function Students() {
                           />
                         </div>
                       </div>
-                      <p className="rounded-xl border border-amber-200 bg-amber-50/80 px-3 py-2 text-[11px] text-amber-800">
-                        ⚠️ Lưu ý: Sửa tại đây sẽ đổi tài khoản phụ huynh dùng đăng nhập Mini App và áp dụng cho mọi con của phụ huynh này.
+                      <p className="flex items-start gap-1.5 rounded-xl border border-amber-200 bg-amber-50/80 px-3 py-2 text-[11px] text-amber-800">
+                        <AlertTriangleIcon className="h-3.5 w-3.5 shrink-0 mt-0.5" />
+                        <span>Lưu ý: Sửa tại đây sẽ đổi tài khoản phụ huynh dùng đăng nhập Mini App và áp dụng cho mọi con của phụ huynh này.</span>
                       </p>
                     </div>
                   ) : (
@@ -2601,8 +2619,9 @@ export default function Students() {
                   )}
 
                   {inlineParentSuccess && (
-                    <p className="mt-1.5 text-[11px] font-medium text-emerald-700">
-                      ✓ {inlineParentSuccess}
+                    <p className="mt-1.5 flex items-center gap-1 text-[11px] font-medium text-emerald-700">
+                      <CheckIcon className="h-3.5 w-3.5 shrink-0" />
+                      <span>{inlineParentSuccess}</span>
                     </p>
                   )}
 
@@ -2613,8 +2632,9 @@ export default function Students() {
                       </div>
 
                       {inlineParentError && (
-                        <div className="rounded-xl bg-rose-50 border border-rose-200 px-2.5 py-1.5 text-[11px] text-rose-700">
-                          ⚠️ {inlineParentError}
+                        <div className="flex items-start gap-1.5 rounded-xl bg-rose-50 border border-rose-200 px-2.5 py-1.5 text-[11px] text-rose-700">
+                          <AlertTriangleIcon className="h-3.5 w-3.5 shrink-0 mt-0.5" />
+                          <span>{inlineParentError}</span>
                         </div>
                       )}
 
@@ -2805,8 +2825,9 @@ export default function Students() {
                 {/* Ghi chú nội bộ (Note) */}
                 <div className="md:col-span-2">
                   <div className="flex items-center justify-between mb-1">
-                    <label className="block text-xs font-semibold text-amber-800">
-                      ⚠️ Ghi chú nội bộ (Tâm lý, sức khỏe, can thiệp đặc biệt...)
+                    <label className="inline-flex items-center gap-1.5 text-xs font-semibold text-amber-800">
+                      <AlertTriangleIcon className="h-3.5 w-3.5 shrink-0" />
+                      <span>Ghi chú nội bộ (Tâm lý, sức khỏe, can thiệp đặc biệt...)</span>
                     </label>
                     <span className="text-[11px] text-ink-muted">Chỉ cán bộ &amp; giáo viên xem</span>
                   </div>
@@ -2879,13 +2900,14 @@ export default function Students() {
                 className="rounded-full p-1.5 text-ink-muted hover:bg-surface-subtle hover:text-ink active:scale-95 transition-transform cursor-pointer"
                 aria-label="Đóng hộp thoại"
               >
-                ✕
+                <CloseIcon className="h-4 w-4" />
               </button>
             </div>
 
             {registerError && (
-              <div className="mb-4 rounded-xl bg-rose-50 border border-rose-200 px-3.5 py-2.5 text-xs text-rose-700">
-                ⚠️ {registerError}
+              <div className="mb-4 flex items-start gap-2 rounded-xl bg-rose-50 border border-rose-200 px-3.5 py-2.5 text-xs text-rose-700">
+                <AlertTriangleIcon className="h-4 w-4 shrink-0 mt-0.5" />
+                <span>{registerError}</span>
               </div>
             )}
 
@@ -3088,14 +3110,15 @@ export default function Students() {
                 className="flex h-8 w-8 items-center justify-center rounded-full text-ink-muted hover:bg-surface-subtle hover:text-ink disabled:opacity-50 cursor-pointer"
                 aria-label="Đóng hộp thoại"
               >
-                ✕
+                <CloseIcon className="h-4 w-4" />
               </button>
             </div>
 
             <form onSubmit={handleSubmitParentEdit} className="mt-5 space-y-4">
               {parentEditError && (
-                <div className="rounded-xl border border-rose-200 bg-rose-50 px-3.5 py-2.5 text-xs text-rose-700">
-                  ⚠️ {parentEditError}
+                <div className="flex items-start gap-2 rounded-xl border border-rose-200 bg-rose-50 px-3.5 py-2.5 text-xs text-rose-700">
+                  <AlertTriangleIcon className="h-4 w-4 shrink-0 mt-0.5" />
+                  <span>{parentEditError}</span>
                 </div>
               )}
 
@@ -3208,8 +3231,8 @@ export default function Students() {
             className="modal-panel relative z-10 w-full max-w-md rounded-card-lg border border-line/60 bg-surface p-5 md:p-6 shadow-modal"
           >
             <div className="flex items-start gap-3">
-              <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-rose-100 text-lg text-rose-600">
-                ⚠️
+              <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-rose-100 text-rose-600">
+                <AlertTriangleIcon className="h-5 w-5" />
               </div>
               <div className="flex-1">
                 <h3 className="text-base font-bold text-ink">
@@ -3242,8 +3265,9 @@ export default function Students() {
             </div>
 
             {deleteConfirmModal.error && (
-              <div className="mt-3 rounded-xl border border-rose-200 bg-rose-50 px-3 py-2 text-xs text-rose-700">
-                ⚠️ {deleteConfirmModal.error}
+              <div className="mt-3 flex items-start gap-2 rounded-xl border border-rose-200 bg-rose-50 px-3 py-2 text-xs text-rose-700">
+                <AlertTriangleIcon className="h-4 w-4 shrink-0 mt-0.5" />
+                <span>{deleteConfirmModal.error}</span>
               </div>
             )}
 

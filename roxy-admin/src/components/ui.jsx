@@ -19,6 +19,13 @@ const STAT_ACCENTS = {
   amber: 'border-l-4 border-l-amber-500',
 };
 
+const STAT_ICON_BADGES = {
+  teal: 'bg-teal/10 text-teal',
+  gold: 'bg-gold-soft text-teal',
+  emerald: 'bg-emerald-50 text-emerald-700',
+  amber: 'bg-amber-50 text-amber-700',
+};
+
 /** Nút hành động chính: nền vàng gold, chữ teal đậm (đạt chuẩn tương phản WCAG). */
 export function PrimaryButton({
   as: Component = 'button',
@@ -676,6 +683,7 @@ export function StatCard({
   className = '',
 }) {
   const accentClass = STAT_ACCENTS[accent] || STAT_ACCENTS.teal;
+  const iconBadgeClass = STAT_ICON_BADGES[accent] || STAT_ICON_BADGES.teal;
 
   const content = (
     <>
@@ -684,7 +692,10 @@ export function StatCard({
           {title}
         </span>
         {icon && (
-          <span className="text-lg leading-none opacity-75 group-hover:opacity-100 transition-[color,opacity] duration-150 ease-out" aria-hidden="true">
+          <span
+            className={`inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-xl ${iconBadgeClass} transition-[color,opacity] duration-150 ease-out`}
+            aria-hidden="true"
+          >
             {icon}
           </span>
         )}

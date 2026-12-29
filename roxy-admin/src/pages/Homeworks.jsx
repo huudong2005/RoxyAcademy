@@ -14,7 +14,29 @@ import {
   CustomSelect,
   Badge,
 } from '../components/ui';
-import { LinkIcon, PaperclipIcon, SearchIcon } from '../components/RoxyIcons';
+import {
+  AlertTriangleIcon,
+  AttendanceCheckIcon,
+  CheckCircleIcon,
+  CheckIcon,
+  CloseIcon,
+  CurriculumIcon,
+  EditIcon,
+  HomeworkIcon,
+  HourglassIcon,
+  InfoCircleIcon,
+  LinkIcon,
+  MessagesIcon,
+  PaperclipIcon,
+  RegistrationInboxIcon,
+  SearchIcon,
+  SparklesIcon,
+  StarIcon,
+  TargetIcon,
+  TeacherAttendanceIcon,
+  ThumbsUpIcon,
+  UploadIcon,
+} from '../components/RoxyIcons';
 
 export default function Homeworks() {
   // 1. Phân quyền người dùng hiện tại
@@ -235,14 +257,14 @@ export default function Homeworks() {
         status: 'overdue',
         label: 'Đã quá hạn',
         badgeClass: 'bg-rose-50 text-rose-800 border-rose-300 font-bold',
-        textNote: pastDays === 0 ? '⚠️ Quá hạn hôm nay' : `⚠️ Quá hạn ${pastDays} ngày`,
+        textNote: pastDays === 0 ? 'Quá hạn hôm nay' : `Quá hạn ${pastDays} ngày`,
       };
     } else if (diffHours <= 24) {
       return {
         status: 'warning',
         label: 'Sắp hết hạn',
         badgeClass: 'bg-amber-50 text-amber-800 border-amber-300 font-bold animate-pulse',
-        textNote: diffHours <= 1 ? '⏳ Còn dưới 1 giờ' : `⏳ Còn ${diffHours} giờ`,
+        textNote: diffHours <= 1 ? 'Còn dưới 1 giờ' : `Còn ${diffHours} giờ`,
       };
     } else {
       return {
@@ -619,7 +641,7 @@ export default function Homeworks() {
         teacherFeedback: finalFeedback || null,
       });
 
-      setGradingSuccess(targetStatus === 'Reviewed' ? '✓ Đã lưu kết quả chấm điểm!' : '✓ Đã yêu cầu học sinh làm lại bài!');
+      setGradingSuccess(targetStatus === 'Reviewed' ? 'Đã lưu kết quả chấm điểm!' : 'Đã yêu cầu học sinh làm lại bài!');
 
       // Cập nhật trực tiếp vào state cục bộ submissions
       const updatedList = submissions.map((s) =>
@@ -672,10 +694,10 @@ export default function Homeworks() {
 
   // Mẫu nhận xét nhanh cho giáo viên
   const quickFeedbackTemplates = [
-    { label: '🌟 Khen ngợi xuất sắc', text: 'Bé làm bài rất xuất sắc, nét chữ nắn nót, đúng độ cao ô ly và sạch đẹp. Cô khen ngợi bé!' },
-    { label: '✏️ Cần nắn nót hơn', text: 'Bé hoàn thành bài đủ số lượng, tuy nhiên cần chú ý viết chậm lại để nét chữ đều và đẹp hơn nhé.' },
-    { label: '📐 Sai độ cao nét', text: 'Nét khuyết trên của con hơi cao vượt ô ly quy định. Buổi học tới cô sẽ hướng dẫn con căn góc chuẩn hơn nhé.' },
-    { label: '👍 Hoàn thành tốt', text: 'Bài tập làm đúng yêu cầu, câu trả lời rõ ràng. Con tiếp tục phát huy ở các bài sau nhé!' },
+    { icon: <StarIcon className="h-3 w-3 shrink-0 text-gold-active" />, label: 'Khen ngợi xuất sắc', text: 'Bé làm bài rất xuất sắc, nét chữ nắn nót, đúng độ cao ô ly và sạch đẹp. Cô khen ngợi bé!' },
+    { icon: <EditIcon className="h-3 w-3 shrink-0 text-teal" />, label: 'Cần nắn nót hơn', text: 'Bé hoàn thành bài đủ số lượng, tuy nhiên cần chú ý viết chậm lại để nét chữ đều và đẹp hơn nhé.' },
+    { icon: <TargetIcon className="h-3 w-3 shrink-0 text-teal" />, label: 'Sai độ cao nét', text: 'Nét khuyết trên của con hơi cao vượt ô ly quy định. Buổi học tới cô sẽ hướng dẫn con căn góc chuẩn hơn nhé.' },
+    { icon: <ThumbsUpIcon className="h-3 w-3 shrink-0 text-teal" />, label: 'Hoàn thành tốt', text: 'Bài tập làm đúng yêu cầu, câu trả lời rõ ràng. Con tiếp tục phát huy ở các bài sau nhé!' },
   ];
 
   // ==========================================
@@ -700,7 +722,7 @@ export default function Homeworks() {
         studentNote: studentNote.trim() || null,
       });
 
-      setStudentSubmitSuccess('🎉 Nộp bài tập thành công! Cô giáo sẽ chấm điểm và phản hồi sớm cho con.');
+      setStudentSubmitSuccess('Nộp bài tập thành công! Cô giáo sẽ chấm điểm và phản hồi sớm cho con.');
 
       // Cập nhật lại danh sách bài nộp (GIỮ NGUYÊN điểm cũ & lời phê cũ cho tới khi giáo viên chấm lại)
       const updatedList = submissions.map((s) =>
@@ -780,16 +802,16 @@ export default function Homeworks() {
           className="rounded-card border border-emerald-200 bg-emerald-50 p-3.5 text-sm text-emerald-800 flex items-start justify-between gap-3"
         >
           <div className="flex items-start gap-2">
-            <span className="shrink-0">✅</span>
+            <CheckCircleIcon className="h-4 w-4 shrink-0 text-emerald-600 mt-0.5" />
             <span>{successMessage}</span>
           </div>
           <button
             type="button"
             onClick={() => setSuccessMessage('')}
             aria-label="Đóng thông báo thành công"
-            className="shrink-0 text-emerald-700 hover:text-emerald-900 font-bold cursor-pointer"
+            className="shrink-0 text-emerald-700 hover:text-emerald-900 font-bold cursor-pointer p-0.5"
           >
-            ✕
+            <CloseIcon className="h-4 w-4" />
           </button>
         </div>
       )}
@@ -800,16 +822,16 @@ export default function Homeworks() {
           className="rounded-card border border-rose-200 bg-rose-50 p-3.5 text-sm text-rose-800 flex items-start justify-between gap-3"
         >
           <div className="flex items-start gap-2">
-            <span className="shrink-0">⚠️</span>
+            <AlertTriangleIcon className="h-4 w-4 shrink-0 text-rose-600 mt-0.5" />
             <span>{deleteError}</span>
           </div>
           <button
             type="button"
             onClick={() => setDeleteError('')}
             aria-label="Đóng thông báo lỗi"
-            className="shrink-0 text-rose-600 hover:text-rose-800 font-bold cursor-pointer"
+            className="shrink-0 text-rose-600 hover:text-rose-800 font-bold cursor-pointer p-0.5"
           >
-            ✕
+            <CloseIcon className="h-4 w-4" />
           </button>
         </div>
       )}
@@ -919,7 +941,7 @@ export default function Homeworks() {
       {/* Thông báo lỗi nếu có */}
       {error && (
         <div className="rounded-card bg-rose-50 border border-rose-200 p-4 text-xs md:text-sm text-rose-700 flex items-center gap-2">
-          <span>⚠️</span>
+          <AlertTriangleIcon className="h-4 w-4 shrink-0" />
           <span>{error}</span>
         </div>
       )}
@@ -955,7 +977,9 @@ export default function Homeworks() {
                 <tr>
                   <td colSpan={6} className="px-6 py-12 text-center text-ink-muted">
                     <div className="flex flex-col items-center justify-center gap-2">
-                      <span className="text-3xl">📝</span>
+                      <div className="flex h-12 w-12 items-center justify-center rounded-full bg-gold-soft text-teal">
+                        <HomeworkIcon className="h-6 w-6" />
+                      </div>
                       <p className="text-sm font-medium text-ink">Không tìm thấy bài tập nào</p>
                       <p className="text-xs text-ink-muted">
                         {canAssignFromCurriculum
@@ -994,7 +1018,7 @@ export default function Homeworks() {
                               className="inline-flex items-center gap-1 max-w-[200px] xl:max-w-xs truncate rounded-full border border-gold/45 bg-gold-soft/80 px-2 py-0.5 text-[10px] font-semibold text-teal"
                               title={`Giáo trình • Buổi ${hw.curriculumLessonNumber}: ${hw.curriculumLessonTitle || ''}`}
                             >
-                              <span>📚</span>
+                              <CurriculumIcon className="h-3 w-3 shrink-0" />
                               <span className="truncate">
                                 Giáo trình • Buổi {hw.curriculumLessonNumber}
                                 {hw.curriculumLessonTitle ? `: ${hw.curriculumLessonTitle}` : ''}
@@ -1005,7 +1029,10 @@ export default function Homeworks() {
                         <div className="flex flex-wrap items-center gap-x-1.5 gap-y-0.5 mt-0.5 text-[11px] text-ink-muted">
                           <span className="font-mono">#HW-{hw.id}</span>
                           <span>•</span>
-                          <span>👩‍🏫 {hw.createdByName || 'Giáo viên'}</span>
+                          <span className="inline-flex items-center gap-1">
+                            <TeacherAttendanceIcon className="h-3 w-3 shrink-0" />
+                            <span>{hw.createdByName || 'Giáo viên'}</span>
+                          </span>
                           <span>•</span>
                           <span>{formatDate(hw.createdAt)}</span>
                         </div>
@@ -1047,7 +1074,7 @@ export default function Homeworks() {
                                 className="inline-flex items-center gap-1.5 text-xs font-semibold text-teal hover:underline bg-gold-soft/70 hover:bg-gold-soft px-2.5 py-1 rounded-full border border-gold/40"
                                 title={hw.attachmentUrl}
                               >
-                                <span>📎</span>
+                                <PaperclipIcon className="h-3.5 w-3.5 shrink-0" />
                                 <span className="max-w-[100px] truncate">Xem đề bài</span>
                               </a>
                             )}
@@ -1059,7 +1086,7 @@ export default function Homeworks() {
                                 className="inline-flex items-center gap-1.5 text-xs font-semibold text-blue-700 hover:underline bg-blue-50 hover:bg-blue-100 px-2.5 py-1 rounded-full border border-blue-200"
                                 title={hw.referenceLink}
                               >
-                                <span>🔗</span>
+                                <LinkIcon className="h-3.5 w-3.5 shrink-0" />
                                 <span className="max-w-[100px] truncate">Link tham khảo</span>
                               </a>
                             )}
@@ -1193,7 +1220,9 @@ export default function Homeworks() {
           </Card>
         ) : filteredHomeworks.length === 0 ? (
           <Card className="p-8 text-center text-ink-muted">
-            <span className="text-3xl">📝</span>
+            <div className="mx-auto flex h-12 w-12 items-center justify-center rounded-full bg-gold-soft text-teal">
+              <HomeworkIcon className="h-6 w-6" />
+            </div>
             <p className="text-sm font-semibold text-ink mt-2">Chưa có bài tập nào</p>
           </Card>
         ) : (
@@ -1219,7 +1248,7 @@ export default function Homeworks() {
                     {hw.curriculumLessonId != null && (
                       <div className="mt-1">
                         <span className="inline-flex items-center gap-1 max-w-full rounded-full border border-gold/45 bg-gold-soft/80 px-2 py-0.5 text-[10px] font-semibold text-teal">
-                          <span className="shrink-0">📚</span>
+                          <CurriculumIcon className="h-3 w-3 shrink-0" />
                           <span className="truncate">
                             Giáo trình • Buổi {hw.curriculumLessonNumber}
                             {hw.curriculumLessonTitle ? `: ${hw.curriculumLessonTitle}` : ''}
@@ -1342,8 +1371,15 @@ export default function Homeworks() {
           <div className="relative z-10 w-full max-w-xl rounded-card-lg bg-surface border border-line/60 p-6 shadow-modal modal-panel max-h-[92vh] overflow-y-auto">
             <div className="flex items-center justify-between border-b border-line/60 pb-3.5 mb-4">
               <div>
-                <h3 className="text-base md:text-lg font-bold text-ink">
-                  {editingHomework ? 'Cập nhật bài tập về nhà' : '📝 Giao bài tập về nhà mới'}
+                <h3 className="flex items-center gap-2 text-base md:text-lg font-bold text-ink">
+                  {editingHomework ? (
+                    'Cập nhật bài tập về nhà'
+                  ) : (
+                    <>
+                      <HomeworkIcon className="h-5 w-5 text-teal shrink-0" />
+                      <span>Giao bài tập về nhà mới</span>
+                    </>
+                  )}
                 </h3>
                 <p className="text-xs text-ink-secondary mt-0.5">
                   Bài tập sẽ được tự động giao cho tất cả học viên đang học trong lớp
@@ -1404,8 +1440,9 @@ export default function Homeworks() {
                     })),
                   ]}
                 />
-                <p className="text-[11px] text-ink-muted mt-1">
-                  ℹ️ Gắn bài tập vào buổi học cụ thể giúp phụ huynh theo dõi sát lộ trình từng ngày.
+                <p className="flex items-start gap-1.5 text-[11px] text-ink-muted mt-1">
+                  <InfoCircleIcon className="h-3.5 w-3.5 shrink-0 mt-0.5" />
+                  <span>Gắn bài tập vào buổi học cụ thể giúp phụ huynh theo dõi sát lộ trình từng ngày.</span>
                 </p>
               </div>
 
@@ -1502,7 +1539,7 @@ export default function Homeworks() {
 
               {!editingHomework && (
                 <div className="rounded-xl bg-mint-canvas/70 border border-line p-3 text-xs text-teal flex items-start gap-2">
-                  <span className="text-base">ℹ️</span>
+                  <InfoCircleIcon className="h-4 w-4 shrink-0 mt-0.5" />
                   <span>
                     <strong>Tự động khởi tạo:</strong> Khi bấm &quot;Giao bài tập&quot;, hệ thống sẽ tự động tạo danh sách nộp bài cho mọi học viên đang học trong lớp với trạng thái &quot;Chưa nộp&quot;.
                   </span>
@@ -1563,7 +1600,7 @@ export default function Homeworks() {
                     </h2>
                     {detailHomework?.curriculumLessonId != null && (
                       <span className="inline-flex items-center gap-1 rounded-full border border-gold/45 bg-gold-soft/85 px-2.5 py-0.5 text-[11px] font-semibold text-teal">
-                        <span>📚</span>
+                        <CurriculumIcon className="h-3.5 w-3.5 shrink-0" />
                         <span>
                           Giáo trình • Buổi {detailHomework.curriculumLessonNumber}
                           {detailHomework.curriculumLessonTitle
@@ -1612,7 +1649,7 @@ export default function Homeworks() {
                       rel="noopener noreferrer"
                       className="inline-flex items-center gap-1.5 px-3 py-1.5 bg-gold-soft/70 text-teal rounded-full font-semibold hover:bg-gold-soft border border-gold/40"
                     >
-                      <span>📎</span>
+                      <PaperclipIcon className="h-3.5 w-3.5 shrink-0" />
                       <span>Mở tài liệu đề bài</span>
                     </a>
                   )}
@@ -1623,7 +1660,7 @@ export default function Homeworks() {
                       rel="noopener noreferrer"
                       className="inline-flex items-center gap-1.5 px-3 py-1.5 bg-blue-50 text-blue-700 rounded-full font-semibold hover:bg-blue-100 border border-blue-200"
                     >
-                      <span>🔗</span>
+                      <LinkIcon className="h-3.5 w-3.5 shrink-0" />
                       <span>Mở link tham khảo</span>
                     </a>
                   )}
@@ -1686,8 +1723,9 @@ export default function Homeworks() {
                   <span>Đang tải danh sách bài nộp...</span>
                 </div>
               ) : submissionError ? (
-                <div className="flex-1 p-6 text-center text-rose-600 text-sm">
-                  ⚠️ {submissionError}
+                <div className="flex-1 p-6 flex items-center justify-center gap-2 text-rose-600 text-sm">
+                  <AlertTriangleIcon className="h-4 w-4 shrink-0" />
+                  <span>{submissionError}</span>
                 </div>
               ) : canManage ? (
                 /* ========================================================
@@ -1725,8 +1763,9 @@ export default function Homeworks() {
                           if (sub.status === 'Submitted') {
                             statusBadge = (
                               <div className="flex flex-col items-end gap-1">
-                                <span className="text-[10px] px-2 py-0.5 rounded-full bg-amber-50 text-amber-800 border border-amber-200 font-semibold animate-pulse">
-                                  📥 Chờ chấm
+                                <span className="inline-flex items-center gap-1 text-[10px] px-2 py-0.5 rounded-full bg-amber-50 text-amber-800 border border-amber-200 font-semibold animate-pulse">
+                                  <RegistrationInboxIcon className="h-3 w-3 shrink-0" />
+                                  <span>Chờ chấm</span>
                                 </span>
                                 {(subScore !== null || Boolean(sub.teacherFeedback)) && (
                                   <span className="text-[10px] px-2 py-0.5 rounded-full bg-surface-subtle text-ink-secondary border border-line font-mono font-medium">
@@ -1739,13 +1778,15 @@ export default function Homeworks() {
                             if (subScore !== null) {
                               statusBadge = (
                                 <span className="inline-flex items-center gap-1 text-[11px] px-2 py-0.5 rounded-full bg-emerald-100 text-emerald-800 border border-emerald-300 font-bold font-mono">
-                                  🎯 {subScore} / 10
+                                  <TargetIcon className="h-3 w-3 shrink-0" />
+                                  <span>{subScore} / 10</span>
                                 </span>
                               );
                             } else {
                               statusBadge = (
-                                <span className="inline-flex items-center text-[10px] px-2 py-0.5 rounded-full bg-emerald-50 text-emerald-700 border border-emerald-200 font-medium">
-                                  ✓ Chỉ nhận xét
+                                <span className="inline-flex items-center gap-1 text-[10px] px-2 py-0.5 rounded-full bg-emerald-50 text-emerald-700 border border-emerald-200 font-medium">
+                                  <CheckIcon className="h-3 w-3 shrink-0" />
+                                  <span>Chỉ nhận xét</span>
                                 </span>
                               );
                             }
@@ -1798,11 +1839,13 @@ export default function Homeworks() {
                             {selectedSubmission.status === 'Reviewed' ? (
                               <div className="flex items-center gap-1.5 flex-wrap">
                                 <span className="inline-flex items-center gap-1 rounded-full bg-emerald-50 border border-emerald-200 px-2.5 py-0.5 text-xs font-bold text-emerald-800">
-                                  ✓ Đã chấm
+                                  <CheckIcon className="h-3.5 w-3.5 shrink-0" />
+                                  <span>Đã chấm</span>
                                 </span>
                                 {getSubmissionScore(selectedSubmission) !== null ? (
                                   <span className="inline-flex items-center gap-1 rounded-full bg-emerald-100 border border-emerald-300 px-2.5 py-0.5 text-xs font-bold text-emerald-900 font-mono">
-                                    🎯 {getSubmissionScore(selectedSubmission)} / 10
+                                    <TargetIcon className="h-3.5 w-3.5 shrink-0" />
+                                    <span>{getSubmissionScore(selectedSubmission)} / 10</span>
                                   </span>
                                 ) : (
                                   <span className="inline-flex items-center rounded-full bg-slate-100 border border-slate-200 px-2.5 py-0.5 text-xs font-medium text-slate-600">
@@ -1813,7 +1856,8 @@ export default function Homeworks() {
                             ) : selectedSubmission.status === 'Submitted' ? (
                               <div className="flex items-center gap-1.5 flex-wrap">
                                 <span className="inline-flex items-center gap-1 rounded-full bg-amber-50 border border-amber-200 px-3 py-1 text-xs font-bold text-amber-800">
-                                  📥 Đã nộp bài (Chờ cô chấm)
+                                  <RegistrationInboxIcon className="h-3.5 w-3.5 shrink-0" />
+                                  <span>Đã nộp bài (Chờ cô chấm)</span>
                                 </span>
                                 {(getSubmissionScore(selectedSubmission) !== null ||
                                   Boolean(selectedSubmission.teacherFeedback)) && (
@@ -1826,7 +1870,8 @@ export default function Homeworks() {
                               </div>
                             ) : (
                               <span className="inline-flex items-center gap-1 rounded-full bg-slate-100 border border-slate-200 px-3 py-1 text-xs font-medium text-slate-600">
-                                ⏳ Chưa nộp bài
+                                <HourglassIcon className="h-3.5 w-3.5 shrink-0" />
+                                <span>Chưa nộp bài</span>
                               </span>
                             )}
                           </div>
@@ -1835,15 +1880,19 @@ export default function Homeworks() {
                         {/* Lời nhắn của học sinh / phụ huynh nếu có */}
                         {selectedSubmission.studentNote && (
                           <div className="rounded-xl bg-amber-50/70 border border-amber-200 p-3.5 text-xs text-amber-900">
-                            <strong>💬 Lời nhắn từ phụ huynh / học sinh:</strong>
+                            <strong className="inline-flex items-center gap-1.5">
+                              <MessagesIcon className="h-3.5 w-3.5 shrink-0" />
+                              <span>Lời nhắn từ phụ huynh / học sinh:</span>
+                            </strong>
                             <p className="mt-1 italic">&quot;{selectedSubmission.studentNote}&quot;</p>
                           </div>
                         )}
 
                         {/* Xem bài làm */}
                         <div>
-                          <label className="block text-xs font-semibold text-slate-700 mb-2">
-                            📎 Bài làm học viên nộp:
+                          <label className="flex items-center gap-1.5 text-xs font-semibold text-slate-700 mb-2">
+                            <PaperclipIcon className="h-3.5 w-3.5 shrink-0 text-teal" />
+                            <span>Bài làm học viên nộp:</span>
                           </label>
 
                           {selectedSubmission.submissionUrl ? (
@@ -1872,7 +1921,7 @@ export default function Homeworks() {
                                   rel="noopener noreferrer"
                                   className="inline-flex items-center gap-1.5 px-3 py-1.5 bg-blue-50 text-blue-700 rounded-lg text-xs font-semibold hover:bg-blue-100 border border-blue-200"
                                 >
-                                  <span>🔗</span>
+                                  <LinkIcon className="h-3.5 w-3.5 shrink-0" />
                                   <span>Mở link bài làm trực tiếp</span>
                                 </a>
                                 <span className="text-xs text-slate-400 font-mono max-w-xs truncate">
@@ -1894,7 +1943,7 @@ export default function Homeworks() {
                             <div className="rounded-xl border border-slate-200 bg-slate-50 p-4 space-y-2 text-xs text-slate-700">
                               <div className="flex items-center justify-between flex-wrap gap-2">
                                 <h4 className="font-bold text-slate-800 flex items-center gap-1.5">
-                                  <span>📋</span>
+                                  <AttendanceCheckIcon className="h-4 w-4 shrink-0 text-teal" />
                                   <span>Điểm &amp; Nhận xét lần chấm trước</span>
                                 </h4>
                                 <span className="px-2 py-0.5 rounded-full bg-blue-50 text-blue-700 border border-blue-200 text-[10px] font-semibold">
@@ -1934,7 +1983,7 @@ export default function Homeworks() {
                         <div className="rounded-card border border-line bg-mint-canvas/40 p-4 space-y-4">
                           <div className="flex items-center justify-between">
                             <h4 className="text-xs font-bold uppercase tracking-wider text-teal flex items-center gap-1.5">
-                              <span>👩‍🏫</span>
+                              <TeacherAttendanceIcon className="h-4 w-4 shrink-0" />
                               <span>Giáo viên chấm bài &amp; Nhận xét sư phạm</span>
                             </h4>
                             <span className="text-[11px] text-ink-muted">
@@ -2017,10 +2066,11 @@ export default function Homeworks() {
                                     setGradingScore('');
                                     if (gradingError) setGradingError('');
                                   }}
-                                  className="text-xs text-ink-muted hover:text-rose-600 px-1 py-0.5 cursor-pointer"
+                                  className="inline-flex items-center gap-1 text-xs text-ink-muted hover:text-rose-600 px-1 py-0.5 cursor-pointer"
                                   title="Xóa điểm"
                                 >
-                                  ✕ Xóa điểm
+                                  <CloseIcon className="h-3.5 w-3.5 shrink-0" />
+                                  <span>Xóa điểm</span>
                                 </button>
                               )}
                             </div>
@@ -2054,17 +2104,21 @@ export default function Homeworks() {
                                   key={idx}
                                   type="button"
                                   onClick={() => setGradingFeedback(t.text)}
-                                  className="text-[11px] px-2.5 py-1 rounded-full bg-surface border border-line text-ink-secondary hover:bg-gold-soft/70 hover:text-teal transition-colors cursor-pointer"
+                                  className="inline-flex items-center gap-1 text-[11px] px-2.5 py-1 rounded-full bg-surface border border-line text-ink-secondary hover:bg-gold-soft/70 hover:text-teal transition-colors cursor-pointer"
                                 >
-                                  {t.label}
+                                  {t.icon}
+                                  <span>{t.label}</span>
                                 </button>
                               ))}
                             </div>
                           </div>
 
                           {selectedSubmission.status === 'Pending' && (
-                            <div className="rounded-xl border border-amber-200 bg-amber-50 p-2.5 text-xs text-amber-900">
-                              <span className="font-semibold">⚠️ Học viên chưa nộp bài</span> — Chỉ có thể chấm điểm khi học viên đã nộp bài.
+                            <div className="flex items-start gap-2 rounded-xl border border-amber-200 bg-amber-50 p-2.5 text-xs text-amber-900">
+                              <AlertTriangleIcon className="h-4 w-4 shrink-0 text-amber-700 mt-0.5" />
+                              <span>
+                                <span className="font-semibold">Học viên chưa nộp bài</span> — Chỉ có thể chấm điểm khi học viên đã nộp bài.
+                              </span>
                             </div>
                           )}
 
@@ -2143,12 +2197,14 @@ export default function Homeworks() {
                               <span>Trạng thái:</span>
                               {isReviewed ? (
                                 <div className="flex items-center gap-1.5 flex-wrap">
-                                  <span className="font-bold text-emerald-700 bg-emerald-50 border border-emerald-200 px-2.5 py-0.5 rounded-full">
-                                    ✓ Đã chấm
+                                  <span className="inline-flex items-center gap-1 font-bold text-emerald-700 bg-emerald-50 border border-emerald-200 px-2.5 py-0.5 rounded-full">
+                                    <CheckIcon className="h-3.5 w-3.5 shrink-0" />
+                                    <span>Đã chấm</span>
                                   </span>
                                   {myScore !== null ? (
-                                    <span className="font-bold text-emerald-900 bg-emerald-100 border border-emerald-300 px-2.5 py-0.5 rounded-full font-mono">
-                                      🎯 {myScore} / 10
+                                    <span className="inline-flex items-center gap-1 font-bold text-emerald-900 bg-emerald-100 border border-emerald-300 px-2.5 py-0.5 rounded-full font-mono">
+                                      <TargetIcon className="h-3.5 w-3.5 shrink-0" />
+                                      <span>{myScore} / 10</span>
                                     </span>
                                   ) : (
                                     <span className="text-slate-600 bg-slate-100 border border-slate-200 px-2 py-0.5 rounded-full font-medium">
@@ -2158,10 +2214,13 @@ export default function Homeworks() {
                                 </div>
                               ) : isSubmitted ? (
                                 <div className="flex items-center gap-1.5 flex-wrap">
-                                  <span className="font-bold text-blue-700 bg-blue-50 border border-blue-200 px-2.5 py-0.5 rounded-full">
-                                    {myScore !== null || Boolean(getCleanFeedback(mySub.teacherFeedback))
-                                      ? '📥 Đã nộp lại (Chờ chấm lại)'
-                                      : '📥 Đã nộp bài (Đang chờ cô chấm)'}
+                                  <span className="inline-flex items-center gap-1 font-bold text-blue-700 bg-blue-50 border border-blue-200 px-2.5 py-0.5 rounded-full">
+                                    <RegistrationInboxIcon className="h-3.5 w-3.5 shrink-0" />
+                                    <span>
+                                      {myScore !== null || Boolean(getCleanFeedback(mySub.teacherFeedback))
+                                        ? 'Đã nộp lại (Chờ chấm lại)'
+                                        : 'Đã nộp bài (Đang chờ cô chấm)'}
+                                    </span>
                                   </span>
                                   {myScore !== null && (
                                     <span className="font-bold text-emerald-900 bg-emerald-100 border border-emerald-300 px-2.5 py-0.5 rounded-full font-mono">
@@ -2170,8 +2229,9 @@ export default function Homeworks() {
                                   )}
                                 </div>
                               ) : (
-                                <span className="font-bold text-amber-700 bg-amber-50 border border-amber-200 px-2 py-0.5 rounded-full">
-                                  ⏳ Chưa nộp bài
+                                <span className="inline-flex items-center gap-1 font-bold text-amber-700 bg-amber-50 border border-amber-200 px-2 py-0.5 rounded-full">
+                                  <HourglassIcon className="h-3.5 w-3.5 shrink-0" />
+                                  <span>Chưa nộp bài</span>
                                 </span>
                               )}
                             </div>
@@ -2192,7 +2252,11 @@ export default function Homeworks() {
                                     isReviewed ? 'text-emerald-900' : 'text-slate-800'
                                   }`}
                                 >
-                                  <span>{isReviewed ? '🌟' : '📋'}</span>
+                                  {isReviewed ? (
+                                    <SparklesIcon className="h-4 w-4 shrink-0 text-amber-500" />
+                                  ) : (
+                                    <AttendanceCheckIcon className="h-4 w-4 shrink-0 text-teal" />
+                                  )}
                                   <span>
                                     {isSubmitted
                                       ? 'KẾT QUẢ CHẤM LẦN TRƯỚC (Đang chờ cô chấm lại bài nộp mới)'
@@ -2240,13 +2304,13 @@ export default function Homeworks() {
                           {/* FORM NỘP BÀI TẬP */}
                           <div className="rounded-2xl border border-slate-200 bg-white p-5 shadow-xs space-y-4">
                             <h4 className="text-sm font-bold text-slate-900 flex items-center gap-2">
-                              <span>📤</span>
+                              <UploadIcon className="h-4 w-4 shrink-0 text-teal" />
                               <span>{isSubmitted || isReviewed ? 'Cập nhật / Nộp lại bài tập' : 'Nộp bài tập cho cô'}</span>
                             </h4>
 
                             {(isReviewed || myScore !== null || Boolean(mySub.teacherFeedback)) && (
                               <div className="rounded-xl border border-amber-300 bg-amber-50 p-3.5 text-xs text-amber-900 flex items-start gap-2 leading-relaxed">
-                                <span className="shrink-0 text-sm">⚠️</span>
+                                <AlertTriangleIcon className="h-4 w-4 shrink-0 text-amber-700 mt-0.5" />
                                 <span>
                                   <strong>Lưu ý:</strong> Nộp lại sẽ gửi lại cho giáo viên chấm, điểm cũ và nhận xét cũ vẫn được giữ nguyên cho tới khi giáo viên chấm lại.
                                 </span>
@@ -2278,8 +2342,9 @@ export default function Homeworks() {
                                   onChange={(e) => setStudentSubmissionUrl(e.target.value)}
                                   className="!h-10 !py-0"
                                 />
-                                <p className="text-[11px] text-ink-muted mt-1">
-                                  ℹ️ Ba mẹ tải ảnh bài làm của bé lên Google Drive / Zalo rồi dán đường dẫn vào đây nhé!
+                                <p className="flex items-start gap-1.5 text-[11px] text-ink-muted mt-1">
+                                  <InfoCircleIcon className="h-3.5 w-3.5 shrink-0 mt-0.5" />
+                                  <span>Ba mẹ tải ảnh bài làm của bé lên Google Drive / Zalo rồi dán đường dẫn vào đây nhé!</span>
                                 </p>
                               </div>
 

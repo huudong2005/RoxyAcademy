@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
 import axiosClient from '../api/axiosClient';
 import { PrimaryButton, SecondaryButton } from './ui';
+import { AlertTriangleIcon, CheckIcon, CloseIcon } from './RoxyIcons';
 
 function EyeIcon({ visible }) {
   if (visible) {
@@ -140,19 +141,21 @@ export default function ChangePasswordModal({ isOpen, onClose }) {
             aria-label="Đóng"
             className="rounded-lg p-1.5 text-slate-400 hover:bg-slate-100 hover:text-slate-600 cursor-pointer disabled:opacity-50"
           >
-            ✕
+            <CloseIcon className="h-4 w-4" />
           </button>
         </div>
 
         {apiError && (
-          <div className="mb-4 rounded-lg border border-rose-200 bg-rose-50 px-3.5 py-2.5 text-xs text-rose-700">
-            ⚠️ {apiError}
+          <div className="mb-4 flex items-start gap-2 rounded-lg border border-rose-200 bg-rose-50 px-3.5 py-2.5 text-xs text-rose-700">
+            <AlertTriangleIcon className="h-4 w-4 shrink-0 mt-0.5" />
+            <span>{apiError}</span>
           </div>
         )}
 
         {successMsg && (
-          <div className="mb-4 rounded-lg border border-emerald-200 bg-emerald-50 px-3.5 py-2.5 text-xs font-medium text-emerald-800">
-            ✓ {successMsg}
+          <div className="mb-4 flex items-start gap-2 rounded-lg border border-emerald-200 bg-emerald-50 px-3.5 py-2.5 text-xs font-medium text-emerald-800">
+            <CheckIcon className="h-4 w-4 shrink-0 mt-0.5" />
+            <span>{successMsg}</span>
           </div>
         )}
 

@@ -20,6 +20,15 @@ import {
   TeacherDetailDrawer,
 } from '../components/TeacherModals';
 import {
+  AlertTriangleIcon,
+  BanIcon,
+  CheckIcon,
+  CloseIcon,
+  LockIcon,
+  StaffUsersIcon,
+  XCircleIcon,
+} from '../components/RoxyIcons';
+import {
   POSITION_OPTIONS,
   resolveUserPosition,
   getPositionMeta,
@@ -224,8 +233,8 @@ export default function Teachers() {
     return (
       <div className="flex items-center justify-center min-h-[60vh] px-4">
         <Card large className="max-w-md w-full p-8 text-center">
-          <div className="w-16 h-16 rounded-full bg-rose-50 border border-rose-200 flex items-center justify-center text-3xl mb-4 text-rose-600 mx-auto">
-            🚫
+          <div className="w-16 h-16 rounded-full bg-rose-50 border border-rose-200 flex items-center justify-center mb-4 text-rose-600 mx-auto">
+            <BanIcon className="h-8 w-8" />
           </div>
           <h2 className="text-xl font-bold text-ink mb-2">
             403 — Không có quyền truy cập
@@ -260,7 +269,11 @@ export default function Teachers() {
               : 'bg-teal text-white'
           }`}
         >
-          <span>{toastMessage.type === 'error' ? '❌' : '✓'}</span>
+          {toastMessage.type === 'error' ? (
+            <XCircleIcon className="h-4 w-4 shrink-0" />
+          ) : (
+            <CheckIcon className="h-4 w-4 shrink-0" />
+          )}
           <span>{toastMessage.message}</span>
         </div>
       )}
@@ -298,8 +311,8 @@ export default function Teachers() {
       {/* KPI Cards nhỏ gọn */}
       <div className="grid grid-cols-3 gap-3">
         <Card className="p-3.5 sm:p-4 flex items-center gap-3">
-          <div className="hidden sm:flex w-10 h-10 rounded-full bg-gold-soft text-teal items-center justify-center text-lg shrink-0">
-            👥
+          <div className="hidden sm:flex w-10 h-10 rounded-full bg-gold-soft text-teal items-center justify-center shrink-0">
+            <StaffUsersIcon className="h-5 w-5" />
           </div>
           <div className="min-w-0">
             <p className="text-[11px] font-semibold uppercase tracking-wider text-ink-muted truncate">
@@ -312,8 +325,8 @@ export default function Teachers() {
         </Card>
 
         <Card className="p-3.5 sm:p-4 flex items-center gap-3">
-          <div className="hidden sm:flex w-10 h-10 rounded-full bg-emerald-50 text-emerald-700 items-center justify-center text-lg shrink-0">
-            ✓
+          <div className="hidden sm:flex w-10 h-10 rounded-full bg-emerald-50 text-emerald-700 items-center justify-center shrink-0">
+            <CheckIcon className="h-5 w-5" />
           </div>
           <div className="min-w-0">
             <p className="text-[11px] font-semibold uppercase tracking-wider text-ink-muted truncate">
@@ -326,8 +339,8 @@ export default function Teachers() {
         </Card>
 
         <Card className="p-3.5 sm:p-4 flex items-center gap-3">
-          <div className="hidden sm:flex w-10 h-10 rounded-full bg-rose-50 text-rose-700 items-center justify-center text-lg shrink-0">
-            🔒
+          <div className="hidden sm:flex w-10 h-10 rounded-full bg-rose-50 text-rose-700 items-center justify-center shrink-0">
+            <LockIcon className="h-5 w-5" />
           </div>
           <div className="min-w-0">
             <p className="text-[11px] font-semibold uppercase tracking-wider text-ink-muted truncate">
@@ -368,7 +381,7 @@ export default function Teachers() {
                 aria-label="Xóa từ khóa tìm kiếm"
                 className="absolute inset-y-0 right-3 flex items-center text-ink-muted hover:text-ink cursor-pointer"
               >
-                ✕
+                <CloseIcon className="h-4 w-4" />
               </button>
             )}
           </div>
@@ -452,7 +465,9 @@ export default function Teachers() {
         </Card>
       ) : error ? (
         <Card className="bg-rose-50/70 border-rose-200 p-6 text-center space-y-3">
-          <div className="text-2xl">⚠️</div>
+          <div className="mx-auto flex h-12 w-12 items-center justify-center rounded-full bg-rose-100 text-rose-600">
+            <AlertTriangleIcon className="h-6 w-6" />
+          </div>
           <p className="text-sm font-medium text-rose-800">{error}</p>
           <button
             type="button"
@@ -464,7 +479,9 @@ export default function Teachers() {
         </Card>
       ) : teachers.length === 0 ? (
         <Card className="p-10 text-center space-y-3">
-          <div className="text-3xl">👥</div>
+          <div className="mx-auto flex h-14 w-14 items-center justify-center rounded-full bg-gold-soft text-teal">
+            <StaffUsersIcon className="h-7 w-7" />
+          </div>
           <h3 className="text-base font-bold text-ink">
             Không tìm thấy nhân sự phù hợp
           </h3>
