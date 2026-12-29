@@ -1326,30 +1326,22 @@ export default function Students() {
     return age >= 0 ? age : null;
   };
 
-  const renderGenderAge = (gender, dob) => {
+  const renderGender = (gender) => {
     const genderMap = {
       Male: { label: 'NAM', variant: 'blue' },
       Female: { label: 'NỮ', variant: 'rose' },
       Other: { label: 'KHÁC', variant: 'neutral' },
     };
     const genderInfo = genderMap[gender] || null;
-    const age = calculateAge(dob);
 
-    if (!genderInfo && age === null) {
+    if (!genderInfo) {
       return <span className="text-ink-muted">—</span>;
     }
 
     return (
-      <div className="inline-flex items-center justify-center gap-1.5">
-        {genderInfo && (
-          <Badge variant={genderInfo.variant} className="px-2 py-0.5 text-[10px]">
-            {genderInfo.label}
-          </Badge>
-        )}
-        {age !== null && (
-          <span className="text-xs text-ink-secondary">{age} tuổi</span>
-        )}
-      </div>
+      <Badge variant={genderInfo.variant} className="px-2 py-0.5 text-[10px]">
+        {genderInfo.label}
+      </Badge>
     );
   };
 
@@ -1733,7 +1725,7 @@ export default function Students() {
             <thead className="bg-surface-subtle border-b border-line text-[11px] uppercase font-semibold tracking-wider text-ink-muted">
               <tr>
                 <th scope="col" className="px-2 py-2.5 text-left">Học viên</th>
-                <th scope="col" className="px-2 py-2.5 text-center whitespace-nowrap">Giới tính / Tuổi</th>
+                <th scope="col" className="px-2 py-2.5 text-center whitespace-nowrap">Giới tính</th>
                 <th scope="col" className="px-2 py-2.5 text-center whitespace-nowrap">Khối lớp</th>
                 <th scope="col" className="px-2 py-2.5 text-center whitespace-nowrap">Khối</th>
                 <th scope="col" className="px-2 py-2.5 text-center">Lớp đang học</th>
@@ -1783,9 +1775,9 @@ export default function Students() {
                       </div>
                     </td>
 
-                    {/* Cột 2: Giới tính / Tuổi */}
+                    {/* Cột 2: Giới tính */}
                     <td className="px-2 py-2.5 text-center whitespace-nowrap text-xs text-ink-secondary">
-                      {renderGenderAge(stu.gender, stu.dob)}
+                      {renderGender(stu.gender)}
                     </td>
 
                     {/* Cột 3: Khối lớp */}
