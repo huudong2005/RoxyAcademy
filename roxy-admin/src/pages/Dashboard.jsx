@@ -4,12 +4,12 @@ import axiosClient from '../api/axiosClient';
 import { formatCurrency } from '../utils/formatters';
 import { getStoredUser } from '../utils/authStorage';
 import {
-  BLOCKS,
   UNASSIGNED_BLOCK_CODE,
   UNASSIGNED_BLOCK_LABEL,
   getBlockBadgeVariant,
   normalizeBlockCode,
 } from '../constants/blocks';
+import { useBlocks } from '../context/blocksContext';
 import { STUDENT_STATUSES } from '../constants/studentStatuses';
 import {
   Badge,
@@ -111,6 +111,7 @@ function DashboardSkeleton() {
 
 export default function Dashboard() {
   const [user] = useState(() => getStoredUser({ fullName: '', role: '' }));
+  const { blocks: managedBlocks, getBlockName } = useBlocks();
 
   const [summary, setSummary] = useState(null);
   const [loading, setLoading] = useState(true);
@@ -218,11 +219,41 @@ export default function Dashboard() {
   const conversionRateDisplay = `${Number(
     studentMovements?.trialConversionRate ?? 0
   ).toLocaleString('vi-VN', { maximumFractionDigits: 1 })}%`;
+  const blockStatItems = Array.isArray(blockStats?.blocks) ? blockStats.blocks : [];
   const blockCountMap = new Map(
-    (Array.isArray(blockStats?.blocks) ? blockStats.blocks : [])
+    blockStatItems
       .map((item) => [normalizeBlockCode(item?.blockCode), item?.studentCount ?? 0])
       .filter(([code]) => Boolean(code))
   );
+  const blockFallbackNameMap = new Map(
+    blockStatItems
+      .map((item) => [normalizeBlockCode(item?.blockCode), item?.blockName || ''])
+      .filter(([code]) => Boolean(code))
+  );
+  const managedCodes = new Set();
+  const dashboardBlocks = [];
+  for (const b of managedBlocks) {
+    const code = normalizeBlockCode(b.code);
+    if (!code) continue;
+    managedCodes.add(code);
+    const count = blockCountMap.get(code) ?? 0;
+    if (b.isActive !== false || count > 0) {
+      dashboardBlocks.push({
+        code,
+        name: b.name || blockFallbackNameMap.get(code) || code,
+      });
+    }
+  }
+  for (const item of blockStatItems) {
+    const code = normalizeBlockCode(item?.blockCode);
+    if (code && !managedCodes.has(code)) {
+      managedCodes.add(code);
+      dashboardBlocks.push({
+        code,
+        name: getBlockName(code, item?.blockName) || code,
+      });
+    }
+  }
   const tuition = !isTeacher ? summary.tuition : null;
   const todayAttendance = summary.todayAttendance || {
     totalExpected: 0,
@@ -377,7 +408,7 @@ export default function Dashboard() {
           </div>
 
           <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-3">
-            {BLOCKS.map((b) => {
+            {dashboardBlocks.map((b) => {
               const count = blockCountMap.get(b.code) ?? 0;
               return (
                 <Link

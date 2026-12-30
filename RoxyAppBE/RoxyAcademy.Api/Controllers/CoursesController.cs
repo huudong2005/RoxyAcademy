@@ -30,6 +30,7 @@ public class CoursesController(RoxyDbContext db) : ControllerBase
             query = query.Where(c => c.IsActive);
         }
 
+        var blockNames = await BlockCatalog.GetNameMapAsync(db);
         var courses = (await query
             .Select(c => new
             {
@@ -62,7 +63,7 @@ public class CoursesController(RoxyDbContext db) : ControllerBase
                 c.Content,
                 c.DurationUnit,
                 c.BlockCode,
-                BlockCatalog.GetName(c.BlockCode)))
+                BlockCatalog.GetName(c.BlockCode, blockNames)))
             .ToList();
 
         return Ok(courses);
@@ -72,6 +73,7 @@ public class CoursesController(RoxyDbContext db) : ControllerBase
     [AllowAnonymous]
     public async Task<ActionResult<IEnumerable<PublicCourseDto>>> GetPublicCourses()
     {
+        var blockNames = await BlockCatalog.GetNameMapAsync(db);
         var courses = (await db.Courses
             .AsNoTracking()
             .Where(c => c.IsActive)
@@ -99,7 +101,7 @@ public class CoursesController(RoxyDbContext db) : ControllerBase
                 c.TotalSessions,
                 c.DurationUnit,
                 c.BlockCode,
-                BlockCatalog.GetName(c.BlockCode)))
+                BlockCatalog.GetName(c.BlockCode, blockNames)))
             .ToList();
 
         return Ok(courses);
@@ -117,6 +119,7 @@ public class CoursesController(RoxyDbContext db) : ControllerBase
             return NotFound(new { message = "Không tìm thấy khóa học này." });
         }
 
+        var blockNames = await BlockCatalog.GetNameMapAsync(db);
         return Ok(new CourseDto(
             c.Id,
             c.CourseCode,
@@ -131,7 +134,7 @@ public class CoursesController(RoxyDbContext db) : ControllerBase
             c.Content,
             NormalizeDurationUnitForRead(c.DurationUnit),
             c.BlockCode,
-            BlockCatalog.GetName(c.BlockCode)));
+            BlockCatalog.GetName(c.BlockCode, blockNames)));
     }
 
     [HttpPost]
@@ -141,7 +144,8 @@ public class CoursesController(RoxyDbContext db) : ControllerBase
         if (req.DefaultFee.HasValue && req.DefaultFee.Value <= 0)
             return BadRequest(new { message = "Học phí phải lớn hơn 0." });
 
-        if (!BlockCatalog.TryNormalize(req.BlockCode, out var blockCode, out var blockError))
+        var (blockValid, blockCode, blockError) = await BlockCatalog.ValidateForWriteAsync(db, req.BlockCode);
+        if (!blockValid)
             return BadRequest(new { message = blockError });
 
         if (!string.IsNullOrEmpty(req.CourseCode))
@@ -168,6 +172,7 @@ public class CoursesController(RoxyDbContext db) : ControllerBase
         db.Courses.Add(course);
         await db.SaveChangesAsync();
 
+        var blockNames = await BlockCatalog.GetNameMapAsync(db);
         var dto = new CourseDto(
             course.Id,
             course.CourseCode,
@@ -182,7 +187,7 @@ public class CoursesController(RoxyDbContext db) : ControllerBase
             course.Content,
             NormalizeDurationUnitForRead(course.DurationUnit),
             course.BlockCode,
-            BlockCatalog.GetName(course.BlockCode));
+            BlockCatalog.GetName(course.BlockCode, blockNames));
         return CreatedAtAction(nameof(GetCourse), new { id = course.Id }, dto);
     }
 
@@ -193,11 +198,12 @@ public class CoursesController(RoxyDbContext db) : ControllerBase
         if (req.DefaultFee.HasValue && req.DefaultFee.Value <= 0)
             return BadRequest(new { message = "Học phí phải lớn hơn 0." });
 
-        if (!BlockCatalog.TryNormalize(req.BlockCode, out var blockCode, out var blockError))
-            return BadRequest(new { message = blockError });
-
         var course = await db.Courses.FindAsync(id);
         if (course == null) return NotFound(new { message = "Không tìm thấy khóa học này." });
+
+        var (blockValid, blockCode, blockError) = await BlockCatalog.ValidateForWriteAsync(db, req.BlockCode, course.BlockCode);
+        if (!blockValid)
+            return BadRequest(new { message = blockError });
 
         if (!string.IsNullOrEmpty(req.CourseCode) && req.CourseCode != course.CourseCode)
         {

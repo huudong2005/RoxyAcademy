@@ -587,3 +587,26 @@ export const CoinsIcon = createRoxyIcon(
     <path d="m16.71 13.88.7.71-2.82 2.82" />
   </>
 );
+
+export const BlocksIcon = createRoxyIcon(
+  'BlocksIcon',
+  <>
+    <path d="m12 2 9 4.5-9 4.5L3 6.5 12 2Z" />
+    <path d="m3 12 9 4.5 9-4.5" />
+    <path d="m3 17.5 9 4.5 9-4.5" />
+  </>
+);
+
+export const ArrowUpIcon = createRoxyIcon(
+  'ArrowUpIcon',
+  <>
+    <path d="m18 15-6-6-6 6" />
+  </>
+);
+
+export const ArrowDownIcon = createRoxyIcon(
+  'ArrowDownIcon',
+  <>
+    <path d="m6 9 6 6 6-6" />
+  </>
+);

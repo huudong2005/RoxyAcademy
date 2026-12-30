@@ -106,7 +106,9 @@ public class MonthlyReportService(RoxyDbContext db) : IMonthlyReportService
 
         var totalDistinct = rows.Select(r => r.StudentId).Distinct().Count();
 
-        var byBlock = BlockCatalog.All
+        var blockDefs = await BlockCatalog.GetOrderedBlocksForStatsAsync(db, rows.Select(r => r.BlockCode));
+
+        var byBlock = blockDefs
             .Select(b => new MonthlyReportBlockStatDto(
                 b.Code,
                 b.Name,

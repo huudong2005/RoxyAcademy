@@ -91,6 +91,8 @@ public class ClassesController(RoxyDbContext db) : ControllerBase
             })
             .ToListAsync();
 
+        var blockNames = await BlockCatalog.GetNameMapAsync(db);
+
         return rows.Select(c => new ClassDto(
                 c.Id, c.ClassName,
                 c.CourseId, c.CourseName,
@@ -103,7 +105,7 @@ public class ClassesController(RoxyDbContext db) : ControllerBase
                 c.ScheduleDays, c.ScheduleShift, c.Room, c.WeekendShift,
                 c.AssistantTeacherId, c.AssistantTeacherName,
                 c.BlockCode,
-                BlockCatalog.GetName(c.BlockCode)))
+                BlockCatalog.GetName(c.BlockCode, blockNames)))
             .ToList();
     }
 
@@ -166,6 +168,8 @@ public class ClassesController(RoxyDbContext db) : ControllerBase
         var activeStudentsCount = await db.StudentClasses
             .CountAsync(sc => sc.ClassId == c.Id && sc.Status == "Active");
 
+        var blockNames = await BlockCatalog.GetNameMapAsync(db);
+
         return Ok(new ClassDto(
             c.Id, c.ClassName,
             c.CourseId, c.Course.CourseName,
@@ -177,7 +181,7 @@ public class ClassesController(RoxyDbContext db) : ControllerBase
             c.ScheduleDays, c.ScheduleShift, c.Room, c.WeekendShift,
             c.AssistantTeacherId, c.AssistantTeacher != null ? c.AssistantTeacher.FullName : null,
             c.BlockCode,
-            BlockCatalog.GetName(c.BlockCode)));
+            BlockCatalog.GetName(c.BlockCode, blockNames)));
     }
 
     [HttpPost]
@@ -262,7 +266,8 @@ public class ClassesController(RoxyDbContext db) : ControllerBase
         if (classType.Length > 100)
             return BadRequest(new { message = "Hình thức lớp không được vượt quá 100 ký tự." });
 
-        if (!BlockCatalog.TryNormalize(req.BlockCode, out var requestedBlockCode, out var blockError))
+        var (blockValid, requestedBlockCode, blockError) = await BlockCatalog.ValidateForWriteAsync(db, req.BlockCode);
+        if (!blockValid)
             return BadRequest(new { message = blockError });
 
         var effectiveBlockCode = requestedBlockCode ?? BlockCatalog.NormalizeOrNull(course.BlockCode);
@@ -496,7 +501,8 @@ public class ClassesController(RoxyDbContext db) : ControllerBase
         if (classType.Length > 100)
             return BadRequest(new { message = "Hình thức lớp không được vượt quá 100 ký tự." });
 
-        if (!BlockCatalog.TryNormalize(req.BlockCode, out var requestedBlockCode, out var blockError))
+        var (blockValid, requestedBlockCode, blockError) = await BlockCatalog.ValidateForWriteAsync(db, req.BlockCode, cls.BlockCode);
+        if (!blockValid)
             return BadRequest(new { message = blockError });
 
         void ApplyClassUpdates()

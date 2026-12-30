@@ -21,12 +21,14 @@ import DailyTeacherAttendance from './pages/DailyTeacherAttendance';
 import LeaveRequests from './pages/LeaveRequests';
 import Branches from './pages/Branches';
 import BranchDetail from './pages/BranchDetail';
+import Blocks from './pages/Blocks';
 import Teachers from './pages/Teachers';
 import Messages from './pages/Messages';
 import Newsfeed from './pages/Newsfeed';
 import AdminLayout from './layouts/AdminLayout';
 import ProtectedRoute from './components/ProtectedRoute';
 import AuthProvider from './context/AuthProvider';
+import BlocksProvider from './context/BlocksProvider';
 
 const ALL_ROLES = ['SuperAdmin', 'BranchManager', 'Teacher', 'Parent', 'Student'];
 const STAFF_ROLES = ['SuperAdmin', 'BranchManager'];
@@ -38,7 +40,8 @@ const SUPERADMIN_ONLY = ['SuperAdmin'];
 export default function App() {
   return (
     <AuthProvider>
-      <BrowserRouter>
+      <BlocksProvider>
+        <BrowserRouter>
         <Routes>
           <Route path="/login" element={<Login />} />
 
@@ -86,13 +89,15 @@ export default function App() {
               <Route element={<ProtectedRoute allowedRoles={SUPERADMIN_ONLY} />}>
                 <Route path="/branches" element={<Branches />} />
                 <Route path="/branches/:id" element={<BranchDetail />} />
+                <Route path="/blocks" element={<Blocks />} />
               </Route>
             </Route>
           </Route>
 
           <Route path="*" element={<Navigate to="/" replace />} />
         </Routes>
-      </BrowserRouter>
+        </BrowserRouter>
+      </BlocksProvider>
     </AuthProvider>
   );
 }

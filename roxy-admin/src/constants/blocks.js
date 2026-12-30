@@ -1,32 +1,21 @@
-export const BLOCKS = [
-  { code: 'A', name: 'Học tập' },
-  { code: 'B', name: 'Nền tảng' },
-  { code: 'C', name: 'Năng khiếu' },
-  { code: 'D', name: 'Học thử' },
-  { code: 'E', name: 'GD đặc biệt' },
-].map((b) => ({
-  ...b,
-  label: `${b.code} — ${b.name}`,
-  shortLabel: `Khối ${b.code}`,
-}));
-
-export const BLOCK_NAME_MAP = Object.fromEntries(BLOCKS.map((b) => [b.code, b.name]));
-
 export const UNASSIGNED_BLOCK_CODE = 'unassigned';
 export const UNASSIGNED_BLOCK_LABEL = 'Chưa phân khối';
 
-const VALID_BLOCK_CODES = new Set(BLOCKS.map((b) => b.code));
+const BADGE_PALETTE = ['blue', 'emerald', 'gold', 'amber', 'teal'];
 
 export function normalizeBlockCode(blockCode) {
   if (!blockCode) return null;
   const normalized = String(blockCode).trim().toUpperCase();
-  return VALID_BLOCK_CODES.has(normalized) ? normalized : null;
+  if (!normalized || normalized === UNASSIGNED_BLOCK_CODE.toUpperCase()) {
+    return null;
+  }
+  return normalized;
 }
 
 export function getBlockLabel(blockCode, blockName) {
   const code = normalizeBlockCode(blockCode);
   if (!code) return UNASSIGNED_BLOCK_LABEL;
-  const resolvedName = BLOCK_NAME_MAP[code] || (blockName && String(blockName).trim());
+  const resolvedName = blockName && String(blockName).trim();
   return resolvedName ? `${code} — ${resolvedName}` : code;
 }
 
@@ -48,8 +37,15 @@ export function getBlockBadgeVariant(blockCode) {
       return 'amber';
     case 'E':
       return 'teal';
-    default:
+    case null:
       return 'neutral';
+    default: {
+      let hash = 0;
+      for (let i = 0; i < code.length; i += 1) {
+        hash += code.charCodeAt(i);
+      }
+      return BADGE_PALETTE[hash % BADGE_PALETTE.length];
+    }
   }
 }
 
@@ -73,14 +69,3 @@ export function getStudentBlockCodes(student) {
   }
   return unique;
 }
-
-export const BLOCK_SELECT_OPTIONS = [
-  { value: '', label: UNASSIGNED_BLOCK_LABEL },
-  ...BLOCKS.map((b) => ({ value: b.code, label: b.label })),
-];
-
-export const BLOCK_FILTER_OPTIONS = [
-  { value: '', label: 'Tất cả khối' },
-  ...BLOCKS.map((b) => ({ value: b.code, label: b.label })),
-  { value: UNASSIGNED_BLOCK_CODE, label: UNASSIGNED_BLOCK_LABEL },
-];

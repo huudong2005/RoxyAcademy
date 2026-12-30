@@ -418,7 +418,9 @@ public class DashboardController(
             }
         ).ToListAsync();
 
-        var blocks = BlockCatalog.All
+        var blockDefs = await BlockCatalog.GetOrderedBlocksForStatsAsync(db, rows.Select(r => r.BlockCode));
+
+        var blocks = blockDefs
             .Select(b => new DashboardBlockStatDto(
                 b.Code,
                 b.Name,

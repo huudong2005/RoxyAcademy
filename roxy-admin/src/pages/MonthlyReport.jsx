@@ -4,7 +4,8 @@ import axiosClient from '../api/axiosClient';
 import { getStoredUser } from '../utils/authStorage';
 import { formatCurrency } from '../utils/formatters';
 import { downloadPdfFromApi } from '../utils/pdfExport';
-import { getBlockBadgeVariant, getBlockLabel, UNASSIGNED_BLOCK_CODE } from '../constants/blocks';
+import { getBlockBadgeVariant, UNASSIGNED_BLOCK_CODE } from '../constants/blocks';
+import { useBlocks } from '../context/blocksContext';
 import { getStudentStatusMeta } from '../constants/studentStatuses';
 import {
   Badge,
@@ -78,6 +79,7 @@ function ReportSkeleton() {
 
 export default function MonthlyReport() {
   const navigate = useNavigate();
+  const { getBlockLabel } = useBlocks();
   const [currentUser] = useState(() => getStoredUser({ role: '', branchId: null }));
   const isBranchManager = currentUser.role === 'BranchManager';
 

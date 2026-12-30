@@ -14,6 +14,8 @@ public partial class RoxyDbContext : DbContext
 
     public virtual DbSet<Attendance> Attendances { get; set; }
 
+    public virtual DbSet<Block> Blocks { get; set; }
+
     public virtual DbSet<Branch> Branches { get; set; }
 
     public virtual DbSet<Class> Classes { get; set; }
@@ -97,6 +99,20 @@ public partial class RoxyDbContext : DbContext
                 .HasForeignKey(d => new { d.StudentId, d.ClassId })
                 .OnDelete(DeleteBehavior.ClientSetNull)
                 .HasConstraintName("FK_Attendances_Enrolled");
+        });
+
+        modelBuilder.Entity<Block>(entity =>
+        {
+            entity.HasIndex(e => e.Code, "UX_Blocks_Code").IsUnique();
+
+            entity.Property(e => e.Code).HasMaxLength(10);
+            entity.Property(e => e.Name).HasMaxLength(100);
+            entity.Property(e => e.SortOrder).HasDefaultValue(0);
+            entity.Property(e => e.IsActive).HasDefaultValue(true);
+            entity.Property(e => e.CreatedAt)
+                .HasPrecision(0)
+                .HasDefaultValueSql("(sysutcdatetime())");
+            entity.Property(e => e.UpdatedAt).HasPrecision(0);
         });
 
         modelBuilder.Entity<Branch>(entity =>

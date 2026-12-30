@@ -488,6 +488,8 @@ public class StudentsController(RoxyDbContext db, IPasswordHasher<AppUser> hashe
             }
         ).ToListAsync();
 
+        var blockNames = await BlockCatalog.GetNameMapAsync(db);
+
         return activeClasses
             .GroupBy(x => x.StudentId)
             .ToDictionary(
@@ -502,7 +504,7 @@ public class StudentsController(RoxyDbContext db, IPasswordHasher<AppUser> hashe
                         x.TeacherName ?? (isParent ? "Đang sắp xếp" : null),
                         x.BranchName,
                         x.BlockCode,
-                        BlockCatalog.GetName(x.BlockCode)
+                        BlockCatalog.GetName(x.BlockCode, blockNames)
                     ))
                     .ToList()
             );

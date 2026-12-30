@@ -13,13 +13,12 @@ import {
 } from '../components/RoxyIcons';
 import { getStoredUser } from '../utils/authStorage';
 import {
-  BLOCK_FILTER_OPTIONS,
   UNASSIGNED_BLOCK_CODE,
   getBlockBadgeVariant,
-  getBlockLabel,
   getStudentBlockCodes,
   normalizeBlockCode,
 } from '../constants/blocks';
+import { useBlocks } from '../context/blocksContext';
 import {
   LEGACY_STUDENT_STATUS_META,
   STUDENT_STATUS_FILTER_OPTIONS,
@@ -140,6 +139,7 @@ function deduplicateStudentClasses(rawClasses, classById) {
 export default function Students() {
   // Thông tin user đăng nhập
   const [currentUser] = useState(() => getStoredUser());
+  const { getBlockFilterOptions, getBlockLabel } = useBlocks();
 
   const isStaff = currentUser.role === 'SuperAdmin' || currentUser.role === 'BranchManager';
   const isSuperAdmin = currentUser.role === 'SuperAdmin';
@@ -1635,7 +1635,7 @@ export default function Students() {
             }}
             wrapperClassName="w-full sm:w-auto sm:min-w-[180px]"
             aria-label="Lọc theo khối"
-            options={BLOCK_FILTER_OPTIONS}
+            options={getBlockFilterOptions()}
           />
 
           {/* Lọc theo Trạng thái */}

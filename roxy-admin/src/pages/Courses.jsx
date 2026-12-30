@@ -4,11 +4,11 @@ import axiosClient from '../api/axiosClient';
 import { formatCurrency, numberToVietnameseWords } from '../utils/formatters';
 import { getStoredUser } from '../utils/authStorage';
 import {
-  BLOCK_SELECT_OPTIONS,
+  UNASSIGNED_BLOCK_CODE,
   getBlockBadgeVariant,
-  getBlockLabel,
   normalizeBlockCode,
 } from '../constants/blocks';
+import { useBlocks } from '../context/blocksContext';
 import {
   PageHeader,
   Card,
@@ -110,8 +110,11 @@ export default function Courses() {
   const [error, setError] = useState('');
   const [reloadKey, setReloadKey] = useState(0);
 
+  const { getBlockFilterOptions } = useBlocks();
+
   // Bộ lọc
   const [searchTerm, setSearchTerm] = useState('');
+  const [blockFilter, setBlockFilter] = useState('');
   const [statusFilter, setStatusFilter] = useState('ALL'); // 'ALL', 'ACTIVE', 'INACTIVE'
 
   // Toast thông báo
@@ -187,9 +190,20 @@ export default function Courses() {
         (statusFilter === 'ACTIVE' && c.isActive) ||
         (statusFilter === 'INACTIVE' && !c.isActive);
 
-      return matchSearch && matchStatus;
+      // Lọc theo khối
+      let matchBlock = true;
+      if (blockFilter) {
+        const courseBlock = normalizeBlockCode(c.blockCode);
+        if (blockFilter === UNASSIGNED_BLOCK_CODE) {
+          matchBlock = courseBlock === null;
+        } else {
+          matchBlock = courseBlock === blockFilter;
+        }
+      }
+
+      return matchSearch && matchStatus && matchBlock;
     });
-  }, [courses, searchTerm, statusFilter]);
+  }, [courses, searchTerm, statusFilter, blockFilter]);
 
   // Điều hướng nếu không có quyền
   if (!isStaff) {
@@ -345,6 +359,15 @@ export default function Courses() {
             )}
           </div>
 
+          {/* Select lọc khối */}
+          <CustomSelect
+            aria-label="Lọc theo khối"
+            value={blockFilter}
+            onChange={(v) => setBlockFilter(v)}
+            wrapperClassName="w-full md:w-auto md:min-w-[195px]"
+            options={getBlockFilterOptions()}
+          />
+
           {/* Select lọc trạng thái */}
           <CustomSelect
             aria-label="Lọc trạng thái khóa học"
@@ -362,6 +385,7 @@ export default function Courses() {
             type="button"
             onClick={() => {
               setSearchTerm('');
+              setBlockFilter('');
               setStatusFilter('ALL');
             }}
           >
@@ -681,6 +705,7 @@ export default function Courses() {
 function CourseFormModal({ mode, course, onClose, onSuccess }) {
   const isEdit = mode === 'EDIT';
   const fileInputRef = useRef(null);
+  const { getBlockSelectOptions } = useBlocks();
 
   const [courseName, setCourseName] = useState(course?.courseName || '');
   const [courseCode, setCourseCode] = useState(course?.courseCode || '');
@@ -1071,7 +1096,7 @@ function CourseFormModal({ mode, course, onClose, onSuccess }) {
                     aria-label="Khối chương trình"
                     value={blockCode}
                     onChange={(v) => setBlockCode(v)}
-                    options={BLOCK_SELECT_OPTIONS}
+                    options={getBlockSelectOptions(course?.blockCode, course?.blockName)}
                   />
                 </div>
 
@@ -1257,6 +1282,7 @@ function CourseFormModal({ mode, course, onClose, onSuccess }) {
 
 // ==================== MODAL XEM CHI TIẾT KHÓA HỌC ====================
 function CourseDetailModal({ course, onClose, onEdit }) {
+  const { getBlockLabel } = useBlocks();
   if (!course) return null;
 
   return (

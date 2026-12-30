@@ -5,13 +5,11 @@ import { formatClassType, formatDateTime, getLocalTodayISO, toVnDateInput } from
 import ConfirmModal from '../components/ConfirmModal';
 import { getStoredUser } from '../utils/authStorage';
 import {
-  BLOCK_FILTER_OPTIONS,
-  BLOCK_SELECT_OPTIONS,
   UNASSIGNED_BLOCK_CODE,
   getBlockBadgeVariant,
-  getBlockLabel,
   normalizeBlockCode,
 } from '../constants/blocks';
+import { useBlocks } from '../context/blocksContext';
 import {
   PrimaryButton,
   SecondaryButton,
@@ -182,6 +180,7 @@ export default function ClassList() {
   );
 
   // State danh sách lớp và trạng thái tải
+  const { getBlockFilterOptions, getBlockSelectOptions, getBlockLabel, isBlockActive } = useBlocks();
   const [classes, setClasses] = useState([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
@@ -420,10 +419,11 @@ export default function ClassList() {
         : activeBranches.length > 0
           ? activeBranches[0].id
           : '';
+    const defaultCourseBlock = normalizeBlockCode(defaultCourse?.blockCode);
     setFormData({
       className: '',
       courseId: defaultCourse ? defaultCourse.id : '',
-      blockCode: normalizeBlockCode(defaultCourse?.blockCode) || '',
+      blockCode: defaultCourseBlock && isBlockActive(defaultCourseBlock) ? defaultCourseBlock : '',
       teacherId: '',
       assistantTeacherId: '',
       branchId: defaultBranchId,
@@ -611,14 +611,15 @@ export default function ClassList() {
     });
   };
 
-  // Xử lý đổi khóa học trong form: khi tạo mới, tự động kế thừa nhãn khối từ khóa học
+  // Xử lý đổi khóa học trong form: khi tạo mới, tự động kế thừa nhãn khối từ khóa học (nếu khối đang hiện)
   const handleCourseChange = (newCourseId) => {
     const selectedCourse = courses.find((c) => String(c.id) === String(newCourseId));
+    const inheritedBlock = normalizeBlockCode(selectedCourse?.blockCode);
     setFormData((prev) => ({
       ...prev,
       courseId: newCourseId,
       blockCode: !editingClass
-        ? normalizeBlockCode(selectedCourse?.blockCode) || ''
+        ? (inheritedBlock && isBlockActive(inheritedBlock) ? inheritedBlock : '')
         : prev.blockCode,
     }));
   };
@@ -1266,7 +1267,7 @@ export default function ClassList() {
             }}
             wrapperClassName="w-full sm:w-auto sm:min-w-[180px]"
             aria-label="Lọc theo khối"
-            options={BLOCK_FILTER_OPTIONS}
+            options={getBlockFilterOptions()}
           />
 
           {/* Lọc theo Trạng thái */}
@@ -1617,7 +1618,7 @@ export default function ClassList() {
                     aria-label="Khối chương trình"
                     value={formData.blockCode}
                     onChange={(v) => handleChange({ target: { name: 'blockCode', value: v } })}
-                    options={BLOCK_SELECT_OPTIONS}
+                    options={getBlockSelectOptions(editingClass?.blockCode, editingClass?.blockName)}
                   />
                   {(() => {
                     const selectedCourse = courses.find((c) => String(c.id) === String(formData.courseId));

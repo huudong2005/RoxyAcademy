@@ -8,6 +8,7 @@ import { useAuth } from '../context/authContext';
 import { clearAuthSession, getStoredUser } from '../utils/authStorage';
 import {
   AttendanceCheckIcon,
+  BlocksIcon,
   BranchBuildingIcon,
   CalendarIcon,
   ClassesIcon,
@@ -210,6 +211,7 @@ export default function AdminLayout() {
       title: 'THIẾT LẬP',
       items: [
         { to: '/courses', icon: CoursesIcon, label: 'Khóa học', visible: isStaff },
+        { to: '/blocks', icon: BlocksIcon, label: 'Quản lý khối', visible: isSuperAdmin },
         { to: '/holidays', icon: HolidayIcon, label: 'Ngày nghỉ lễ', visible: isStaff },
         { to: '/branches', icon: BranchBuildingIcon, label: 'Quản lý chi nhánh', visible: isSuperAdmin },
       ],
