@@ -593,8 +593,10 @@ export default function MonthlyReport() {
                                 <div className="font-semibold text-ink">
                                   {row.shiftCode} — {row.shiftName}
                                 </div>
-                                {row.timeRange && (
-                                  <div className="text-xs text-ink-muted">{row.timeRange}</div>
+                                {(row.timeRange || row.shiftCode === 'C1') && (
+                                  <div className="text-xs text-ink-muted">
+                                    {row.shiftCode === 'C1' ? '14:30–16:00' : row.timeRange}
+                                  </div>
                                 )}
                               </td>
                               <td className="px-4 py-2.5 text-right font-bold text-teal tabular-nums">

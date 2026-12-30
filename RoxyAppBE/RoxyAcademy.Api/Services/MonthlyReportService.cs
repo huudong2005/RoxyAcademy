@@ -17,12 +17,16 @@ public class MonthlyReportService(RoxyDbContext db) : IMonthlyReportService
 
     private static readonly IReadOnlyList<ShiftDefinition> StandardShifts =
     [
-        CreateShiftDef("T1", "Ca tối 1", ScheduleShifts.Weekday[0]),
-        CreateShiftDef("T2", "Ca tối 2", ScheduleShifts.Weekday[1]),
-        CreateShiftDef("S1", "Ca sáng 1", ScheduleShifts.Weekend[0]),
-        CreateShiftDef("S2", "Ca sáng 2", ScheduleShifts.Weekend[1]),
-        CreateShiftDef("C1", "Ca chiều 1", ScheduleShifts.Weekend[2]),
-        CreateShiftDef("C2", "Ca chiều 2", ScheduleShifts.Weekend[3]),
+        CreateShiftDef("T1", "Ca tối 1", ScheduleShifts.GetSlot("T1", 1)!),
+        CreateShiftDef("T2", "Ca tối 2", ScheduleShifts.GetSlot("T2", 1)!),
+        CreateShiftDef("C1", "Ca chiều 1", ScheduleShifts.GetSlot("C1", 6)!),
+        CreateShiftDef("C2", "Ca chiều 2", ScheduleShifts.GetSlot("C2", 6)!),
+    ];
+
+    private static readonly IReadOnlyList<ShiftDefinition> LegacyShifts =
+    [
+        new("S1", "Ca sáng 1 (cũ)", "09:00 - 10:30"),
+        new("S2", "Ca sáng 2 (cũ)", "10:30 - 12:00"),
     ];
 
     private static ShiftDefinition CreateShiftDef(string code, string name, ShiftSlot slot) =>
@@ -153,6 +157,19 @@ public class MonthlyReportService(RoxyDbContext db) : IMonthlyReportService
                     .Distinct()
                     .Count()))
             .ToList();
+
+        foreach (var legacy in LegacyShifts)
+        {
+            var legacyCount = rows.Where(r =>
+                    string.Equals(r.ScheduleShift?.Trim(), legacy.Code, StringComparison.OrdinalIgnoreCase) ||
+                    string.Equals(r.WeekendShift?.Trim(), legacy.Code, StringComparison.OrdinalIgnoreCase))
+                .Select(r => r.StudentId)
+                .Distinct()
+                .Count();
+
+            if (legacyCount > 0)
+                byShift.Add(new MonthlyReportShiftStatDto(legacy.Code, legacy.Name, legacy.TimeRange, legacyCount));
+        }
 
         return new MonthlyReportActiveStudentsDto(
             TotalActiveDistinctStudents: totalDistinct,

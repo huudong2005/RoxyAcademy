@@ -74,6 +74,28 @@ function parseClassScheduleDays(scheduleDaysStr) {
     .filter((d) => Number.isInteger(d) && d >= 1 && d <= 7);
 }
 
+const SHIFT_TIME_MAP = {
+  S1: '09:00–10:30',
+  S2: '10:30–12:00',
+  C1: '14:30–16:00',
+  C2: '16:00–17:30',
+  T1: '17:30–19:00',
+  T2: '19:00–20:30',
+};
+
+function formatShiftLabelWithTime(shiftLabel) {
+  if (!shiftLabel) return '';
+  return String(shiftLabel)
+    .split('/')
+    .map((part) => {
+      const code = part.trim();
+      const time = SHIFT_TIME_MAP[code];
+      return time ? `${code} (${time})` : code;
+    })
+    .filter(Boolean)
+    .join(' / ');
+}
+
 function getCompactShiftLabel(cls, classMeta) {
   const directLabel = cls?.shiftLabel || cls?.shiftName;
   if (directLabel) return String(directLabel).trim();
@@ -613,7 +635,7 @@ export default function Students() {
     if (shiftFilter) {
       chips.push({
         key: 'shiftCode',
-        label: `Ca học: ${shiftFilter}`,
+        label: `Ca học: ${formatShiftLabelWithTime(shiftFilter)}`,
         onRemove: () => {
           setShiftFilter('');
           removeUrlQueryParam('shiftCode');
@@ -1794,7 +1816,7 @@ export default function Students() {
                               className="h-6 flex items-center justify-center min-w-0 max-w-full"
                               title={
                                 cls.shiftLabel
-                                  ? `${cls.className} — Ca ${cls.shiftLabel}`
+                                  ? `${cls.className} — Ca ${formatShiftLabelWithTime(cls.shiftLabel)}`
                                   : cls.className
                               }
                             >
@@ -2298,7 +2320,9 @@ export default function Students() {
                         </div>
                         <div className="mt-1 flex flex-wrap items-center gap-x-3 gap-y-1 text-[11px] text-ink-muted">
                           {cls.shiftLabel && (
-                            <span className="font-medium text-teal">Ca {cls.shiftLabel}</span>
+                            <span className="font-medium text-teal">
+                              Ca {formatShiftLabelWithTime(cls.shiftLabel)}
+                            </span>
                           )}
                           {cls.branchName && <span>Cơ sở: {cls.branchName}</span>}
                           <span>GV: {cls.teacherName || 'Chưa phân công'}</span>

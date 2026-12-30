@@ -726,7 +726,7 @@ public class ClassesController(RoxyDbContext db) : ControllerBase
         if (!oldDays.Contains(isoDay))
             return false;
 
-        var slot = ScheduleShifts.GetSlotForDay(oldWeekdayShift, oldWeekendShift, isoDay);
+        var slot = ScheduleShifts.GetSlotForDayIncludingLegacy(oldWeekdayShift, oldWeekendShift, isoDay);
         if (slot == null)
             return false;
 

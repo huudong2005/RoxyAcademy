@@ -64,11 +64,15 @@ const DEFAULT_WEEKDAY_SHIFTS = [
 ];
 
 const DEFAULT_WEEKEND_SHIFTS = [
-  { code: 'S1', start: '09:00', end: '10:30', period: 'Sáng' },
-  { code: 'S2', start: '10:30', end: '12:00', period: 'Sáng' },
-  { code: 'C1', start: '14:00', end: '15:30', period: 'Chiều' },
+  { code: 'C1', start: '14:30', end: '16:00', period: 'Chiều' },
   { code: 'C2', start: '16:00', end: '17:30', period: 'Chiều' },
   { code: 'T1', start: '17:30', end: '19:00', period: 'Tối' },
+];
+
+// Ca cũ chỉ giữ để hiển thị an toàn lịch sử / lớp cũ khi xem lại
+const LEGACY_WEEKEND_SHIFTS = [
+  { code: 'S1', start: '09:00', end: '10:30', period: 'Sáng' },
+  { code: 'S2', start: '10:30', end: '12:00', period: 'Sáng' },
   { code: 'T2', start: '19:00', end: '20:30', period: 'Tối' },
 ];
 
@@ -503,10 +507,30 @@ export default function ClassList() {
   }, [shiftConfig.weekday]);
 
   const weekendShifts = useMemo(() => {
-    const allowed = new Set(['S1', 'S2', 'C1', 'C2', 'T1', 'T2']);
-    const configured = shiftConfig.weekend.filter((s) => allowed.has(s.code));
-    return configured.length > 0 ? configured : DEFAULT_WEEKEND_SHIFTS;
+    const defaultByCode = new Map(DEFAULT_WEEKEND_SHIFTS.map((s) => [s.code, s]));
+    const configuredByCode = new Map(
+      shiftConfig.weekend
+        .filter((s) => defaultByCode.has(s.code))
+        .map((s) => [s.code, s])
+    );
+    return DEFAULT_WEEKEND_SHIFTS.map((fallback) => {
+      const configured = configuredByCode.get(fallback.code);
+      // C1 cuối tuần luôn dùng khung giờ mới 14:30–16:00 kể cả khi API chưa cập nhật
+      if (fallback.code === 'C1' || !configured) {
+        return fallback;
+      }
+      return {
+        ...fallback,
+        ...configured,
+        period: configured.period || fallback.period,
+      };
+    });
   }, [shiftConfig.weekend]);
+
+  const weekendDisplayShifts = useMemo(
+    () => [...weekendShifts, ...LEGACY_WEEKEND_SHIFTS],
+    [weekendShifts]
+  );
 
   // Xử lý chọn/bỏ chọn thứ trong tuần cho lịch học tự động
   const handleToggleScheduleDay = (dayValue) => {
@@ -1433,7 +1457,7 @@ export default function ClassList() {
                         {formatDate(cls.startDate)} → {cls.endDate ? formatDate(cls.endDate) : 'Chưa xác định'}
                       </div>
                       {(() => {
-                        const shiftLines = getClassShiftSummaryLines(cls, weekdayShifts, weekendShifts);
+                        const shiftLines = getClassShiftSummaryLines(cls, weekdayShifts, weekendDisplayShifts);
                         if (shiftLines.length === 0) return null;
                         return (
                           <div className="mt-1 space-y-0.5 text-[11px] font-medium text-teal leading-snug">
@@ -1948,6 +1972,18 @@ export default function ClassList() {
                                 {formatShiftCode(editingClass.scheduleShift)}
                               </span>
                               ). Vui lòng chọn ca cuối tuần trước khi lưu.
+                            </p>
+                          )}
+                        {editingClass &&
+                          editingClass.weekendShift &&
+                          !weekendShifts.some((s) => s.code === editingClass.weekendShift) &&
+                          !formData.weekendShift && (
+                            <p className="mt-1.5 text-[11px] text-amber-800 bg-amber-50 border border-amber-200 rounded-xl px-2.5 py-1.5 leading-relaxed">
+                              Lớp cũ đang dùng ca cuối tuần{' '}
+                              <span className="font-semibold">
+                                {formatShiftWithTime(editingClass.weekendShift, weekendDisplayShifts)}
+                              </span>{' '}
+                              (không còn áp dụng). Vui lòng chọn lại ca cuối tuần mới (C1, C2 hoặc T1) trước khi lưu.
                             </p>
                           )}
                       </div>
@@ -2758,7 +2794,7 @@ export default function ClassList() {
                         const shiftLines = getClassShiftSummaryLines(
                           selectedDetailClass,
                           weekdayShifts,
-                          weekendShifts
+                          weekendDisplayShifts
                         );
                         if (!daysText && shiftLines.length === 0 && !selectedDetailClass.room) {
                           return null;

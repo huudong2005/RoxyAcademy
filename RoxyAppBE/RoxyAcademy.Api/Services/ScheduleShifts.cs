@@ -17,11 +17,16 @@ public static class ScheduleShifts
 
     public static readonly IReadOnlyList<ShiftSlot> Weekend =
     [
-        new("S1", new TimeOnly(9, 0), new TimeOnly(10, 30)),
-        new("S2", new TimeOnly(10, 30), new TimeOnly(12, 0)),
-        new("C1", new TimeOnly(14, 0), new TimeOnly(15, 30)),
+        new("C1", new TimeOnly(14, 30), new TimeOnly(16, 0)),
         new("C2", new TimeOnly(16, 0), new TimeOnly(17, 30)),
         new("T1", new TimeOnly(17, 30), new TimeOnly(19, 0)),
+    ];
+
+    // Ca cuối tuần cũ (giữ để nhận diện lịch mẫu cũ khi sửa lớp đã tạo trước đây, không cho chọn mới)
+    private static readonly IReadOnlyList<ShiftSlot> LegacyWeekend =
+    [
+        new("S1", new TimeOnly(9, 0), new TimeOnly(10, 30)),
+        new("S2", new TimeOnly(10, 30), new TimeOnly(12, 0)),
         new("T2", new TimeOnly(19, 0), new TimeOnly(20, 30)),
     ];
 
@@ -52,6 +57,28 @@ public static class ScheduleShifts
         {
             var effectiveWeekendShift = !string.IsNullOrWhiteSpace(weekendShift) ? weekendShift : weekdayShift;
             return GetSlot(effectiveWeekendShift, isoDayOfWeek);
+        }
+
+        return null;
+    }
+
+    /// <summary>
+    /// Lấy khung giờ theo thứ (ISO 1..7) bao gồm cả ca cuối tuần cũ (S1, S2, T2)
+    /// để đối chiếu khi sửa lớp cũ đã tạo trước khi đổi quy định ca cuối tuần.
+    /// </summary>
+    public static ShiftSlot? GetSlotForDayIncludingLegacy(string? weekdayShift, string? weekendShift, int isoDayOfWeek)
+    {
+        var active = GetSlotForDay(weekdayShift, weekendShift, isoDayOfWeek);
+        if (active != null) return active;
+
+        if (isoDayOfWeek is 6 or 7)
+        {
+            var effectiveWeekendShift = !string.IsNullOrWhiteSpace(weekendShift) ? weekendShift : weekdayShift;
+            if (!string.IsNullOrWhiteSpace(effectiveWeekendShift))
+            {
+                return LegacyWeekend.FirstOrDefault(s =>
+                    string.Equals(s.Code, effectiveWeekendShift.Trim(), StringComparison.OrdinalIgnoreCase));
+            }
         }
 
         return null;
@@ -174,7 +201,7 @@ public static class ScheduleShifts
         {
             if (string.IsNullOrWhiteSpace(weekendShift))
             {
-                error = "Vui lòng chọn ca học cuối tuần (S1, S2, C1, C2, T1 hoặc T2) khi lớp có lịch Thứ 7 hoặc Chủ nhật.";
+                error = "Vui lòng chọn ca học cuối tuần (C1, C2 hoặc T1) khi lớp có lịch Thứ 7 hoặc Chủ nhật.";
                 return false;
             }
 
@@ -182,7 +209,7 @@ public static class ScheduleShifts
                 string.Equals(s.Code, weekendShift.Trim(), StringComparison.OrdinalIgnoreCase));
             if (weekendSlot == null)
             {
-                error = "Ca học cuối tuần không hợp lệ (Thứ 7 - Chủ nhật chỉ áp dụng S1, S2, C1, C2, T1 hoặc T2).";
+                error = "Ca học cuối tuần không hợp lệ (Thứ 7 - Chủ nhật chỉ áp dụng C1, C2 hoặc T1).";
                 return false;
             }
 
