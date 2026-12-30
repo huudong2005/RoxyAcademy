@@ -1727,7 +1727,6 @@ export default function Students() {
                 <th scope="col" className="px-2 py-2.5 text-left">Học viên</th>
                 <th scope="col" className="px-2 py-2.5 text-center whitespace-nowrap">Giới tính</th>
                 <th scope="col" className="px-2 py-2.5 text-center whitespace-nowrap">Khối lớp</th>
-                <th scope="col" className="px-2 py-2.5 text-center whitespace-nowrap">Khối</th>
                 <th scope="col" className="px-2 py-2.5 text-center">Lớp đang học</th>
                 <th scope="col" className="px-2 py-2.5 text-center">Giáo viên phụ trách</th>
                 <th scope="col" className="px-2 py-2.5 text-center">Trạng thái</th>
@@ -1737,7 +1736,7 @@ export default function Students() {
             <tbody className="divide-y divide-line/60 bg-surface">
               {loading ? (
                 <tr>
-                  <td colSpan="8" className="px-6 py-12 text-center text-ink-muted">
+                  <td colSpan="7" className="px-6 py-12 text-center text-ink-muted">
                     <div className="flex items-center justify-center gap-2">
                       <svg className="h-5 w-5 animate-spin text-teal" fill="none" viewBox="0 0 24 24">
                         <circle className="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" strokeWidth="4" />
@@ -1749,7 +1748,7 @@ export default function Students() {
                 </tr>
               ) : students.length === 0 ? (
                 <tr>
-                  <td colSpan="8" className="px-6 py-12 text-center text-ink-muted">
+                  <td colSpan="7" className="px-6 py-12 text-center text-ink-muted">
                     <div className="flex flex-col items-center justify-center gap-2">
                       <div className="flex h-12 w-12 items-center justify-center rounded-full bg-gold-soft text-teal">
                         <StudentsIcon className="h-6 w-6" />
@@ -1783,25 +1782,6 @@ export default function Students() {
                     {/* Cột 3: Khối lớp */}
                     <td className="px-2 py-2.5 text-center whitespace-nowrap text-xs text-ink-secondary">
                       {stu.grade || '—'}
-                    </td>
-
-                    {/* Cột 4: Khối chương trình (A-E) */}
-                    <td className="px-2 py-2.5 text-center whitespace-nowrap">
-                      {(() => {
-                        const codes = getStudentBlockCodes(stu);
-                        if (codes.length === 0) {
-                          return <span className="text-xs text-ink-muted">Chưa phân khối</span>;
-                        }
-                        return (
-                          <div className="flex flex-wrap items-center justify-center gap-1">
-                            {codes.map((code) => (
-                              <Badge key={code} variant={getBlockBadgeVariant(code)}>
-                                {getBlockLabel(code)}
-                              </Badge>
-                            ))}
-                          </div>
-                        );
-                      })()}
                     </td>
 
                     {/* Cột 4: Lớp đang học */}
@@ -2195,6 +2175,39 @@ export default function Students() {
                   {selectedStudent.school || 'Chưa cập nhật trường'}{' '}
                   {selectedStudent.grade ? `— Khối ${selectedStudent.grade}` : ''}
                 </span>
+              </div>
+              <div className="col-span-2 rounded-2xl bg-surface-subtle border border-line/60 p-3">
+                <span className="text-ink-muted block mb-1">Khối</span>
+                {(() => {
+                  const seen = new Set();
+                  const detailBlockCodes = [];
+                  for (const code of getStudentBlockCodes(selectedStudent)) {
+                    if (code && !seen.has(code)) {
+                      seen.add(code);
+                      detailBlockCodes.push(code);
+                    }
+                  }
+                  for (const cls of studentClasses) {
+                    const rawCode = cls?.blockCode ?? classById.get(cls?.classId)?.blockCode;
+                    const code = normalizeBlockCode(rawCode);
+                    if (code && !seen.has(code)) {
+                      seen.add(code);
+                      detailBlockCodes.push(code);
+                    }
+                  }
+                  if (detailBlockCodes.length === 0) {
+                    return <span className="font-medium text-ink-muted">Chưa phân khối</span>;
+                  }
+                  return (
+                    <div className="flex flex-wrap items-center gap-1.5">
+                      {detailBlockCodes.map((code) => (
+                        <Badge key={code} variant={getBlockBadgeVariant(code)}>
+                          {getBlockLabel(code)}
+                        </Badge>
+                      ))}
+                    </div>
+                  );
+                })()}
               </div>
               {(selectedStudent.trialStartDate ||
                 selectedStudent.officialStartDate ||

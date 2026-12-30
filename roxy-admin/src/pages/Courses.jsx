@@ -125,6 +125,7 @@ export default function Courses() {
   const [modalOpen, setModalOpen] = useState(false);
   const [modalMode, setModalMode] = useState('CREATE'); // 'CREATE' | 'EDIT'
   const [selectedCourse, setSelectedCourse] = useState(null);
+  const [detailCourse, setDetailCourse] = useState(null);
 
   const [deleteModalOpen, setDeleteModalOpen] = useState(false);
   const [deletingCourse, setDeletingCourse] = useState(null);
@@ -195,7 +196,11 @@ export default function Courses() {
     return <Navigate to="/dashboard" replace />;
   }
 
-  // 5. Thao tác Mở Modal Thêm / Sửa / Xóa
+  // 5. Thao tác Mở Modal Xem chi tiết / Thêm / Sửa / Xóa
+  const handleOpenDetail = (course) => {
+    setDetailCourse(course);
+  };
+
   const handleOpenCreate = () => {
     setModalMode('CREATE');
     setSelectedCourse(null);
@@ -398,22 +403,18 @@ export default function Courses() {
               <table className="w-full text-left text-xs md:text-sm border-collapse">
                 <thead>
                   <tr className="border-b border-line bg-surface-subtle text-[11px] font-semibold uppercase tracking-wider text-ink-muted">
-                    <th className="px-3 py-2.5 whitespace-nowrap">Mã khóa</th>
-                    <th className="px-3 py-2.5">Khóa học</th>
-                    <th className="px-3 py-2.5 whitespace-nowrap">Khối</th>
-                    <th className="px-3 py-2.5">Giới thiệu ngắn</th>
-                    <th className="px-3 py-2.5 text-center whitespace-nowrap">Thời lượng</th>
-                    <th className="px-3 py-2.5 text-right whitespace-nowrap">Học phí chuẩn</th>
-                    <th className="px-3 py-2.5 text-center whitespace-nowrap">Trạng thái</th>
-                    <th scope="col" className="px-3 py-2.5 text-center whitespace-nowrap sticky right-0 z-20 bg-surface-subtle shadow-[-4px_0_8px_-4px_rgba(30,46,43,0.08)]">Thao tác</th>
+                    <th className="px-4 py-2.5 whitespace-nowrap">Mã khóa</th>
+                    <th className="px-4 py-2.5">Khóa học</th>
+                    <th className="px-4 py-2.5 text-center whitespace-nowrap">Thời lượng</th>
+                    <th className="px-4 py-2.5 text-right whitespace-nowrap">Học phí chuẩn</th>
+                    <th className="px-4 py-2.5 text-center whitespace-nowrap">Trạng thái</th>
+                    <th scope="col" className="px-4 py-2.5 text-center whitespace-nowrap sticky right-0 z-20 bg-surface-subtle shadow-[-4px_0_8px_-4px_rgba(30,46,43,0.08)]">Thao tác</th>
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-line/60">
-                  {filteredCourses.map((c) => {
-                    const summaryText = c.introduction || c.description || '';
-                    return (
+                  {filteredCourses.map((c) => (
                       <tr key={c.id} className="hover:bg-mint-canvas/60 transition-colors">
-                        <td className="px-3 py-2.5 font-mono font-medium text-ink whitespace-nowrap">
+                        <td className="px-4 py-2.5 font-mono font-medium text-ink whitespace-nowrap">
                           {c.courseCode ? (
                             <span className="inline-block rounded-full bg-surface-subtle px-2.5 py-0.5 text-xs font-semibold text-ink border border-line">
                               {c.courseCode}
@@ -422,44 +423,37 @@ export default function Courses() {
                             <span className="text-ink-muted">—</span>
                           )}
                         </td>
-                        <td className="px-3 py-2.5">
-                          <div className="flex items-center gap-3 min-w-[200px]">
+                        <td className="px-4 py-2.5">
+                          <div className="flex items-center gap-3 min-w-[240px]">
                             <CourseThumbnail
                               src={c.imageUrl}
                               alt={c.courseName || 'Ảnh khóa học'}
                               className="h-11 w-16"
                             />
-                            <span className="font-semibold text-ink leading-snug">
+                            <button
+                              type="button"
+                              onClick={() => handleOpenDetail(c)}
+                              className="text-left font-semibold text-ink hover:text-teal hover:underline leading-snug cursor-pointer transition-colors"
+                              title="Xem chi tiết khóa học"
+                            >
                               {c.courseName}
-                            </span>
+                            </button>
                           </div>
                         </td>
-                        <td className="px-3 py-2.5 whitespace-nowrap">
-                          <Badge variant={getBlockBadgeVariant(c.blockCode)}>
-                            {getBlockLabel(c.blockCode, c.blockName)}
-                          </Badge>
-                        </td>
-                        <td className="px-3 py-2.5 text-ink-secondary max-w-xs" title={summaryText || undefined}>
-                          {summaryText ? (
-                            <p className="line-clamp-2 leading-relaxed">{summaryText}</p>
-                          ) : (
-                            <span className="text-ink-muted italic">Chưa có giới thiệu</span>
-                          )}
-                        </td>
-                        <td className="px-3 py-2.5 text-center font-medium text-ink tabular-nums whitespace-nowrap">
+                        <td className="px-4 py-2.5 text-center font-medium text-ink tabular-nums whitespace-nowrap">
                           {formatCourseDuration(c.totalSessions, c.durationUnit)}
                         </td>
-                        <td className="px-3 py-2.5 text-right font-semibold text-teal font-mono tabular-nums whitespace-nowrap">
+                        <td className="px-4 py-2.5 text-right font-semibold text-teal font-mono tabular-nums whitespace-nowrap">
                           {formatCourseFee(c.defaultFee)}
                         </td>
-                        <td className="px-3 py-2.5 text-center whitespace-nowrap">
+                        <td className="px-4 py-2.5 text-center whitespace-nowrap">
                           {c.isActive ? (
                             <Badge variant="emerald">Đang mở</Badge>
                           ) : (
                             <Badge variant="neutral">Tạm ngưng</Badge>
                           )}
                         </td>
-                        <td className="px-3 py-2.5 whitespace-nowrap text-center sticky right-0 z-10 bg-surface shadow-[-4px_0_8px_-4px_rgba(30,46,43,0.08)]">
+                        <td className="px-4 py-2.5 whitespace-nowrap text-center sticky right-0 z-10 bg-surface shadow-[-4px_0_8px_-4px_rgba(30,46,43,0.08)]">
                           <div className="inline-flex items-center justify-center gap-1.5">
                             <Link
                               to={`/courses/${c.id}/curriculum`}
@@ -469,6 +463,17 @@ export default function Courses() {
                               <CurriculumIcon className="h-3.5 w-3.5 shrink-0" />
                               <span>Giáo trình</span>
                             </Link>
+                            <IconButton
+                              variant="neutral"
+                              onClick={() => handleOpenDetail(c)}
+                              title="Xem chi tiết khóa học"
+                              aria-label="Xem chi tiết khóa học"
+                            >
+                              <svg className="h-4 w-4" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true">
+                                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={1.8} d="M2.036 12.322a1.012 1.012 0 0 1 0-.639C3.423 7.51 7.36 4.5 12 4.5c4.638 0 8.573 3.007 9.963 7.178.07.207.07.431 0 .639C20.577 16.49 16.64 19.5 12 19.5c-4.638 0-8.573-3.007-9.963-7.178Z" />
+                                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={1.8} d="M15 12a3 3 0 1 1-6 0 3 3 0 0 1 6 0Z" />
+                              </svg>
+                            </IconButton>
                             <IconButton
                               variant="neutral"
                               onClick={() => handleOpenEdit(c)}
@@ -502,17 +507,14 @@ export default function Courses() {
                           </div>
                         </td>
                       </tr>
-                    );
-                  })}
+                    ))}
                 </tbody>
               </table>
             </div>
 
             {/* MOBILE CARDS VIEW */}
             <div className="block md:hidden divide-y divide-line/60">
-              {filteredCourses.map((c) => {
-                const summaryText = c.introduction || c.description || '';
-                return (
+              {filteredCourses.map((c) => (
                   <div key={c.id} className="p-4 space-y-2.5">
                     <div className="flex items-start gap-3">
                       <CourseThumbnail
@@ -528,7 +530,13 @@ export default function Courses() {
                                 {c.courseCode}
                               </span>
                             )}
-                            <h4 className="font-bold text-ink text-sm leading-snug">{c.courseName}</h4>
+                            <button
+                              type="button"
+                              onClick={() => handleOpenDetail(c)}
+                              className="block text-left font-bold text-ink hover:text-teal text-sm leading-snug cursor-pointer"
+                            >
+                              {c.courseName}
+                            </button>
                           </div>
                           <div className="shrink-0">
                             {c.isActive ? (
@@ -538,19 +546,8 @@ export default function Courses() {
                             )}
                           </div>
                         </div>
-                        <div className="mt-1.5">
-                          <Badge variant={getBlockBadgeVariant(c.blockCode)}>
-                            {getBlockLabel(c.blockCode, c.blockName)}
-                          </Badge>
-                        </div>
                       </div>
                     </div>
-
-                    {summaryText && (
-                      <p className="text-xs text-ink-secondary line-clamp-2 leading-relaxed">
-                        {summaryText}
-                      </p>
-                    )}
 
                     <div className="flex items-center justify-between text-xs pt-1 border-t border-line/60">
                       <span className="text-ink-muted">
@@ -571,6 +568,13 @@ export default function Courses() {
                       </Link>
                       <SecondaryButton
                         type="button"
+                        onClick={() => handleOpenDetail(c)}
+                        className="px-3.5 py-1.5 text-xs"
+                      >
+                        Chi tiết
+                      </SecondaryButton>
+                      <SecondaryButton
+                        type="button"
                         onClick={() => handleOpenEdit(c)}
                         className="px-3.5 py-1.5 text-xs"
                       >
@@ -585,12 +589,24 @@ export default function Courses() {
                       </button>
                     </div>
                   </div>
-                );
-              })}
+                ))}
             </div>
           </>
         )}
       </Card>
+
+      {/* MODAL XEM CHI TIẾT KHÓA HỌC */}
+      {detailCourse && (
+        <CourseDetailModal
+          course={detailCourse}
+          onClose={() => setDetailCourse(null)}
+          onEdit={() => {
+            const target = detailCourse;
+            setDetailCourse(null);
+            handleOpenEdit(target);
+          }}
+        />
+      )}
 
       {/* MODAL THÊM / SỬA KHÓA HỌC */}
       {modalOpen && (
@@ -1234,6 +1250,126 @@ function CourseFormModal({ mode, course, onClose, onSuccess }) {
             </PrimaryButton>
           </div>
         </form>
+      </div>
+    </div>
+  );
+}
+
+// ==================== MODAL XEM CHI TIẾT KHÓA HỌC ====================
+function CourseDetailModal({ course, onClose, onEdit }) {
+  if (!course) return null;
+
+  return (
+    <div className="fixed inset-0 z-50 flex items-center justify-center p-3 sm:p-5 bg-teal-deep/40 backdrop-blur-[2px] modal-backdrop">
+      <div
+        role="dialog"
+        aria-modal="true"
+        className="relative w-full max-w-2xl max-h-[90vh] flex flex-col bg-surface rounded-card-lg shadow-modal border border-line/60 overflow-hidden modal-panel"
+      >
+        {/* Header */}
+        <div className="flex items-center justify-between px-5 sm:px-6 py-4 border-b border-line/60 bg-surface-subtle shrink-0">
+          <div className="min-w-0 pr-3">
+            <div className="flex flex-wrap items-center gap-2">
+              {course.courseCode && (
+                <span className="inline-block rounded-full bg-surface px-2.5 py-0.5 text-[11px] font-semibold text-ink border border-line font-mono">
+                  {course.courseCode}
+                </span>
+              )}
+              {course.isActive ? (
+                <Badge variant="emerald">Đang mở</Badge>
+              ) : (
+                <Badge variant="neutral">Tạm ngưng</Badge>
+              )}
+            </div>
+            <h2 className="text-base sm:text-lg font-bold text-ink mt-1 truncate">
+              {course.courseName}
+            </h2>
+          </div>
+          <button
+            type="button"
+            onClick={onClose}
+            aria-label="Đóng chi tiết khóa học"
+            className="w-9 h-9 shrink-0 rounded-full flex items-center justify-center text-ink-muted hover:bg-surface hover:text-ink transition-colors cursor-pointer"
+          >
+            <CloseIcon className="h-4 w-4" />
+          </button>
+        </div>
+
+        {/* Body */}
+        <div className="p-5 sm:p-6 space-y-5 overflow-y-auto flex-1 min-h-0">
+          <div className="flex flex-col sm:flex-row gap-4 items-start">
+            <CourseThumbnail
+              src={course.imageUrl}
+              alt={course.courseName || 'Ảnh khóa học'}
+              className="h-32 w-full sm:w-48 shrink-0"
+            />
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 flex-1 w-full text-xs">
+              <div className="sm:col-span-2 rounded-2xl bg-surface-subtle border border-line/60 p-3">
+                <span className="text-ink-muted block mb-1">Khối</span>
+                <Badge variant={getBlockBadgeVariant(course.blockCode)}>
+                  {getBlockLabel(course.blockCode, course.blockName)}
+                </Badge>
+              </div>
+              <div className="rounded-2xl bg-surface-subtle border border-line/60 p-3">
+                <span className="text-ink-muted block">Thời lượng</span>
+                <span className="font-semibold text-ink tabular-nums">
+                  {formatCourseDuration(course.totalSessions, course.durationUnit)}
+                </span>
+              </div>
+              <div className="rounded-2xl bg-surface-subtle border border-line/60 p-3">
+                <span className="text-ink-muted block">Học phí chuẩn</span>
+                <span className="font-bold text-teal font-mono tabular-nums">
+                  {formatCourseFee(course.defaultFee)}
+                </span>
+              </div>
+            </div>
+          </div>
+
+          <div className="rounded-2xl bg-surface-subtle border border-line/60 p-3.5 text-xs md:text-sm">
+            <span className="text-ink-muted block text-xs font-semibold mb-1">Giới thiệu ngắn</span>
+            {course.introduction ? (
+              <p className="text-ink leading-relaxed whitespace-pre-line">{course.introduction}</p>
+            ) : (
+              <p className="text-ink-muted italic">Chưa có giới thiệu ngắn.</p>
+            )}
+          </div>
+
+          {course.content && (
+            <div className="rounded-2xl bg-surface-subtle border border-line/60 p-3.5 text-xs md:text-sm">
+              <span className="text-ink-muted block text-xs font-semibold mb-1">Nội dung khóa học</span>
+              <p className="text-ink leading-relaxed whitespace-pre-line">{course.content}</p>
+            </div>
+          )}
+
+          {course.description && (
+            <div className="rounded-2xl bg-surface-subtle border border-line/60 p-3.5 text-xs md:text-sm">
+              <span className="text-ink-muted block text-xs font-semibold mb-1">
+                Mô tả chương trình (nội bộ)
+              </span>
+              <p className="text-ink-secondary leading-relaxed whitespace-pre-line">
+                {course.description}
+              </p>
+            </div>
+          )}
+        </div>
+
+        {/* Footer */}
+        <div className="flex flex-wrap items-center justify-end gap-2.5 px-5 sm:px-6 py-4 border-t border-line/60 bg-surface-subtle shrink-0">
+          <Link
+            to={`/courses/${course.id}/curriculum`}
+            className="mr-auto inline-flex h-9 items-center gap-1.5 rounded-full border border-gold/40 bg-gold-soft/75 px-3.5 text-xs font-semibold text-teal hover:bg-gold-soft hover:border-gold/60 transition-colors"
+          >
+            <CurriculumIcon className="h-3.5 w-3.5 shrink-0" />
+            <span>Giáo trình</span>
+          </Link>
+          <SecondaryButton type="button" onClick={onClose}>
+            Đóng
+          </SecondaryButton>
+          <PrimaryButton type="button" onClick={onEdit}>
+            <EditIcon className="h-3.5 w-3.5 shrink-0" />
+            <span>Chỉnh sửa</span>
+          </PrimaryButton>
+        </div>
       </div>
     </div>
   );

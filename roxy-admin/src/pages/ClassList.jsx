@@ -1324,7 +1324,6 @@ export default function ClassList() {
               <tr>
                 <th scope="col" className="px-2 py-2.5">Tên lớp</th>
                 <th scope="col" className="px-2 py-2.5">Khóa học</th>
-                <th scope="col" className="px-2 py-2.5 whitespace-nowrap">Khối</th>
                 <th scope="col" className="px-2 py-2.5">Giáo viên</th>
                 <th scope="col" className="px-2 py-2.5">Cơ sở</th>
                 <th scope="col" className="px-2 py-2.5">Sĩ số</th>
@@ -1336,7 +1335,7 @@ export default function ClassList() {
             <tbody className="divide-y divide-line/60 bg-surface">
               {loading ? (
                 <tr>
-                  <td colSpan={9} className="px-6 py-12 text-center text-ink-muted">
+                  <td colSpan={8} className="px-6 py-12 text-center text-ink-muted">
                     <div className="flex items-center justify-center gap-2">
                       <svg className="h-5 w-5 animate-spin text-teal" fill="none" viewBox="0 0 24 24">
                         <circle className="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" strokeWidth="4" />
@@ -1348,7 +1347,7 @@ export default function ClassList() {
                 </tr>
               ) : paginatedClasses.length === 0 ? (
                 <tr>
-                  <td colSpan={9} className="px-6 py-12 text-center text-ink-muted">
+                  <td colSpan={8} className="px-6 py-12 text-center text-ink-muted">
                     <div className="flex flex-col items-center justify-center gap-2">
                       <div className="flex h-12 w-12 items-center justify-center rounded-full bg-gold-soft text-teal">
                         <SchoolIcon className="h-6 w-6" />
@@ -1376,13 +1375,6 @@ export default function ClassList() {
                     {/* Cột 2: Khóa học */}
                     <td className="px-2 py-2.5 max-w-[130px]">
                       <span className="font-medium text-ink">{cls.courseName || '—'}</span>
-                    </td>
-
-                    {/* Cột 3: Khối */}
-                    <td className="px-2 py-2.5 whitespace-nowrap">
-                      <Badge variant={getBlockBadgeVariant(cls.blockCode)}>
-                        {getBlockLabel(cls.blockCode, cls.blockName)}
-                      </Badge>
                     </td>
 
                     {/* Cột 3: Giáo viên phụ trách */}
@@ -2675,6 +2667,15 @@ export default function ClassList() {
                       <div>
                         <span className="text-ink-muted block text-xs">Khóa học đào tạo:</span>
                         <span className="font-semibold text-ink">{selectedDetailClass.courseName || '—'}</span>
+                      </div>
+
+                      <div>
+                        <span className="text-ink-muted block text-xs">Khối:</span>
+                        <div className="mt-0.5">
+                          <Badge variant={getBlockBadgeVariant(selectedDetailClass.blockCode)}>
+                            {getBlockLabel(selectedDetailClass.blockCode, selectedDetailClass.blockName)}
+                          </Badge>
+                        </div>
                       </div>
 
                       <div>

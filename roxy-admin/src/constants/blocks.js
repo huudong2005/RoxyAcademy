@@ -1,9 +1,9 @@
 export const BLOCKS = [
   { code: 'A', name: 'Học tập' },
-  { code: 'B', name: 'Kỹ năng nền tảng' },
+  { code: 'B', name: 'Nền tảng' },
   { code: 'C', name: 'Năng khiếu' },
   { code: 'D', name: 'Học thử' },
-  { code: 'E', name: 'Kỹ năng sống và giáo dục đặc biệt' },
+  { code: 'E', name: 'GD đặc biệt' },
 ].map((b) => ({
   ...b,
   label: `${b.code} — ${b.name}`,
@@ -26,7 +26,7 @@ export function normalizeBlockCode(blockCode) {
 export function getBlockLabel(blockCode, blockName) {
   const code = normalizeBlockCode(blockCode);
   if (!code) return UNASSIGNED_BLOCK_LABEL;
-  const resolvedName = (blockName && String(blockName).trim()) || BLOCK_NAME_MAP[code];
+  const resolvedName = BLOCK_NAME_MAP[code] || (blockName && String(blockName).trim());
   return resolvedName ? `${code} — ${resolvedName}` : code;
 }
 
